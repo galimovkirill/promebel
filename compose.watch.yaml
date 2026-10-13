@@ -1,0 +1,38 @@
+# App-only override for the already running Docker stack; never run a full up.
+# Use pnpm docker:dev so PostgreSQL and migrate are excluded by --no-deps.
+services:
+  backend:
+    image: ${COMPOSE_PROJECT_NAME:-promebel}-backend:dev
+    build:
+      target: development
+    environment:
+      NODE_ENV: development
+      COOKIE_SECURE: 'false'
+      NODE_OPTIONS: --max-old-space-size=768
+      TSC_WATCHFILE: DynamicPriorityPolling
+      TSC_WATCHDIRECTORY: RecursiveDirectoryUsingDynamicPriorityPolling
+    read_only: false
+    mem_limit: 1g
+    pids_limit: 150
+    volumes:
+      - ./apps/backend/src:/workspace/apps/backend/src:ro
+      - ./apps/backend/templates:/app/templates:ro
+    tmpfs:
+      - /workspace/apps/backend/src/generated/prisma:uid=1000,gid=1000,mode=0755
+
+  frontend:
+    image: ${COMPOSE_PROJECT_NAME:-promebel}-frontend:dev
+    build:
+      target: development
+    environment:
+      NODE_ENV: development
+      NODE_OPTIONS: --max-old-space-size=512
+      API_PROXY_TARGET: http://backend:3000
+      VITE_USE_POLLING: 'true'
+    read_only: false
+    mem_limit: 768m
+    pids_limit: 150
+    volumes:
+      - ./apps/frontend/src:/workspace/apps/frontend/src:ro
+      - ./apps/frontend/index.html:/workspace/apps/frontend/index.html:ro
+      - ./apps/frontend/vite.config.ts:/workspace/apps/frontend/vite.config.ts:ro

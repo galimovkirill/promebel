@@ -1,0 +1,350 @@
+import { Transform, Type } from 'class-transformer';
+import {
+  IsIn,
+  IsBoolean,
+  IsInt,
+  Min,
+  Max,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+  IsDateString,
+  ValidateIf,
+  IsDefined,
+  IsUUID,
+  IsArray,
+  ValidateNested,
+} from 'class-validator';
+import { ApiProperty, OmitType } from '@nestjs/swagger';
+import { ListUsersDto } from '../users/users.dto';
+import { CustomerDto } from '../customers/customers.dto';
+
+export const ELEVATOR_TYPES = ['none', 'freight', 'passenger'] as const;
+
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+
+export class MattressInputDto {
+  @ApiProperty({ type: String, required: false, format: 'uuid' })
+  @IsOptional()
+  @IsUUID('4')
+  id?: string;
+
+  @ApiProperty({ type: String, maxLength: 255 })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(255)
+  series!: string;
+
+  @ApiProperty({ type: Number, minimum: 1, maximum: 10000 })
+  @IsInt()
+  @Min(1)
+  @Max(10000)
+  widthMm!: number;
+
+  @ApiProperty({ type: Number, minimum: 1, maximum: 10000 })
+  @IsInt()
+  @Min(1)
+  @Max(10000)
+  lengthMm!: number;
+
+  @ApiProperty({ type: String, maxLength: 255 })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(255)
+  cover!: string;
+
+  @ApiProperty({ type: Number, minimum: 1, maximum: 1000 })
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  quantity!: number;
+
+  @ApiProperty({ type: String, pattern: '^\\d{1,10}(\\.\\d{1,2})?$' })
+  @IsString()
+  @Matches(/^\d{1,10}(\.\d{1,2})?$/)
+  unitPrice!: string;
+
+  @ApiProperty({ type: String, pattern: '^\\d{1,10}(\\.\\d{1,2})?$' })
+  @IsString()
+  @Matches(/^\d{1,10}(\.\d{1,2})?$/)
+  requiredPrepayment!: string;
+}
+
+export class CreateOrderDto {
+  @ApiProperty({ type: Boolean, default: true, required: false })
+  @IsBoolean()
+  hasFurniture = true;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    maxLength: 1000,
+  })
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  address?: string | null;
+
+  @ApiProperty({
+    type: Number,
+    required: false,
+    nullable: true,
+    minimum: -2147483648,
+    maximum: 2147483647,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(-2147483648)
+  @Max(2147483647)
+  floor?: number | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    enum: [...ELEVATOR_TYPES],
+  })
+  @IsOptional()
+  @IsIn(ELEVATOR_TYPES)
+  elevator?: (typeof ELEVATOR_TYPES)[number] | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    required: false,
+    description:
+      'Order date, defaults to the current calendar date in Europe/Moscow.',
+  })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsString()
+  @Matches(/^(?!0000)\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  orderDate?: string;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    maxLength: 255,
+  })
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @IsUUID('4')
+  @MinLength(1)
+  @MaxLength(255)
+  customerId?: string | null;
+
+  @ApiProperty({ type: String, maxLength: 255 })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(255)
+  contractNumber!: string;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    pattern: '^\\d{1,10}(\\.\\d{1,2})?$',
+    example: '125000.50',
+  })
+  @ValidateIf((input: CreateOrderDto) => input.hasFurniture)
+  @IsDefined()
+  @IsString()
+  @Matches(/^\d{1,10}(\.\d{1,2})?$/)
+  productCost?: string;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    pattern: '^\\d{1,10}(\\.\\d{1,2})?$',
+    example: '62500.25',
+  })
+  @ValidateIf((input: CreateOrderDto) => input.hasFurniture)
+  @IsDefined()
+  @IsString()
+  @Matches(/^\d{1,10}(\.\d{1,2})?$/)
+  prepayment?: string;
+
+  @ApiProperty({
+    type: String,
+    pattern: '^\\d{1,10}(\\.\\d{1,2})?$',
+    example: '12500.00',
+  })
+  @IsString()
+  @Matches(/^\d{1,10}(\.\d{1,2})?$/)
+  deliveryCost!: string;
+
+  @ApiProperty({
+    type: String,
+    pattern: '^\\d{1,10}(\\.\\d{1,2})?$',
+    example: '5000.00',
+  })
+  @IsString()
+  @Matches(/^\d{1,10}(\.\d{1,2})?$/)
+  assemblyCost!: string;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    default: '0',
+    pattern: '^\\d{1,10}(\\.\\d{1,2})?$',
+    example: '1500.00',
+  })
+  @IsString()
+  @Matches(/^\d{1,10}(\.\d{1,2})?$/)
+  liftingCost = '0';
+
+  @ApiProperty({ type: Boolean, default: false, required: false })
+  @IsBoolean()
+  hasInstallment = false;
+
+  @ApiProperty({
+    type: Number,
+    required: false,
+    nullable: true,
+    minimum: 2,
+    maximum: 8,
+  })
+  @ValidateIf((input: CreateOrderDto) => input.hasInstallment)
+  @IsDefined()
+  @IsInt()
+  @Min(2)
+  @Max(8)
+  installmentPeriod?: number | null;
+
+  @ApiProperty({ type: [MattressInputDto], required: false, default: [] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => MattressInputDto)
+  mattresses?: MattressInputDto[];
+}
+
+export class ListOrdersDto extends ListUsersDto {}
+
+export class UpdateOrderDto extends OmitType(CreateOrderDto, [
+  'liftingCost',
+] as const) {
+  @ApiProperty({
+    type: String,
+    required: false,
+    pattern: '^\\d{1,10}(\\.\\d{1,2})?$',
+  })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsString()
+  @Matches(/^\d{1,10}(\.\d{1,2})?$/)
+  liftingCost?: string;
+  @ApiProperty({ type: Number, minimum: 0, maximum: 2147483646 })
+  @IsInt()
+  @Min(0)
+  @Max(2147483646)
+  version!: number;
+}
+
+export class OrderDto {
+  @ApiProperty({ type: String, nullable: true }) address!: string | null;
+  @ApiProperty({ type: Number, nullable: true }) floor!: number | null;
+  @ApiProperty({ type: String, nullable: true, enum: [...ELEVATOR_TYPES] })
+  elevator!: (typeof ELEVATOR_TYPES)[number] | null;
+  @ApiProperty({ type: String }) liftingCost!: string;
+  @ApiProperty({ type: String, format: 'date' }) orderDate!: string;
+  @ApiProperty({ type: CustomerDto, nullable: true })
+  customer!: CustomerDto | null;
+  @ApiProperty({ type: String }) id!: string;
+  @ApiProperty({ type: String }) number!: string;
+  @ApiProperty({ type: Number }) version!: number;
+  @ApiProperty({ type: Boolean }) hasFurniture!: boolean;
+  @ApiProperty({ type: String }) contractNumber!: string;
+  @ApiProperty({ type: String }) productCost!: string;
+  @ApiProperty({ type: String }) prepayment!: string;
+  @ApiProperty({ type: String }) deliveryCost!: string;
+  @ApiProperty({ type: String }) assemblyCost!: string;
+  @ApiProperty({
+    type: String,
+    description: 'Computed deliveryCost + assemblyCost; not stored',
+  })
+  servicesCost!: string;
+  @ApiProperty({ type: Boolean }) hasInstallment!: boolean;
+  @ApiProperty({ type: Number, nullable: true }) installmentPeriod!:
+    number | null;
+  @ApiProperty({ type: String, nullable: true }) installmentSum!: string | null;
+  @ApiProperty({ type: String, nullable: true }) installmentMonthlyPayment!:
+    string | null;
+  @ApiProperty({ type: String, format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: string;
+  @ApiProperty({ type: String }) totalCost!: string;
+  @ApiProperty({ type: String }) paidAmount!: string;
+  @ApiProperty({ type: String }) balance!: string;
+  @ApiProperty({ type: () => [ContractDto] }) contracts!: ContractDto[];
+}
+
+export class MattressDetailsDto {
+  @ApiProperty({ type: String }) series!: string;
+  @ApiProperty({ type: Number }) widthMm!: number;
+  @ApiProperty({ type: Number }) lengthMm!: number;
+  @ApiProperty({ type: String }) cover!: string;
+  @ApiProperty({ type: Number }) quantity!: number;
+  @ApiProperty({ type: String }) unitPrice!: string;
+}
+
+export class ServiceLineDto {
+  @ApiProperty({ type: String }) id!: string;
+  @ApiProperty({ enum: ['delivery', 'assembly', 'lifting', 'other'] })
+  kind!: 'delivery' | 'assembly' | 'lifting' | 'other';
+  @ApiProperty({ type: String, nullable: true }) description!: string | null;
+  @ApiProperty({ type: Number }) quantity!: number;
+  @ApiProperty({ type: String }) unitPrice!: string;
+  @ApiProperty({ type: String }) lineTotal!: string;
+}
+
+export class InstallmentPlanDto {
+  @ApiProperty({ type: Number }) period!: number;
+  @ApiProperty({ type: String }) financedAmount!: string;
+  @ApiProperty({ type: String }) monthlyPayment!: string;
+}
+
+export class LatestContractDocumentDto {
+  @ApiProperty({ type: String, format: 'uuid' }) id!: string;
+  @ApiProperty({ type: Number }) revision!: number;
+  @ApiProperty({ type: String }) templateVersion!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) generatedAt!: string;
+}
+
+export class ContractDto {
+  @ApiProperty({ type: String }) id!: string;
+  @ApiProperty({ enum: ['furniture', 'mattress', 'services'] })
+  kind!: 'furniture' | 'mattress' | 'services';
+  @ApiProperty({ type: Number }) sequence!: number;
+  @ApiProperty({ type: String }) number!: string;
+  @ApiProperty({ type: String, format: 'date' }) contractDate!: string;
+  @ApiProperty({ type: String }) totalAmount!: string;
+  @ApiProperty({ type: String }) requiredPrepayment!: string;
+  @ApiProperty({ enum: ['regular', 'installment'] })
+  paymentScheme!: 'regular' | 'installment';
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  issuedAt!: string | null;
+  @ApiProperty({ type: LatestContractDocumentDto, nullable: true })
+  latestDocument!: LatestContractDocumentDto | null;
+  @ApiProperty({ type: String }) paidAmount!: string;
+  @ApiProperty({ type: String }) balance!: string;
+  @ApiProperty({ type: MattressDetailsDto, nullable: true })
+  mattressDetails!: MattressDetailsDto | null;
+  @ApiProperty({ type: [ServiceLineDto] }) serviceLines!: ServiceLineDto[];
+  @ApiProperty({ type: InstallmentPlanDto, nullable: true })
+  installmentPlan!: InstallmentPlanDto | null;
+}
+
+export class OrderListDto {
+  @ApiProperty({ type: [OrderDto] }) data!: OrderDto[];
+  @ApiProperty({ type: Number }) total!: number;
+  @ApiProperty({ type: Number }) page!: number;
+  @ApiProperty({ type: Number }) pageSize!: number;
+}

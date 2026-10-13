@@ -1,0 +1,605 @@
+import { test as base, expect } from '@playwright/test';
+import type {
+  ContractPayment,
+  Customer,
+  FactorySettings,
+  Order,
+  Role,
+  User,
+} from '../../apps/frontend/src/api/types';
+
+type Failure = { status: number; message: string } | 'network';
+export const fixtureCustomer: Customer = {
+  id: 'fixture-customer',
+  type: 'individual',
+  firstName: 'Анна',
+  lastName: 'Иванова',
+  middleName: 'Сергеевна',
+  phoneNumber: '+7 (999) 123-45-67',
+  email: null,
+  passportNumber: null,
+  passportIssuedBy: null,
+  legalName: null,
+  inn: null,
+  kpp: null,
+  ogrn: null,
+  bik: null,
+  settlementAccount: null,
+  bankName: null,
+  directorName: null,
+  canChangeType: false,
+  version: 0,
+  updatedAt: '2026-10-09T00:00:00.000Z',
+};
+export const fixtureOrder: Order = {
+  address: null,
+  floor: null,
+  elevator: null,
+  customer: fixtureCustomer,
+  id: 'fixture-order',
+  number: 'НШ2801',
+  version: 0,
+  hasFurniture: true,
+  contractNumber: 'НШ2801/Р',
+  hasInstallment: true,
+  installmentPeriod: 4,
+  installmentSum: '62500.25',
+  installmentMonthlyPayment: '15625.06',
+  productCost: '125000.50',
+  prepayment: '62500.25',
+  deliveryCost: '1250.99',
+  assemblyCost: '5000.25',
+  servicesCost: '6251.24',
+  createdAt: '2026-10-09T00:00:00.000Z',
+  updatedAt: '2026-10-09T00:00:00.000Z',
+  orderDate: '2026-10-09',
+  liftingCost: '0.00',
+  totalCost: '131251.74',
+  paidAmount: '0.00',
+  balance: '131251.74',
+  contracts: [
+    {
+      id: 'fixture-furniture-contract',
+      kind: 'furniture',
+      sequence: 1,
+      number: 'НШ2801/Р',
+      contractDate: '2026-10-09',
+      totalAmount: '125000.50',
+      requiredPrepayment: '62500.25',
+      paymentScheme: 'installment',
+      issuedAt: null,
+      latestDocument: null,
+      paidAmount: '0.00',
+      balance: '125000.50',
+      mattressDetails: null,
+      serviceLines: [],
+      installmentPlan: {
+        period: 4,
+        financedAmount: '62500.25',
+        monthlyPayment: '15625.06',
+      },
+    },
+    {
+      id: 'fixture-services-contract',
+      kind: 'services',
+      sequence: 1,
+      number: 'НШ2801/У',
+      contractDate: '2026-10-09',
+      totalAmount: '6251.24',
+      requiredPrepayment: '0.00',
+      paymentScheme: 'regular',
+      issuedAt: null,
+      latestDocument: null,
+      paidAmount: '0.00',
+      balance: '6251.24',
+      mattressDetails: null,
+      serviceLines: [
+        {
+          id: 'fixture-delivery-line',
+          kind: 'delivery',
+          description: null,
+          quantity: 1,
+          unitPrice: '1250.99',
+          lineTotal: '1250.99',
+        },
+        {
+          id: 'fixture-assembly-line',
+          kind: 'assembly',
+          description: null,
+          quantity: 1,
+          unitPrice: '5000.25',
+          lineTotal: '5000.25',
+        },
+        {
+          id: 'fixture-lifting-line',
+          kind: 'lifting',
+          description: null,
+          quantity: 1,
+          unitPrice: '0.00',
+          lineTotal: '0.00',
+        },
+      ],
+      installmentPlan: null,
+    },
+  ],
+};
+
+export class MockCrm {
+  role: Role = 'admin';
+  settings: FactorySettings = {
+    prepaymentPercent: '70.00',
+    installmentPrepaymentPercent: '50.00',
+    assemblyPercent: null,
+    liftingPercent: '1.00',
+    installmentMaxValue: '0.00',
+    version: 0,
+    updatedAt: '2026-10-10T00:00:00.000Z',
+  };
+  settingsReads = 0;
+  identityReads = 0;
+  orderReads = 0;
+  users: User[] = [];
+  orders: Order[] = [structuredClone(fixtureOrder)];
+  customers: Customer[] = [structuredClone(fixtureCustomer)];
+  payments = new Map<string, ContractPayment[]>();
+  customerSearches: string[] = [];
+  failures = new Map<string, Failure>();
+  unexpected: string[] = [];
+  mutations: {
+    method: string;
+    path: string;
+    body: Record<string, unknown> | null;
+  }[] = [];
+  allowMutations = false;
+
+  fail(method: string, path: string, failure: Failure) {
+    this.failures.set(`${method} ${path}`, failure);
+  }
+  recover(method: string, path: string) {
+    this.failures.delete(`${method} ${path}`);
+  }
+}
+
+export const test = base.extend<{ api: MockCrm }>({
+  api: [
+    async ({ page }, use) => {
+      const api = new MockCrm();
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      await page.route(
+        (url) => url.pathname.startsWith('/api/'),
+        async (route) => {
+          const request = route.request();
+          const { pathname: path, searchParams } = new URL(request.url());
+          const method = request.method();
+          const failure = api.failures.get(`${method} ${path}`);
+          if (failure === 'network') return route.abort();
+          if (failure)
+            return route.fulfill({
+              status: failure.status,
+              json: { message: failure.message },
+            });
+          const user: User = {
+            id: '1',
+            name: 'Тестовый сотрудник',
+            email: 'employee@example.test',
+            role: api.role,
+            createdAt: fixtureOrder.createdAt,
+          };
+          if (method === 'GET') {
+            if (path === '/api/v1/factory-settings/assembly-percent') {
+              return route.fulfill({
+                json: { assemblyPercent: api.settings.assemblyPercent },
+              });
+            }
+            if (path === '/api/v1/factory-settings/lifting-percent') {
+              return route.fulfill({
+                json: { liftingPercent: api.settings.liftingPercent },
+              });
+            }
+            if (path === '/api/v1/factory-settings') {
+              api.settingsReads++;
+              return route.fulfill({ json: api.settings });
+            }
+            if (path === '/api/v1/users') {
+              const page = Number(searchParams.get('page') ?? 1);
+              const pageSize = Number(searchParams.get('pageSize') ?? 25);
+              return route.fulfill({
+                json: {
+                  data: api.users.slice((page - 1) * pageSize, page * pageSize),
+                  total: api.users.length,
+                  page,
+                  pageSize,
+                },
+              });
+            }
+            if (path === '/api/v1/customers') {
+              const search = searchParams.get('search') ?? '';
+              api.customerSearches.push(search);
+              return route.fulfill({
+                json: {
+                  data: api.customers.filter((customer) =>
+                    [
+                      customer.lastName,
+                      customer.firstName,
+                      customer.middleName,
+                      customer.phoneNumber,
+                      customer.email,
+                      customer.legalName,
+                      customer.inn,
+                      customer.kpp,
+                      customer.ogrn,
+                      customer.bik,
+                      customer.settlementAccount,
+                      customer.bankName,
+                      customer.directorName,
+                    ]
+                      .join(' ')
+                      .toLowerCase()
+                      .includes(search.toLowerCase()),
+                  ),
+                },
+              });
+            }
+            if (path === '/api/v1/customers/page') {
+              const page = Number(searchParams.get('page') ?? 1);
+              const pageSize = Number(searchParams.get('pageSize') ?? 25);
+              const customers = [...api.customers].sort(
+                (a, b) =>
+                  (a.legalName ?? a.lastName ?? '').localeCompare(
+                    b.legalName ?? b.lastName ?? '',
+                    'ru-RU',
+                  ) ||
+                  (a.firstName ?? '').localeCompare(
+                    b.firstName ?? '',
+                    'ru-RU',
+                  ) ||
+                  a.id.localeCompare(b.id),
+              );
+              return route.fulfill({
+                json: {
+                  data: customers.slice((page - 1) * pageSize, page * pageSize),
+                  total: customers.length,
+                  page,
+                  pageSize,
+                },
+              });
+            }
+            if (path === '/api/v1/auth/me') {
+              api.identityReads++;
+              return route.fulfill({ json: user });
+            }
+            if (path === '/api/v1/auth/csrf')
+              return route.fulfill({ json: { csrfToken: 'fixture-token' } });
+            if (path === '/api/v1/orders') {
+              api.orderReads++;
+              const page = Number(searchParams.get('page') ?? 1);
+              const pageSize = Number(searchParams.get('pageSize') ?? 25);
+              return route.fulfill({
+                json: {
+                  data: api.orders.slice(
+                    (page - 1) * pageSize,
+                    page * pageSize,
+                  ),
+                  total: api.orders.length,
+                  page,
+                  pageSize,
+                },
+              });
+            }
+            const paymentMatch = path.match(
+              /^\/api\/v1\/contracts\/([^/]+)\/payments$/,
+            );
+            if (paymentMatch) {
+              const data = api.payments.get(paymentMatch[1]) ?? [];
+              const paidAmount = data
+                .reduce(
+                  (total, payment) =>
+                    total +
+                    Number(payment.amount) *
+                      (payment.direction === 'receipt' ? 1 : -1),
+                  0,
+                )
+                .toFixed(2);
+              return route.fulfill({ json: { data, paidAmount } });
+            }
+            if (path === `/api/v1/orders/${fixtureOrder.id}`)
+              return route.fulfill({ json: api.orders[0] });
+          }
+          if (
+            api.allowMutations &&
+            method === 'PATCH' &&
+            path === '/api/v1/factory-settings'
+          ) {
+            if (api.role !== 'admin')
+              return route.fulfill({
+                status: 403,
+                json: { message: 'You do not have access to this resource.' },
+              });
+            const body = request.postDataJSON();
+            if (body.version !== api.settings.version)
+              return route.fulfill({
+                status: 409,
+                json: { message: 'Settings have changed.' },
+              });
+            api.mutations.push({ method, path, body });
+            api.settings = {
+              prepaymentPercent: Number(body.prepaymentPercent).toFixed(2),
+              installmentPrepaymentPercent: Number(
+                body.installmentPrepaymentPercent,
+              ).toFixed(2),
+              assemblyPercent: Number(body.assemblyPercent).toFixed(2),
+              liftingPercent: Number(body.liftingPercent).toFixed(2),
+              installmentMaxValue: Number(body.installmentMaxValue).toFixed(2),
+              version: api.settings.version + 1,
+              updatedAt: '2026-10-10T12:00:00.000Z',
+            };
+            return route.fulfill({ json: api.settings });
+          }
+          if (
+            api.allowMutations &&
+            method === 'POST' &&
+            /^\/api\/v1\/contracts\/[^/]+\/documents$/.test(path)
+          ) {
+            const contractId = path.split('/').at(-2)!;
+            const document = {
+              id: `document-${api.mutations.length + 1}`,
+              contractId,
+              revision: 1,
+              templateVersion: 'furniture-docx-v1-fixture',
+              generatedAt: '2026-10-13T12:00:00.000Z',
+            };
+            api.mutations.push({ method, path, body: null });
+            api.orders = api.orders.map((order) => ({
+              ...order,
+              contracts: order.contracts.map((contract) =>
+                contract.id === contractId
+                  ? {
+                      ...contract,
+                      issuedAt: document.generatedAt,
+                      latestDocument: document,
+                    }
+                  : contract,
+              ),
+            }));
+            return route.fulfill({ status: 201, json: document });
+          }
+          if (
+            method === 'GET' &&
+            /^\/api\/v1\/contracts\/[^/]+\/documents\/latest$/.test(path)
+          ) {
+            return route.fulfill({
+              status: 200,
+              contentType: 'application/pdf',
+              headers: {
+                'Content-Disposition': 'attachment; filename="contract.pdf"',
+              },
+              body: '%PDF-1.3 fixture',
+            });
+          }
+          if (
+            api.allowMutations &&
+            method === 'POST' &&
+            path === '/api/v1/users'
+          ) {
+            const body = request.postDataJSON();
+            api.mutations.push({ method, path, body });
+            const user: User = {
+              id: `user-${api.users.length}`,
+              name: body.name,
+              email: body.email,
+              role: body.role,
+              createdAt: fixtureOrder.createdAt,
+            };
+            api.users.unshift(user);
+            return route.fulfill({ status: 201, json: user });
+          }
+          if (
+            api.allowMutations &&
+            ['PATCH', 'DELETE'].includes(method) &&
+            /^\/api\/v1\/customers\/[^/]+$/.test(path)
+          ) {
+            const id = decodeURIComponent(path.split('/').at(-1)!);
+            const customer = api.customers.find((item) => item.id === id);
+            if (method === 'DELETE' && api.role !== 'admin')
+              return route.fulfill({
+                status: 403,
+                json: { message: 'You do not have access to this resource.' },
+              });
+            if (!customer)
+              return route.fulfill({
+                status: 404,
+                json: { message: 'Customer not found.' },
+              });
+            if (
+              method === 'DELETE' &&
+              api.orders.some((order) => order.customer?.id === id)
+            )
+              return route.fulfill({
+                status: 409,
+                json: { message: 'Customer has linked orders.' },
+              });
+            const body = method === 'PATCH' ? request.postDataJSON() : null;
+            if (method === 'PATCH' && body.version !== customer.version)
+              return route.fulfill({
+                status: 409,
+                json: {
+                  message: 'Customer has changed. Reload before editing.',
+                },
+              });
+            api.mutations.push({ method, path, body });
+            if (method === 'DELETE') {
+              api.customers = api.customers.filter((item) => item.id !== id);
+              return route.fulfill({ status: 204 });
+            }
+            const updated: Customer = {
+              ...customer,
+              ...body,
+              middleName: body.middleName || null,
+              email: body.email?.trim() || null,
+              passportNumber: body.passportNumber?.trim() || null,
+              passportIssuedBy: body.passportIssuedBy?.trim() || null,
+              version: customer.version + 1,
+              updatedAt: '2026-10-11T12:00:00.000Z',
+            };
+            api.customers = api.customers.map((item) =>
+              item.id === id ? updated : item,
+            );
+            api.orders = api.orders.map((order) =>
+              order.customer?.id === id
+                ? { ...order, customer: updated }
+                : order,
+            );
+            return route.fulfill({ json: updated });
+          }
+          if (
+            api.allowMutations &&
+            method === 'POST' &&
+            path === '/api/v1/customers'
+          ) {
+            const body = request.postDataJSON();
+            api.mutations.push({ method, path, body });
+            const legal = body.type === 'legalEntity';
+            const customer: Customer = {
+              ...body,
+              id: `customer-${api.customers.length}`,
+              type: legal ? 'legalEntity' : 'individual',
+              firstName: legal ? null : body.firstName,
+              lastName: legal ? null : body.lastName,
+              middleName: legal ? null : body.middleName || null,
+              phoneNumber: legal ? null : body.phoneNumber,
+              email: legal ? null : body.email?.trim() || null,
+              passportNumber: legal
+                ? null
+                : body.passportNumber?.trim() || null,
+              passportIssuedBy: legal
+                ? null
+                : body.passportIssuedBy?.trim() || null,
+              legalName: legal ? body.legalName : null,
+              inn: legal ? body.inn : null,
+              kpp: legal ? body.kpp : null,
+              ogrn: legal ? body.ogrn : null,
+              bik: legal ? body.bik : null,
+              settlementAccount: legal ? body.settlementAccount : null,
+              bankName: legal ? body.bankName : null,
+              directorName: legal ? body.directorName : null,
+              canChangeType: true,
+              version: 0,
+              updatedAt: '2026-10-11T12:00:00.000Z',
+            };
+            api.customers.push(customer);
+            return route.fulfill({ status: 201, json: customer });
+          }
+          if (
+            api.allowMutations &&
+            method === 'POST' &&
+            /^\/api\/v1\/contracts\/[^/]+\/payments$/.test(path)
+          ) {
+            const contractId = path.split('/').at(-2)!;
+            const body = request.postDataJSON();
+            api.mutations.push({ method, path, body });
+            const payment: ContractPayment = {
+              id: `payment-${api.mutations.length}`,
+              contractId,
+              amount: Number(body.amount).toFixed(2),
+              direction: 'receipt',
+              receivedAt: body.receivedAt,
+              method: body.method || null,
+              purpose: body.purpose || null,
+              note: body.note || null,
+              reversesId: null,
+              recordedById: '1',
+              createdAt: '2026-10-11T12:00:00.000Z',
+            };
+            api.payments.set(contractId, [
+              ...(api.payments.get(contractId) ?? []),
+              payment,
+            ]);
+            return route.fulfill({ status: 201, json: payment });
+          }
+          if (
+            api.allowMutations &&
+            ['POST', 'PATCH', 'DELETE'].includes(method) &&
+            (path === '/api/v1/orders' ||
+              path === `/api/v1/orders/${fixtureOrder.id}`)
+          ) {
+            const body = method === 'DELETE' ? null : request.postDataJSON();
+            api.mutations.push({ method, path, body });
+            if (method === 'DELETE') {
+              api.orders = [];
+              return route.fulfill({ status: 204 });
+            }
+            // Fixtures simulate presentation responses; backend validation belongs to API tests.
+            const result: Order = {
+              ...fixtureOrder,
+              ...body,
+              address: body.address?.trim() || null,
+              floor: body.floor ?? null,
+              elevator: body.elevator ?? null,
+              customer:
+                api.customers.find(
+                  (customer) => customer.id === body.customerId,
+                ) ?? null,
+              contractNumber:
+                String(body.contractNumber).replace(/(?:\/Р)+$/u, '') +
+                (body.hasInstallment ? '/Р' : ''),
+              number: String(body.contractNumber).replace(/(?:\/Р)+$/u, ''),
+              installmentPeriod: body.hasInstallment
+                ? body.installmentPeriod
+                : null,
+              installmentSum: body.hasInstallment
+                ? (Number(body.productCost) - Number(body.prepayment)).toFixed(
+                    2,
+                  )
+                : null,
+              installmentMonthlyPayment: body.hasInstallment
+                ? (
+                    (Number(body.productCost) - Number(body.prepayment)) /
+                    Number(body.installmentPeriod)
+                  ).toFixed(2)
+                : null,
+              productCost: Number(body.productCost).toFixed(2),
+              prepayment: Number(body.prepayment).toFixed(2),
+              deliveryCost: Number(body.deliveryCost).toFixed(2),
+              assemblyCost: Number(body.assemblyCost).toFixed(2),
+              liftingCost: Number(body.liftingCost ?? 0).toFixed(2),
+              servicesCost: (
+                Number(body.deliveryCost) + Number(body.assemblyCost)
+              ).toFixed(2),
+              contracts: fixtureOrder.contracts,
+              totalCost: (
+                Number(body.productCost) +
+                Number(body.deliveryCost) +
+                Number(body.assemblyCost) +
+                Number(body.liftingCost ?? 0)
+              ).toFixed(2),
+              paidAmount: '0.00',
+              balance: (
+                Number(body.productCost) +
+                Number(body.deliveryCost) +
+                Number(body.assemblyCost) +
+                Number(body.liftingCost ?? 0)
+              ).toFixed(2),
+              version: method === 'PATCH' ? api.orders[0].version + 1 : 0,
+            };
+            api.orders = [result];
+            return route.fulfill({
+              status: method === 'POST' ? 201 : 200,
+              json: result,
+            });
+          }
+          api.unexpected.push(`${method} ${path}`);
+          return route.abort('blockedbyclient');
+        },
+      );
+      await use(api);
+      expect(
+        api.unexpected,
+        'All API requests must be mocked; none may reach a backend.',
+      ).toEqual([]);
+      expect(errors, 'The UI must not throw browser errors.').toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+export { expect };

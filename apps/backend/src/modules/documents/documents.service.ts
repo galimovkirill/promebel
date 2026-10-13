@@ -1,0 +1,294 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { createHash, randomUUID } from 'node:crypto';
+import { Prisma } from '../../generated/prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
+import { runSerializableTransaction } from '../../common/prisma-transaction';
+import {
+  DocumentStorageService,
+  InvalidDocumentStorageReferenceError,
+} from './document-storage.service';
+import {
+  type ContractPartySnapshot,
+  type FurnitureContractRenderData,
+  type LegalContractPartySnapshot,
+  renderLegalFurnitureContract,
+  renderLegalServicesContract,
+  renderFurnitureContract,
+  type SellerSnapshot,
+} from './furniture-contract.renderer';
+
+const DEFAULT_SELLER: SellerSnapshot = {
+  legalName: 'ООО «НАИМЕНОВАНИЕ ПРОДАВЦА»',
+  directorName: 'ФИО РУКОВОДИТЕЛЯ',
+  authority: 'Устава',
+  innKpp: 'ИНН ________ / КПП ________',
+  ogrn: '________',
+  bik: '________',
+  correspondentAccount: '________',
+  settlementAccount: '________',
+  bankName: 'НАИМЕНОВАНИЕ БАНКА',
+  legalAddress: 'ЮРИДИЧЕСКИЙ АДРЕС ПРОДАВЦА',
+  phoneNumbers: 'ТЕЛЕФОНЫ ПРОДАВЦА',
+};
+
+const CONTRACT_QUERY = {
+  order: true,
+  serviceLines: true,
+  documents: { orderBy: { revision: 'desc' as const }, take: 1 },
+} satisfies Prisma.ContractInclude;
+
+type StoredContract = Prisma.ContractGetPayload<{
+  include: typeof CONTRACT_QUERY;
+}>;
+
+function objectValue(
+  value: Prisma.JsonValue | Prisma.InputJsonValue,
+): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as unknown as Record<string, unknown>)
+    : {};
+}
+
+function stringValue(value: unknown, fallback: string) {
+  return typeof value === 'string' && value.trim() ? value.trim() : fallback;
+}
+
+function persistedCustomerSnapshot(contract: StoredContract) {
+  return {
+    ...objectValue(contract.customerSnapshot),
+    address: contract.order.address?.trim() || null,
+  } as Prisma.InputJsonValue;
+}
+
+function customerForRendering(
+  snapshot: Prisma.InputJsonValue,
+): ContractPartySnapshot {
+  const stored = objectValue(snapshot);
+  const fullName = [stored.lastName, stored.firstName, stored.middleName]
+    .filter((value): value is string => typeof value === 'string' && !!value)
+    .join(' ');
+  return {
+    fullName: fullName || 'ФИО ПОКУПАТЕЛЯ',
+    phoneNumber: stringValue(stored.phoneNumber, 'ТЕЛЕФОН ПОКУПАТЕЛЯ'),
+    email: stringValue(stored.email, 'ЭЛЕКТРОННАЯ ПОЧТА ПОКУПАТЕЛЯ'),
+    passportNumber: stringValue(stored.passportNumber, 'ПАСПОРТНЫЕ ДАННЫЕ'),
+    passportIssuedBy: stringValue(stored.passportIssuedBy, 'КЕМ ВЫДАН ПАСПОРТ'),
+    address: stringValue(stored.address, 'АДРЕС ПОКУПАТЕЛЯ'),
+  };
+}
+
+function legalCustomerForRendering(
+  snapshot: Prisma.InputJsonValue,
+): LegalContractPartySnapshot {
+  const stored = objectValue(snapshot);
+  return {
+    legalName: stringValue(stored.legalName, 'НАИМЕНОВАНИЕ ПОКУПАТЕЛЯ'),
+    inn: stringValue(stored.inn, 'ИНН ПОКУПАТЕЛЯ'),
+    kpp: stringValue(stored.kpp, 'КПП ПОКУПАТЕЛЯ'),
+    ogrn: stringValue(stored.ogrn, 'ОГРН ПОКУПАТЕЛЯ'),
+    bik: stringValue(stored.bik, 'БИК ПОКУПАТЕЛЯ'),
+    settlementAccount: stringValue(
+      stored.settlementAccount,
+      'РАСЧЁТНЫЙ СЧЁТ ПОКУПАТЕЛЯ',
+    ),
+    bankName: stringValue(stored.bankName, 'БАНК ПОКУПАТЕЛЯ'),
+    directorName: stringValue(stored.directorName, 'ГЕНЕРАЛЬНЫЙ ДИРЕКТОР'),
+  };
+}
+
+function sellerSnapshot(contract: StoredContract): SellerSnapshot {
+  const stored = objectValue(contract.sellerSnapshot);
+  return Object.fromEntries(
+    Object.entries(DEFAULT_SELLER).map(([key, fallback]) => [
+      key,
+      stringValue(stored[key], fallback),
+    ]),
+  ) as SellerSnapshot;
+}
+
+function publicDocument(
+  document:
+    | StoredContract['documents'][number]
+    | Prisma.ContractDocumentGetPayload<object>,
+) {
+  return {
+    id: document.id,
+    contractId: document.contractId,
+    revision: document.revision,
+    templateVersion: document.templateVersion,
+    generatedAt: document.generatedAt.toISOString(),
+  };
+}
+
+@Injectable()
+export class DocumentsService {
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(DocumentStorageService)
+    private readonly storage: DocumentStorageService,
+  ) {}
+
+  private async getSupportedContract(contractId: string) {
+    const contract = await this.prisma.contract.findUnique({
+      where: { id: contractId },
+      include: CONTRACT_QUERY,
+    });
+    if (!contract) throw new NotFoundException('Contract not found.');
+    const legal = objectValue(contract.customerSnapshot).type === 'legalEntity';
+    if (
+      contract.kind !== 'furniture' &&
+      !(legal && contract.kind === 'services')
+    ) {
+      throw new BadRequestException(
+        'PDF generation is not available for this contract type.',
+      );
+    }
+    if (contract.paymentScheme !== 'regular') {
+      throw new BadRequestException(
+        'The installment contract template is not implemented yet.',
+      );
+    }
+    return contract;
+  }
+
+  async generate(contractId: string, generatedById: string) {
+    const contract = await this.getSupportedContract(contractId);
+    const storedCustomer = persistedCustomerSnapshot(contract);
+    const seller = sellerSnapshot(contract);
+    const legal = objectValue(storedCustomer).type === 'legalEntity';
+    let rendered: Awaited<ReturnType<typeof renderFurnitureContract>>;
+    if (legal && contract.kind === 'services') {
+      const amounts = new Map(
+        contract.serviceLines.map((line) => [
+          line.kind,
+          line.lineTotal.toFixed(2),
+        ]),
+      );
+      rendered = await renderLegalServicesContract({
+        number: contract.number,
+        furnitureContractNumber: `${contract.order.number}/ЮР`,
+        contractDate: contract.contractDate,
+        totalAmount: contract.totalAmount.toFixed(2),
+        deliveryAmount: amounts.get('delivery') ?? '0.00',
+        assemblyAmount: amounts.get('assembly') ?? '0.00',
+        liftingAmount: amounts.get('lifting') ?? '0.00',
+        customer: legalCustomerForRendering(storedCustomer),
+        seller,
+      });
+    } else {
+      const base = {
+        number: contract.number,
+        contractDate: contract.contractDate,
+        totalAmount: contract.totalAmount.toFixed(2),
+        prepayment: contract.requiredPrepayment.toFixed(2),
+        balance: contract.totalAmount
+          .minus(contract.requiredPrepayment)
+          .toFixed(2),
+        seller,
+      };
+      rendered = legal
+        ? await renderLegalFurnitureContract({
+            ...base,
+            customer: legalCustomerForRendering(storedCustomer),
+            prepaymentPercent: contract.requiredPrepayment.equals(
+              contract.totalAmount,
+            )
+              ? '100'
+              : '50',
+          })
+        : await renderFurnitureContract({
+            ...base,
+            customer: customerForRendering(storedCustomer),
+          } satisfies FurnitureContractRenderData);
+    }
+    const { pdf, templateVersion } = rendered;
+    const contentHash = createHash('sha256').update(pdf).digest('hex');
+    const storageReference = await this.storage.write(contract.id, pdf);
+
+    try {
+      const document = await runSerializableTransaction(
+        this.prisma,
+        async (transaction) => {
+          const latest = await transaction.contractDocument.findFirst({
+            where: { contractId },
+            orderBy: { revision: 'desc' },
+            select: { revision: true },
+          });
+          const updated = await transaction.contract.updateMany({
+            where: { id: contractId, version: contract.version },
+            data: {
+              issuedAt: contract.issuedAt ?? new Date(),
+              customerSnapshot: storedCustomer,
+              sellerSnapshot: seller as unknown as Prisma.InputJsonValue,
+              templateVersion,
+              version: { increment: 1 },
+            },
+          });
+          if (updated.count !== 1) {
+            throw new ConflictException(
+              'The contract changed while its document was generated. Try again.',
+            );
+          }
+          const created = await transaction.contractDocument.create({
+            data: {
+              id: randomUUID(),
+              contractId,
+              revision: (latest?.revision ?? 0) + 1,
+              templateVersion,
+              storageReference,
+              contentHash,
+              generatedById: BigInt(generatedById),
+            },
+          });
+          return created;
+        },
+      );
+      return publicDocument(document);
+    } catch (error) {
+      await this.storage.delete(storageReference).catch(() => undefined);
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        (error.code === 'P2002' || error.code === 'P2034')
+      ) {
+        throw new ConflictException(
+          'The contract document was generated concurrently. Try again.',
+        );
+      }
+      throw error;
+    }
+  }
+
+  async downloadLatest(contractId: string) {
+    const contract = await this.getSupportedContract(contractId);
+    const document = contract.documents[0];
+    if (!document) throw new NotFoundException('Contract document not found.');
+    let pdf: Buffer;
+    try {
+      const stored = await this.storage.read(document.storageReference);
+      if (!stored) {
+        throw new NotFoundException('Contract document file not found.');
+      }
+      pdf = stored;
+    } catch (error) {
+      if (error instanceof InvalidDocumentStorageReferenceError) {
+        throw new ConflictException('Invalid document storage reference.');
+      }
+      if (error instanceof NotFoundException) throw error;
+      throw error;
+    }
+    const contentHash = createHash('sha256').update(pdf).digest('hex');
+    if (contentHash !== document.contentHash) {
+      throw new ConflictException('Contract document integrity check failed.');
+    }
+    return {
+      pdf,
+      filename: `Договор_${contract.number.replace(/[^\p{L}\p{N}._-]+/gu, '_')}.pdf`,
+    };
+  }
+}

@@ -1,0 +1,69 @@
+import type { BaseRecord, DataProvider } from '@refinedev/core';
+import { api } from './client';
+import type { User, UserList, Order, OrderList } from './types';
+
+function supportedResource(resource: string) {
+  if (!['users', 'orders'].includes(resource))
+    throw new Error('Этот раздел пока недоступен.');
+}
+
+const unsupported = async (): Promise<never> => {
+  throw new Error('Эта операция пока недоступна.');
+};
+
+export const dataProvider: DataProvider = {
+  getApiUrl: () => '/api/v1',
+  getList: async <T extends BaseRecord>({
+    resource,
+    pagination,
+  }: Parameters<DataProvider['getList']>[0]) => {
+    supportedResource(resource);
+    const query = new URLSearchParams({
+      page: String(pagination?.currentPage ?? 1),
+      pageSize: String(pagination?.pageSize ?? 25),
+    });
+    const result = await api<UserList | OrderList>(`/${resource}?${query}`);
+    return { data: result.data as unknown as T[], total: result.total };
+  },
+  create: async <T extends BaseRecord>({
+    resource,
+    variables,
+  }: Parameters<DataProvider['create']>[0]) => {
+    supportedResource(resource);
+    const user = await api<User | Order>(`/${resource}`, {
+      method: 'POST',
+      body: JSON.stringify(variables),
+    });
+    return { data: user as unknown as T };
+  },
+  getOne: async <T extends BaseRecord>({
+    resource,
+    id,
+  }: Parameters<DataProvider['getOne']>[0]) => {
+    if (resource !== 'orders') return unsupported();
+    return { data: await api<T>(`/orders/${encodeURIComponent(String(id))}`) };
+  },
+  update: async <T extends BaseRecord>({
+    resource,
+    id,
+    variables,
+  }: Parameters<DataProvider['update']>[0]) => {
+    if (resource !== 'orders') return unsupported();
+    return {
+      data: await api<T>(`/orders/${encodeURIComponent(String(id))}`, {
+        method: 'PATCH',
+        body: JSON.stringify(variables),
+      }),
+    };
+  },
+  deleteOne: async <T extends BaseRecord>({
+    resource,
+    id,
+  }: Parameters<DataProvider['deleteOne']>[0]) => {
+    if (resource !== 'orders') return unsupported();
+    await api<void>(`/orders/${encodeURIComponent(String(id))}`, {
+      method: 'DELETE',
+    });
+    return { data: { id } as T };
+  },
+};

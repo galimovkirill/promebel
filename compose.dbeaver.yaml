@@ -1,0 +1,10 @@
+services:
+  postgres:
+    ports:
+      - '127.0.0.1:15432:5432'
+    networks:
+      - database
+      - dbeaver
+
+networks:
+  dbeaver:

@@ -1,0 +1,21 @@
+# Promebel: load only integrations needed for CRM development.
+# These overrides disable plugins for this project without uninstalling them.
+# Set an entry to true when an artifact or visualization task needs it.
+
+[plugins."documents@openai-primary-runtime"]
+enabled = false
+
+[plugins."pdf@openai-primary-runtime"]
+enabled = false
+
+[plugins."spreadsheets@openai-primary-runtime"]
+enabled = false
+
+[plugins."presentations@openai-primary-runtime"]
+enabled = false
+
+[plugins."template-creator@openai-primary-runtime"]
+enabled = false
+
+[plugins."visualize@openai-bundled"]
+enabled = false

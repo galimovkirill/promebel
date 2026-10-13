@@ -1,0 +1,10 @@
+pnpm-lock.yaml
+node_modules
+dist
+apps/backend/src/generated
+apps/frontend/src/api/schema.d.ts
+docs/api/openapi.json
+playwright-report
+test-results
+.docker
+backups

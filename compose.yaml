@@ -1,0 +1,164 @@
+x-logging: &logging
+  driver: local
+  options:
+    max-size: '10m'
+    max-file: '3'
+
+x-backend-environment: &backend-environment
+  NODE_ENV: production
+  HOST: 0.0.0.0
+  PORT: '3000'
+  APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
+  COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  TRUST_PROXY: ${TRUST_PROXY:-1}
+  DATABASE_URL_FILE: /run/secrets/app_database_url
+  SESSION_SECRET_FILE: /run/secrets/session_secret
+  NODE_OPTIONS: --max-old-space-size=384
+  DOCUMENT_STORAGE_DIR: /app/storage/contracts
+  DOCUMENT_TEMPLATE_DIR: /app/templates
+
+services:
+  postgres:
+    image: ${COMPOSE_PROJECT_NAME:-promebel}-postgres:local
+    build:
+      context: docker/postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: promebel
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    secrets: [postgres_password, db_owner_password, db_app_password]
+    volumes:
+      - crm_postgres_data:/var/lib/postgresql/data
+    networks: [database]
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d promebel']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+    stop_grace_period: 30s
+    logging: *logging
+
+  migrate:
+    image: ${COMPOSE_PROJECT_NAME:-promebel}-backend-tooling:local
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+      target: tooling
+    environment:
+      DATABASE_URL_FILE: /run/secrets/migration_database_url
+    secrets: [migration_database_url]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [database]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    restart: 'no'
+    logging: *logging
+
+  backend:
+    image: ${COMPOSE_PROJECT_NAME:-promebel}-backend:local
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+      target: runtime
+    environment: *backend-environment
+    secrets: [app_database_url, session_secret]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks: [web, database]
+    volumes:
+      - crm_contract_documents:/app/storage/contracts
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    mem_limit: 512m
+    pids_limit: 100
+    restart: unless-stopped
+    stop_grace_period: 30s
+    logging: *logging
+
+  frontend:
+    image: ${COMPOSE_PROJECT_NAME:-promebel}-frontend:local
+    build:
+      context: .
+      dockerfile: apps/frontend/Dockerfile
+    environment:
+      PUBLIC_SCHEME: ${PUBLIC_SCHEME:-http}
+    ports:
+      - '${BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-8080}:8080'
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks: [web]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,uid=101,gid=101,mode=0700
+      - /etc/nginx/conf.d:size=1m,uid=101,gid=101,mode=0750
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    mem_limit: 64m
+    pids_limit: 50
+    restart: unless-stopped
+    stop_grace_period: 15s
+    logging: *logging
+
+  admin:
+    profiles: [tools]
+    image: ${COMPOSE_PROJECT_NAME:-promebel}-backend:local
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+      target: runtime
+    command: ['node', 'dist/scripts/create-admin.js']
+    environment: *backend-environment
+    secrets: [app_database_url, session_secret]
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks: [database]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    restart: 'no'
+    logging: *logging
+
+volumes:
+  crm_postgres_data:
+  crm_contract_documents:
+
+networks:
+  web:
+  database:
+    internal: true
+
+secrets:
+  postgres_password:
+    file: ${DOCKER_SECRETS_DIR:-./.docker/secrets}/postgres_password
+  db_owner_password:
+    file: ${DOCKER_SECRETS_DIR:-./.docker/secrets}/db_owner_password
+  db_app_password:
+    file: ${DOCKER_SECRETS_DIR:-./.docker/secrets}/db_app_password
+  migration_database_url:
+    file: ${DOCKER_SECRETS_DIR:-./.docker/secrets}/migration_database_url
+  app_database_url:
+    file: ${DOCKER_SECRETS_DIR:-./.docker/secrets}/app_database_url
+  session_secret:
+    file: ${DOCKER_SECRETS_DIR:-./.docker/secrets}/session_secret

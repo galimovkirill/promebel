@@ -1,0 +1,2254 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/auth/csrf": {
+      "get": {
+        "operationId": "AuthController_csrf",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CsrfDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "operationId": "AuthController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/users": {
+      "get": {
+        "operationId": "UsersController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserListDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "users"
+        ]
+      },
+      "post": {
+        "operationId": "UsersController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/orders": {
+      "get": {
+        "operationId": "OrdersController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderListDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      },
+      "post": {
+        "operationId": "OrdersController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Order creation is available only to administrators and designers."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{id}": {
+      "get": {
+        "operationId": "OrdersController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      },
+      "patch": {
+        "operationId": "OrdersController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      },
+      "delete": {
+        "operationId": "OrdersController_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/customers": {
+      "get": {
+        "operationId": "CustomersController_list",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerListDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "customers"
+        ]
+      },
+      "post": {
+        "operationId": "CustomersController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCustomerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/api/v1/customers/page": {
+      "get": {
+        "operationId": "CustomersController_page",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPageDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/api/v1/customers/{id}": {
+      "patch": {
+        "operationId": "CustomersController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCustomerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Customer not found."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "customers"
+        ]
+      },
+      "delete": {
+        "operationId": "CustomersController_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "Customer not found."
+          },
+          "409": {
+            "description": "Customer has linked orders."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/api/v1/factory-settings": {
+      "get": {
+        "operationId": "SettingsController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FactorySettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "factory-settings"
+        ]
+      },
+      "patch": {
+        "operationId": "SettingsController_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFactorySettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FactorySettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "factory-settings"
+        ]
+      }
+    },
+    "/api/v1/factory-settings/assembly-percent": {
+      "get": {
+        "operationId": "SettingsController_getAssemblyPercent",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssemblySettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "factory-settings"
+        ]
+      }
+    },
+    "/api/v1/factory-settings/lifting-percent": {
+      "get": {
+        "operationId": "SettingsController_getLiftingPercent",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiftingSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "factory-settings"
+        ]
+      }
+    },
+    "/api/v1/contracts/{contractId}/payments": {
+      "get": {
+        "operationId": "PaymentsController_list",
+        "parameters": [
+          {
+            "name": "contractId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractPaymentListDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "contract-payments"
+        ]
+      },
+      "post": {
+        "operationId": "PaymentsController_create",
+        "parameters": [
+          {
+            "name": "contractId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateContractPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractPaymentDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "contract-payments"
+        ]
+      }
+    },
+    "/api/v1/payments/{paymentId}/reverse": {
+      "post": {
+        "operationId": "PaymentsController_reverse",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseContractPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractPaymentDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "contract-payments"
+        ]
+      }
+    },
+    "/api/v1/contracts/{contractId}/documents": {
+      "post": {
+        "operationId": "DocumentsController_generate",
+        "parameters": [
+          {
+            "name": "contractId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractDocumentDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "contract-documents"
+        ]
+      }
+    },
+    "/api/v1/contracts/{contractId}/documents/latest": {
+      "get": {
+        "operationId": "DocumentsController_downloadLatest",
+        "parameters": [
+          {
+            "name": "contractId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The latest generated contract PDF.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "contract-documents"
+        ]
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "operationId": "HealthController_health",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Health"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Promebel CRM API",
+    "description": "",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "promebel.sid"
+      }
+    },
+    "schemas": {
+      "CsrfDto": {
+        "type": "object",
+        "properties": {
+          "csrfToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "csrfToken"
+        ]
+      },
+      "LoginDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "UserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "designer",
+              "technologist",
+              "senior_technologist",
+              "claims_manager"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role",
+          "createdAt"
+        ]
+      },
+      "LoginResponseDto": {
+        "type": "object",
+        "properties": {
+          "csrfToken": {
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserDto"
+          }
+        },
+        "required": [
+          "csrfToken",
+          "user"
+        ]
+      },
+      "UserListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "page",
+          "pageSize"
+        ]
+      },
+      "CreateUserDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 72,
+            "writeOnly": true
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "designer",
+              "technologist",
+              "senior_technologist",
+              "claims_manager"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "password",
+          "role"
+        ]
+      },
+      "CustomerDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "individual",
+              "legalEntity"
+            ]
+          },
+          "passportNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "passportIssuedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          },
+          "middleName": {
+            "type": "string",
+            "nullable": true
+          },
+          "phoneNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "legalName": {
+            "type": "string",
+            "nullable": true
+          },
+          "inn": {
+            "type": "string",
+            "nullable": true
+          },
+          "kpp": {
+            "type": "string",
+            "nullable": true
+          },
+          "ogrn": {
+            "type": "string",
+            "nullable": true
+          },
+          "bik": {
+            "type": "string",
+            "nullable": true
+          },
+          "settlementAccount": {
+            "type": "string",
+            "nullable": true
+          },
+          "bankName": {
+            "type": "string",
+            "nullable": true
+          },
+          "directorName": {
+            "type": "string",
+            "nullable": true
+          },
+          "canChangeType": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "number"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "type",
+          "passportNumber",
+          "passportIssuedBy",
+          "id",
+          "firstName",
+          "lastName",
+          "middleName",
+          "phoneNumber",
+          "email",
+          "legalName",
+          "inn",
+          "kpp",
+          "ogrn",
+          "bik",
+          "settlementAccount",
+          "bankName",
+          "directorName",
+          "canChangeType",
+          "version",
+          "updatedAt"
+        ]
+      },
+      "LatestContractDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "number"
+          },
+          "templateVersion": {
+            "type": "string"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "templateVersion",
+          "generatedAt"
+        ]
+      },
+      "MattressDetailsDto": {
+        "type": "object",
+        "properties": {
+          "series": {
+            "type": "string"
+          },
+          "widthMm": {
+            "type": "number"
+          },
+          "lengthMm": {
+            "type": "number"
+          },
+          "cover": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unitPrice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "series",
+          "widthMm",
+          "lengthMm",
+          "cover",
+          "quantity",
+          "unitPrice"
+        ]
+      },
+      "ServiceLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "delivery",
+              "assembly",
+              "lifting",
+              "other"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unitPrice": {
+            "type": "string"
+          },
+          "lineTotal": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "description",
+          "quantity",
+          "unitPrice",
+          "lineTotal"
+        ]
+      },
+      "InstallmentPlanDto": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "number"
+          },
+          "financedAmount": {
+            "type": "string"
+          },
+          "monthlyPayment": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "period",
+          "financedAmount",
+          "monthlyPayment"
+        ]
+      },
+      "ContractDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "furniture",
+              "mattress",
+              "services"
+            ]
+          },
+          "sequence": {
+            "type": "number"
+          },
+          "number": {
+            "type": "string"
+          },
+          "contractDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "totalAmount": {
+            "type": "string"
+          },
+          "requiredPrepayment": {
+            "type": "string"
+          },
+          "paymentScheme": {
+            "type": "string",
+            "enum": [
+              "regular",
+              "installment"
+            ]
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "latestDocument": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LatestContractDocumentDto"
+              }
+            ]
+          },
+          "paidAmount": {
+            "type": "string"
+          },
+          "balance": {
+            "type": "string"
+          },
+          "mattressDetails": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MattressDetailsDto"
+              }
+            ]
+          },
+          "serviceLines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceLineDto"
+            }
+          },
+          "installmentPlan": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstallmentPlanDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "sequence",
+          "number",
+          "contractDate",
+          "totalAmount",
+          "requiredPrepayment",
+          "paymentScheme",
+          "issuedAt",
+          "latestDocument",
+          "paidAmount",
+          "balance",
+          "mattressDetails",
+          "serviceLines",
+          "installmentPlan"
+        ]
+      },
+      "OrderDto": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "nullable": true
+          },
+          "floor": {
+            "type": "number",
+            "nullable": true
+          },
+          "elevator": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "none",
+              "freight",
+              "passenger"
+            ]
+          },
+          "liftingCost": {
+            "type": "string"
+          },
+          "orderDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerDto"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "hasFurniture": {
+            "type": "boolean"
+          },
+          "contractNumber": {
+            "type": "string"
+          },
+          "productCost": {
+            "type": "string"
+          },
+          "prepayment": {
+            "type": "string"
+          },
+          "deliveryCost": {
+            "type": "string"
+          },
+          "assemblyCost": {
+            "type": "string"
+          },
+          "servicesCost": {
+            "type": "string",
+            "description": "Computed deliveryCost + assemblyCost; not stored"
+          },
+          "hasInstallment": {
+            "type": "boolean"
+          },
+          "installmentPeriod": {
+            "type": "number",
+            "nullable": true
+          },
+          "installmentSum": {
+            "type": "string",
+            "nullable": true
+          },
+          "installmentMonthlyPayment": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "totalCost": {
+            "type": "string"
+          },
+          "paidAmount": {
+            "type": "string"
+          },
+          "balance": {
+            "type": "string"
+          },
+          "contracts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContractDto"
+            }
+          }
+        },
+        "required": [
+          "address",
+          "floor",
+          "elevator",
+          "liftingCost",
+          "orderDate",
+          "customer",
+          "id",
+          "number",
+          "version",
+          "hasFurniture",
+          "contractNumber",
+          "productCost",
+          "prepayment",
+          "deliveryCost",
+          "assemblyCost",
+          "servicesCost",
+          "hasInstallment",
+          "installmentPeriod",
+          "installmentSum",
+          "installmentMonthlyPayment",
+          "createdAt",
+          "updatedAt",
+          "totalCost",
+          "paidAmount",
+          "balance",
+          "contracts"
+        ]
+      },
+      "OrderListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "page",
+          "pageSize"
+        ]
+      },
+      "MattressInputDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "series": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "widthMm": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "lengthMm": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "cover": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "unitPrice": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          },
+          "requiredPrepayment": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          }
+        },
+        "required": [
+          "series",
+          "widthMm",
+          "lengthMm",
+          "cover",
+          "quantity",
+          "unitPrice",
+          "requiredPrepayment"
+        ]
+      },
+      "CreateOrderDto": {
+        "type": "object",
+        "properties": {
+          "hasFurniture": {
+            "type": "boolean",
+            "default": true
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1000
+          },
+          "floor": {
+            "type": "number",
+            "nullable": true,
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "elevator": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "none",
+              "freight",
+              "passenger"
+            ]
+          },
+          "orderDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Order date, defaults to the current calendar date in Europe/Moscow."
+          },
+          "customerId": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          },
+          "contractNumber": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "productCost": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "example": "125000.50"
+          },
+          "prepayment": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "example": "62500.25"
+          },
+          "deliveryCost": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "example": "12500.00"
+          },
+          "assemblyCost": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "example": "5000.00"
+          },
+          "liftingCost": {
+            "type": "string",
+            "default": "0",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "example": "1500.00"
+          },
+          "hasInstallment": {
+            "type": "boolean",
+            "default": false
+          },
+          "installmentPeriod": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 2,
+            "maximum": 8
+          },
+          "mattresses": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MattressInputDto"
+            }
+          }
+        },
+        "required": [
+          "contractNumber",
+          "deliveryCost",
+          "assemblyCost"
+        ]
+      },
+      "UpdateOrderDto": {
+        "type": "object",
+        "properties": {
+          "hasFurniture": {
+            "type": "boolean",
+            "default": true
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1000
+          },
+          "floor": {
+            "type": "number",
+            "nullable": true,
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "elevator": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "none",
+              "freight",
+              "passenger"
+            ]
+          },
+          "orderDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Order date, defaults to the current calendar date in Europe/Moscow."
+          },
+          "customerId": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          },
+          "contractNumber": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "productCost": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "example": "125000.50"
+          },
+          "prepayment": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "example": "62500.25"
+          },
+          "deliveryCost": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "example": "12500.00"
+          },
+          "assemblyCost": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "example": "5000.00"
+          },
+          "hasInstallment": {
+            "type": "boolean",
+            "default": false
+          },
+          "installmentPeriod": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 2,
+            "maximum": 8
+          },
+          "mattresses": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MattressInputDto"
+            }
+          },
+          "liftingCost": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          },
+          "version": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483646
+          }
+        },
+        "required": [
+          "contractNumber",
+          "deliveryCost",
+          "assemblyCost",
+          "version"
+        ]
+      },
+      "CustomerListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CustomerPageDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "page",
+          "pageSize"
+        ]
+      },
+      "CreateCustomerDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "individual",
+              "legalEntity"
+            ],
+            "default": "individual"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          },
+          "middleName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          },
+          "phoneNumber": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 254
+          },
+          "passportNumber": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 32
+          },
+          "passportIssuedBy": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          },
+          "legalName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          },
+          "inn": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\d{10}$"
+          },
+          "kpp": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\d{9}$"
+          },
+          "ogrn": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\d{13}$"
+          },
+          "bik": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\d{9}$"
+          },
+          "settlementAccount": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\d{20}$"
+          },
+          "bankName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          },
+          "directorName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "UpdateCustomerDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "individual",
+              "legalEntity"
+            ],
+            "default": "individual"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          },
+          "middleName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          },
+          "phoneNumber": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 254
+          },
+          "passportNumber": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 32
+          },
+          "passportIssuedBy": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          },
+          "legalName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          },
+          "inn": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\d{10}$"
+          },
+          "kpp": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\d{9}$"
+          },
+          "ogrn": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\d{13}$"
+          },
+          "bik": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\d{9}$"
+          },
+          "settlementAccount": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\d{20}$"
+          },
+          "bankName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          },
+          "directorName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          },
+          "version": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483646
+          }
+        },
+        "required": [
+          "type",
+          "version"
+        ]
+      },
+      "FactorySettingsDto": {
+        "type": "object",
+        "properties": {
+          "prepaymentPercent": {
+            "type": "string",
+            "nullable": true
+          },
+          "installmentPrepaymentPercent": {
+            "type": "string",
+            "nullable": true
+          },
+          "assemblyPercent": {
+            "type": "string",
+            "nullable": true
+          },
+          "liftingPercent": {
+            "type": "string"
+          },
+          "installmentMaxValue": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "prepaymentPercent",
+          "installmentPrepaymentPercent",
+          "assemblyPercent",
+          "liftingPercent",
+          "installmentMaxValue",
+          "version",
+          "updatedAt"
+        ]
+      },
+      "AssemblySettingsDto": {
+        "type": "object",
+        "properties": {
+          "assemblyPercent": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "assemblyPercent"
+        ]
+      },
+      "LiftingSettingsDto": {
+        "type": "object",
+        "properties": {
+          "liftingPercent": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "liftingPercent"
+        ]
+      },
+      "UpdateFactorySettingsDto": {
+        "type": "object",
+        "properties": {
+          "prepaymentPercent": {
+            "type": "string",
+            "pattern": "^\\d{1,3}(\\.\\d{1,2})?$",
+            "example": "70.00",
+            "description": "Процент от 0 до 100 включительно."
+          },
+          "installmentPrepaymentPercent": {
+            "type": "string",
+            "pattern": "^\\d{1,3}(\\.\\d{1,2})?$",
+            "example": "50.00",
+            "description": "Процент от 0 до 100 включительно."
+          },
+          "assemblyPercent": {
+            "type": "string",
+            "pattern": "^\\d{1,3}(\\.\\d{1,2})?$",
+            "example": "8.00",
+            "description": "Процент от 0 до 100 включительно."
+          },
+          "liftingPercent": {
+            "type": "string",
+            "pattern": "^\\d{1,3}(\\.\\d{1,2})?$",
+            "example": "1.00",
+            "description": "Процент от 0 до 100 включительно."
+          },
+          "installmentMaxValue": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "example": "300000.00",
+            "description": "Максимальная сумма рассрочки в рублях."
+          },
+          "version": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483646
+          }
+        },
+        "required": [
+          "prepaymentPercent",
+          "installmentPrepaymentPercent",
+          "assemblyPercent",
+          "liftingPercent",
+          "installmentMaxValue",
+          "version"
+        ]
+      },
+      "ContractPaymentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "contractId": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "receipt",
+              "refund"
+            ]
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "method": {
+            "type": "string",
+            "nullable": true
+          },
+          "purpose": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "reversesId": {
+            "type": "string",
+            "nullable": true
+          },
+          "recordedById": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "contractId",
+          "amount",
+          "direction",
+          "receivedAt",
+          "method",
+          "purpose",
+          "note",
+          "reversesId",
+          "recordedById",
+          "createdAt"
+        ]
+      },
+      "ContractPaymentListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContractPaymentDto"
+            }
+          },
+          "paidAmount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "paidAmount"
+        ]
+      },
+      "CreateContractPaymentDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "method": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "amount",
+          "receivedAt"
+        ]
+      },
+      "ReverseContractPaymentDto": {
+        "type": "object",
+        "properties": {
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "receivedAt"
+        ]
+      },
+      "ContractDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contractId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "number"
+          },
+          "templateVersion": {
+            "type": "string"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "contractId",
+          "revision",
+          "templateVersion",
+          "generatedAt"
+        ]
+      }
+    }
+  }
+}

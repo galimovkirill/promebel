@@ -1,0 +1,165 @@
+import type { HttpError } from '@refinedev/core';
+
+let csrfToken: string | undefined;
+let sessionGeneration = 0;
+const inFlightGets = new Map<string, Promise<unknown>>();
+
+export function setCsrfToken(token?: string) {
+  csrfToken = token;
+  sessionGeneration += 1;
+  inFlightGets.clear();
+}
+
+export class ApiError extends Error implements HttpError {
+  constructor(
+    public readonly statusCode: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'Ошибка';
+  }
+}
+
+export function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const method = options.method?.toUpperCase() ?? 'GET';
+  if (method !== 'GET') return executeRequest(path, options, method);
+
+  const key = `${sessionGeneration}:${path}`;
+  const existing = inFlightGets.get(key);
+  if (existing) return existing as Promise<T>;
+
+  const request = executeRequest<T>(path, options, method);
+  inFlightGets.set(key, request);
+  void request
+    .finally(() => {
+      if (inFlightGets.get(key) === request) inFlightGets.delete(key);
+    })
+    .catch(() => undefined);
+  return request;
+}
+
+export async function downloadApiFile(path: string, fallbackFilename: string) {
+  let response: Response;
+  try {
+    response = await fetch(`/api/v1${path}`, {
+      credentials: 'same-origin',
+    });
+  } catch {
+    throw new ApiError(
+      0,
+      'Нет связи с сервером. Проверьте подключение и попробуйте ещё раз.',
+    );
+  }
+  if (!response.ok) {
+    throw new ApiError(
+      response.status,
+      response.status === 404
+        ? 'Сформированный договор не найден.'
+        : 'Не удалось скачать договор. Попробуйте ещё раз.',
+    );
+  }
+  const disposition = response.headers.get('Content-Disposition') ?? '';
+  const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  const quotedName = disposition.match(/filename="([^"]+)"/i)?.[1];
+  const filename = encodedName
+    ? decodeURIComponent(encodedName)
+    : quotedName || fallbackFilename;
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+async function executeRequest<T>(
+  path: string,
+  options: RequestInit,
+  method: string,
+): Promise<T> {
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && !csrfToken) {
+    const token = await api<{ csrfToken: string }>('/auth/csrf');
+    csrfToken = token.csrfToken;
+  }
+  const headers = new Headers(options.headers);
+  if (options.body) headers.set('Content-Type', 'application/json');
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && csrfToken)
+    headers.set('X-CSRF-Token', csrfToken);
+  let response: Response;
+  try {
+    response = await fetch(`/api/v1${path}`, {
+      ...options,
+      method,
+      headers,
+      credentials: 'same-origin',
+    });
+  } catch {
+    throw new ApiError(
+      0,
+      'Нет связи с сервером. Проверьте подключение и попробуйте ещё раз.',
+    );
+  }
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as {
+      message?: string | string[];
+    };
+    const messages: Record<number, string> = {
+      400: path.startsWith('/orders')
+        ? body.message === 'Invalid customer assignment.'
+          ? 'Выбранный заказчик недоступен. Выберите другого заказчика и попробуйте ещё раз.'
+          : 'Проверьте данные заказа и попробуйте ещё раз.'
+        : 'Проверьте введённые данные и попробуйте ещё раз.',
+      401:
+        path === '/auth/login'
+          ? 'Неверная электронная почта или пароль.'
+          : 'Сеанс завершён. Войдите в систему снова.',
+      403:
+        typeof body.message === 'string' &&
+        body.message.startsWith('Invalid request token.')
+          ? 'Сеанс изменился. Обновите страницу и повторите действие.'
+          : path === '/orders' && method === 'POST'
+            ? 'Создавать заказы могут только дизайнер и администратор.'
+            : 'У вас нет доступа к этому разделу.',
+      404: 'Запрашиваемые данные не найдены.',
+      409:
+        path === '/factory-settings'
+          ? 'Настройки уже изменены другим администратором. Загрузите актуальные настройки перед сохранением.'
+          : path.startsWith('/customers/') &&
+              body.message === 'Customer has linked orders.'
+            ? 'Нельзя удалить клиента, у которого есть заказы.'
+            : path.startsWith('/customers/') &&
+                body.message === 'Customer has changed. Reload before editing.'
+              ? 'Клиент уже изменён другим сотрудником. Закройте форму, обновите список и откройте клиента снова.'
+              : path === '/users'
+                ? 'Пользователь с такой электронной почтой уже существует.'
+                : path.startsWith('/orders') &&
+                    (body.message ===
+                      'An order with this contract number already exists.' ||
+                      body.message ===
+                        'An order or contract with this number already exists.')
+                  ? 'Заказ с таким номером договора уже существует. Укажите другой номер.'
+                  : path.startsWith('/orders') &&
+                      body.message === 'Issued contracts cannot be deleted.'
+                    ? 'Нельзя удалить ранее сформированный договор. Его данные можно изменить и сформировать заново.'
+                    : path.startsWith('/orders')
+                      ? 'Заказ уже изменён другим сотрудником. Закройте форму, обновите список и откройте заказ снова.'
+                      : 'Данные изменились. Обновите страницу и повторите действие.',
+      429: 'Слишком много запросов. Подождите минуту и попробуйте ещё раз.',
+    };
+    const message =
+      messages[response.status] ??
+      'Не удалось выполнить запрос. Попробуйте ещё раз позже.';
+    // Refetch the token on the next mutation after session expiration or rotation in another tab.
+    if (response.status === 403) csrfToken = undefined;
+    throw new ApiError(response.status, message);
+  }
+  if (response.status === 204) return undefined as T;
+  return response.json().catch(() => {
+    throw new ApiError(
+      response.status,
+      'Сервер вернул некорректный ответ. Попробуйте ещё раз.',
+    );
+  }) as Promise<T>;
+}

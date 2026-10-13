@@ -1,0 +1,19 @@
+export const queryKeys = {
+  sessionIdentity: ['session', 'identity'] as const,
+  clients: {
+    all: ['clients'] as const,
+    page: (page: number, pageSize: number) =>
+      ['clients', page, pageSize] as const,
+  },
+  orderCustomers: {
+    all: ['order-customers'] as const,
+    search: (search: string) => ['order-customers', search] as const,
+  },
+  factorySettings: {
+    all: ['factory-settings'] as const,
+    assemblyPercent: ['factory-settings', 'assembly-percent'] as const,
+    liftingPercent: ['factory-settings', 'lifting-percent'] as const,
+  },
+  contractPayments: (contractId?: string) =>
+    ['contract-payments', contractId] as const,
+};

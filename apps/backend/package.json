@@ -1,0 +1,53 @@
+{
+  "name": "@promebel/backend",
+  "private": true,
+  "files": [
+    "dist",
+    "templates"
+  ],
+  "scripts": {
+    "dev": "nest start --watch --no-shell",
+    "build": "nest build",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "admin:create": "tsx scripts/create-admin.ts",
+    "api:generate": "pnpm build && node scripts/generate-openapi.cjs",
+    "test:api": "pnpm build && node --test --test-concurrency=1 test/*.test.cjs"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.1.2",
+    "@nestjs/core": "^12.1.2",
+    "@nestjs/platform-express": "^12.1.2",
+    "@nestjs/swagger": "^12.0.0",
+    "@nestjs/throttler": "^6.0.0",
+    "@prisma/adapter-pg": "7.10.0",
+    "@prisma/client": "7.10.0",
+    "bcryptjs": "^3.0.3",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.0",
+    "connect-pg-simple": "^10.0.0",
+    "docxtemplater": "^3.71.0",
+    "dotenv": "^17.0.0",
+    "express-session": "^1.18.0",
+    "helmet": "^8.0.0",
+    "pg": "^8.0.0",
+    "pizzip": "^3.3.0",
+    "reflect-metadata": "^0.2.0",
+    "rxjs": "^7.8.0"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^12.0.0",
+    "@types/connect-pg-simple": "^7.0.3",
+    "@types/express": "^5.0.0",
+    "@types/express-session": "^1.18.0",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.0.0",
+    "prisma": "7.10.0",
+    "supertest": "^7.0.0",
+    "tsx": "^4.0.0",
+    "typescript": "~5.9.3"
+  }
+}

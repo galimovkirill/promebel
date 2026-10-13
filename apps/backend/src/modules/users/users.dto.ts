@@ -1,0 +1,82 @@
+import { Transform, Type } from 'class-transformer';
+import {
+  IsByteLength,
+  IsEmail,
+  IsIn,
+  IsInt,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+import { SUPPORTED_ROLES } from '../../common/roles';
+import type { Role } from '../../common/roles';
+
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+const normalizeEmail = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim().toLowerCase() : value;
+
+export class CreateUserDto {
+  @ApiProperty({ type: String, maxLength: 255 })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(255)
+  name!: string;
+
+  @ApiProperty({ type: String, format: 'email', maxLength: 254 })
+  @Transform(normalizeEmail)
+  @IsEmail()
+  @MaxLength(254)
+  email!: string;
+
+  @ApiProperty({ type: String, minLength: 8, maxLength: 72, writeOnly: true })
+  @IsString()
+  @MinLength(8)
+  @IsByteLength(8, 72)
+  password!: string;
+
+  @ApiProperty({ type: String, enum: [...SUPPORTED_ROLES] })
+  @IsIn(SUPPORTED_ROLES)
+  role!: Role;
+}
+
+export class ListUsersDto {
+  @ApiProperty({ type: Number, required: false, default: 1, minimum: 1 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(1000000)
+  page = 1;
+
+  @ApiProperty({
+    type: Number,
+    required: false,
+    default: 25,
+    minimum: 1,
+    maximum: 100,
+  })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  pageSize = 25;
+}
+
+export class UserDto {
+  @ApiProperty({ type: String }) id!: string;
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ type: String, format: 'email' }) email!: string;
+  @ApiProperty({ type: String, enum: [...SUPPORTED_ROLES] }) role!: Role;
+  @ApiProperty({ type: String, format: 'date-time' }) createdAt!: string;
+}
+
+export class UserListDto {
+  @ApiProperty({ type: [UserDto] }) data!: UserDto[];
+  @ApiProperty({ type: Number }) total!: number;
+  @ApiProperty({ type: Number }) page!: number;
+  @ApiProperty({ type: Number }) pageSize!: number;
+}

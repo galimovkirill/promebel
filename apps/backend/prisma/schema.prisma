@@ -1,0 +1,257 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           BigInt             @id @default(autoincrement())
+  name         String             @db.VarChar(255)
+  email        String             @unique @db.VarChar(254)
+  passwordHash String             @map("password_hash")
+  role         String             @db.VarChar(255)
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  photo        String?
+  payments     ContractPayment[]
+  documents    ContractDocument[]
+
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "users_created_at_id_idx")
+  @@map("users")
+}
+
+model Customer {
+  id                String       @id @db.Uuid
+  type              CustomerType @default(individual)
+  firstName         String?      @map("customer_first_name") @db.VarChar(255)
+  lastName          String?      @map("customer_last_name") @db.VarChar(255)
+  middleName        String?      @map("customer_middle_name") @db.VarChar(255)
+  phoneNumber       String?      @map("phone_number") @db.VarChar(255)
+  email             String?      @db.VarChar(254)
+  passportNumber    String?      @map("passport_number") @db.VarChar(32)
+  passportIssuedBy  String?      @map("passport_issued_by") @db.VarChar(255)
+  legalName         String?      @map("legal_name") @db.VarChar(255)
+  inn               String?      @db.VarChar(10)
+  kpp               String?      @db.VarChar(9)
+  ogrn              String?      @db.VarChar(13)
+  bik               String?      @db.VarChar(9)
+  settlementAccount String?      @map("settlement_account") @db.VarChar(20)
+  bankName          String?      @map("bank_name") @db.VarChar(255)
+  directorName      String?      @map("director_name") @db.VarChar(255)
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  version           Int          @default(0)
+  orders            Order[]
+
+  @@index([lastName, firstName, id], map: "customers_name_id_idx")
+  @@map("customers")
+}
+
+enum CustomerType {
+  individual
+  legalEntity @map("legal_entity")
+
+  @@map("customer_type")
+}
+
+model Order {
+  id                        String     @id @db.Uuid
+  number                    String     @unique(map: "orders_number_key") @db.VarChar(255)
+  address                   String?
+  floor                     Int?
+  elevator                  String?    @db.VarChar(20)
+  version                   Int        @default(0)
+  createdAt                 DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                 DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  deliveryCost              Decimal    @map("delivery_cost") @db.Decimal(12, 2)
+  assemblyCost              Decimal    @map("assembly_cost") @db.Decimal(12, 2)
+  liftingCost               Decimal    @default(0) @map("lifting_cost") @db.Decimal(12, 2)
+  orderDate                 DateTime   @default(dbgenerated("((CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Moscow'::text))::date")) @map("order_date") @db.Date
+  productCost               Decimal    @map("product_cost") @db.Decimal(12, 2)
+  prepayment                Decimal    @db.Decimal(12, 2)
+  contractNumber            String     @unique(map: "orders_contract_number_key") @map("contract_number") @db.VarChar(255)
+  hasInstallment            Boolean    @default(false) @map("has_installment")
+  installmentPeriod         Int?       @map("installment_period") @db.SmallInt
+  installmentSum            Decimal?   @map("installment_sum") @db.Decimal(12, 2)
+  installmentMonthlyPayment Decimal?   @map("installment_monthly_payment") @db.Decimal(12, 2)
+  customerId                String?    @map("customer_id") @db.Uuid
+  customer                  Customer?  @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "orders_customer_id_foreign")
+  contracts                 Contract[]
+
+  @@index([customerId], map: "orders_customer_id_idx")
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "orders_created_at_id_idx")
+  @@map("orders")
+}
+
+enum ContractKind {
+  furniture
+  mattress
+  services
+
+  @@map("contract_kind")
+}
+
+enum ContractPaymentScheme {
+  regular
+  installment
+
+  @@map("contract_payment_scheme")
+}
+
+enum ContractPaymentDirection {
+  receipt
+  refund
+
+  @@map("contract_payment_direction")
+}
+
+enum ServiceKind {
+  delivery
+  assembly
+  lifting
+  other
+
+  @@map("service_kind")
+}
+
+model Contract {
+  id                 String                    @id @db.Uuid
+  orderId            String                    @map("order_id") @db.Uuid
+  order              Order                     @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "contracts_order_id_foreign")
+  kind               ContractKind
+  sequence           Int                       @default(1) @db.SmallInt
+  number             String                    @unique(map: "contracts_number_key") @db.VarChar(255)
+  contractDate       DateTime                  @map("contract_date") @db.Date
+  totalAmount        Decimal                   @map("total_amount") @db.Decimal(12, 2)
+  requiredPrepayment Decimal                   @map("required_prepayment") @db.Decimal(12, 2)
+  paymentScheme      ContractPaymentScheme     @default(regular) @map("payment_scheme")
+  issuedAt           DateTime?                 @map("issued_at") @db.Timestamptz
+  customerSnapshot   Json                      @default("{}") @map("customer_snapshot") @db.JsonB
+  sellerSnapshot     Json                      @default("{}") @map("seller_snapshot") @db.JsonB
+  templateVersion    String                    @default("legacy-v1") @map("template_version") @db.VarChar(100)
+  version            Int                       @default(0)
+  createdAt          DateTime                  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  furnitureDetails   FurnitureContractDetails?
+  mattressDetails    MattressContractDetails?
+  serviceLines       ServiceContractLine[]
+  installmentPlan    InstallmentPlan?
+  payments           ContractPayment[]
+  documents          ContractDocument[]
+
+  @@unique([orderId, kind, sequence], map: "contracts_order_kind_sequence_key")
+  @@index([orderId], map: "contracts_order_id_idx")
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "contracts_created_at_id_idx")
+  @@map("contracts")
+}
+
+model FurnitureContractDetails {
+  contractId  String   @id @map("contract_id") @db.Uuid
+  contract    Contract @relation(fields: [contractId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "furniture_contract_details_contract_id_foreign")
+  category    String?  @db.VarChar(100)
+  description String?
+
+  @@map("furniture_contract_details")
+}
+
+model MattressContractDetails {
+  contractId String   @id @map("contract_id") @db.Uuid
+  contract   Contract @relation(fields: [contractId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "mattress_contract_details_contract_id_foreign")
+  series     String   @db.VarChar(255)
+  widthMm    Int      @map("width_mm")
+  lengthMm   Int      @map("length_mm")
+  cover      String   @db.VarChar(255)
+  quantity   Int
+  unitPrice  Decimal  @map("unit_price") @db.Decimal(12, 2)
+
+  @@map("mattress_contract_details")
+}
+
+model ServiceContractLine {
+  id          String      @id @db.Uuid
+  contractId  String      @map("contract_id") @db.Uuid
+  contract    Contract    @relation(fields: [contractId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "service_contract_lines_contract_id_foreign")
+  kind        ServiceKind
+  description String?
+  quantity    Int         @default(1)
+  unitPrice   Decimal     @map("unit_price") @db.Decimal(12, 2)
+  lineTotal   Decimal     @map("line_total") @db.Decimal(12, 2)
+
+  @@index([contractId], map: "service_contract_lines_contract_id_idx")
+  @@map("service_contract_lines")
+}
+
+model InstallmentPlan {
+  contractId     String   @id @map("contract_id") @db.Uuid
+  contract       Contract @relation(fields: [contractId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "installment_plans_contract_id_foreign")
+  period         Int      @db.SmallInt
+  financedAmount Decimal  @map("financed_amount") @db.Decimal(12, 2)
+  monthlyPayment Decimal  @map("monthly_payment") @db.Decimal(12, 2)
+
+  @@map("installment_plans")
+}
+
+model ContractPayment {
+  id           String                   @id @db.Uuid
+  contractId   String                   @map("contract_id") @db.Uuid
+  contract     Contract                 @relation(fields: [contractId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "contract_payments_contract_id_foreign")
+  amount       Decimal                  @db.Decimal(12, 2)
+  direction    ContractPaymentDirection @default(receipt)
+  receivedAt   DateTime                 @map("received_at") @db.Timestamptz
+  method       String?                  @db.VarChar(100)
+  purpose      String?                  @db.VarChar(255)
+  salonId      String?                  @map("salon_id") @db.Uuid
+  recordedById BigInt                   @map("recorded_by_id")
+  recordedBy   User                     @relation(fields: [recordedById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "contract_payments_recorded_by_id_foreign")
+  reversesId   String?                  @unique(map: "contract_payments_reverses_id_key") @map("reverses_id") @db.Uuid
+  reverses     ContractPayment?         @relation("PaymentReversal", fields: [reversesId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reversal     ContractPayment?         @relation("PaymentReversal")
+  note         String?
+  createdAt    DateTime                 @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([contractId, receivedAt], map: "contract_payments_contract_received_idx")
+  @@index([recordedById], map: "contract_payments_recorded_by_id_idx")
+  @@map("contract_payments")
+}
+
+model ContractDocument {
+  id               String   @id @db.Uuid
+  contractId       String   @map("contract_id") @db.Uuid
+  contract         Contract @relation(fields: [contractId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "contract_documents_contract_id_foreign")
+  revision         Int
+  templateVersion  String   @map("template_version") @db.VarChar(100)
+  storageReference String   @map("storage_reference")
+  contentHash      String   @map("content_hash") @db.VarChar(128)
+  generatedById    BigInt   @map("generated_by_id")
+  generatedBy      User     @relation(fields: [generatedById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "contract_documents_generated_by_id_foreign")
+  generatedAt      DateTime @default(now()) @map("generated_at") @db.Timestamptz
+
+  @@unique([contractId, revision], map: "contract_documents_contract_revision_key")
+  @@index([generatedById], map: "contract_documents_generated_by_id_idx")
+  @@map("contract_documents")
+}
+
+model Session {
+  sid    String   @id @db.VarChar
+  sess   Json     @db.Json
+  expire DateTime @db.Timestamp(6)
+
+  @@index([expire], map: "sessions_expire_idx")
+  @@map("sessions")
+}
+
+model FactorySettings {
+  id                           Int      @id @default(1)
+  prepaymentPercent            Decimal? @map("prepayment_percent") @db.Decimal(5, 2)
+  installmentPrepaymentPercent Decimal? @map("installment_prepayment_percent") @db.Decimal(5, 2)
+  assemblyPercent              Decimal? @map("assembly_percent") @db.Decimal(5, 2)
+  liftingPercent               Decimal  @default(1) @map("lifting_percent") @db.Decimal(5, 2)
+  installmentMaxValue          Decimal  @default(0) @map("installment_max_value") @db.Decimal(12, 2)
+  version                      Int      @default(0)
+  updatedAt                    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("factory_settings")
+}

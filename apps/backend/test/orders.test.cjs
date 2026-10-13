@@ -1,0 +1,1696 @@
+const assert = require('node:assert/strict');
+const { randomBytes, randomUUID } = require('node:crypto');
+const {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+const { test } = require('node:test');
+const { setTimeout: delay } = require('node:timers/promises');
+const request = require('supertest');
+const { hash } = require('bcryptjs');
+
+require('../../../scripts/lib/database-approval.mjs').requireDatabaseApproval(
+  'Order API tests create, update and delete fixtures in a dedicated test database.',
+);
+const testUrl = process.env.TEST_DATABASE_URL;
+if (!testUrl || !new URL(testUrl).pathname.endsWith('_test'))
+  throw new Error('Use a dedicated TEST_DATABASE_URL ending in _test.');
+process.env.DATABASE_URL = testUrl;
+process.env.SESSION_SECRET = randomBytes(32).toString('hex');
+process.env.APP_ORIGIN = 'http://localhost:5173';
+process.env.NODE_ENV = 'test';
+const documentStorage = mkdtempSync(join(tmpdir(), 'promebel-documents-'));
+process.env.DOCUMENT_STORAGE_DIR = documentStorage;
+const fakeLibreOffice = join(documentStorage, 'soffice');
+writeFileSync(
+  fakeLibreOffice,
+  `#!/usr/bin/env node
+const { existsSync, writeFileSync } = require('node:fs');
+const { join } = require('node:path');
+const outdirIndex = process.argv.indexOf('--outdir');
+if (outdirIndex < 0 || !process.argv[outdirIndex + 1]) process.exit(2);
+const startedFile = process.env.PROMEBEL_TEST_RENDER_STARTED_FILE;
+const releaseFile = process.env.PROMEBEL_TEST_RENDER_RELEASE_FILE;
+if (startedFile && releaseFile) {
+  writeFileSync(startedFile, 'started');
+  const deadline = Date.now() + 10000;
+  while (!existsSync(releaseFile)) {
+    if (Date.now() > deadline) process.exit(3);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+  }
+}
+writeFileSync(join(process.argv[outdirIndex + 1], 'contract.pdf'), '%PDF-1.4\\n%%EOF\\n');
+`,
+  { mode: 0o700 },
+);
+chmodSync(fakeLibreOffice, 0o700);
+process.env.LIBREOFFICE_BINARY = fakeLibreOffice;
+const { createApp } = require('../dist/create-app');
+const { PrismaService } = require('../dist/prisma/prisma.service');
+
+async function waitForFile(path) {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    if (existsSync(path)) return;
+    await delay(10);
+  }
+  throw new Error(`Timed out waiting for ${path}.`);
+}
+
+test('employees manage orders; only administrators may delete', async (t) => {
+  const app = await createApp({ silent: true });
+  await app.init();
+  const prisma = app.get(PrismaService);
+  const server = app.getHttpServer();
+  const suffix = randomBytes(6).toString('hex');
+  const password = 'Orders-test-password-42';
+  const agents = {};
+  const users = {};
+  const ids = [];
+  const customerIds = [];
+  const roles = [
+    'admin',
+    'designer',
+    'technologist',
+    'senior_technologist',
+    'claims_manager',
+  ];
+  const input = {
+    contractNumber: `Договор-${suffix}`,
+    productCost: '125000.50',
+    prepayment: '62500.25',
+    deliveryCost: '1250.99',
+    assemblyCost: '5000.25',
+  };
+  try {
+    for (const role of roles) {
+      users[role] = await prisma.user.create({
+        data: {
+          name: `Сотрудник ${role} ${suffix}`,
+          email: `${role}-${suffix}@orders.test`,
+          role,
+          passwordHash: await hash(password, 4),
+        },
+      });
+      agents[role] = request.agent(server);
+      const csrf = (await agents[role].get('/api/v1/auth/csrf')).body.csrfToken;
+      const login = await agents[role]
+        .post('/api/v1/auth/login')
+        .set('X-CSRF-Token', csrf)
+        .send({ email: users[role].email, password })
+        .expect(200);
+      agents[role].token = login.body.csrfToken;
+    }
+    const create = (role, data) =>
+      agents[role]
+        .post('/api/v1/orders')
+        .set('X-CSRF-Token', agents[role].token)
+        .send(data);
+    const update = (role, id, data) =>
+      agents[role]
+        .patch(`/api/v1/orders/${id}`)
+        .set('X-CSRF-Token', agents[role].token)
+        .send(data);
+    const remove = (role, id) =>
+      agents[role]
+        .delete(`/api/v1/orders/${id}`)
+        .set('X-CSRF-Token', agents[role].token);
+    await t.test(
+      'authentication, CSRF and user management boundaries',
+      async () => {
+        await request(server).get('/api/v1/orders').expect(401);
+        const anon = request.agent(server);
+        const token = (await anon.get('/api/v1/auth/csrf')).body.csrfToken;
+        await anon
+          .post('/api/v1/orders')
+          .set('X-CSRF-Token', token)
+          .send(input)
+          .expect(401);
+        await agents.admin.post('/api/v1/orders').send(input).expect(403);
+        await agents.admin
+          .post('/api/v1/orders')
+          .set('X-CSRF-Token', agents.admin.token)
+          .set('Origin', 'https://other.test')
+          .send(input)
+          .expect(403);
+        await agents.technologist.get('/api/v1/users').expect(403);
+        await agents.technologist
+          .post('/api/v1/users')
+          .set('X-CSRF-Token', agents.technologist.token)
+          .send({
+            name: 'Intruder',
+            email: 'intruder@orders.test',
+            password,
+            role: 'admin',
+          })
+          .expect(403);
+      },
+    );
+    await t.test(
+      'exact decimal prices persist and removed fields are absent',
+      async () => {
+        const response = await create('admin', input).expect(201);
+        ids.push(response.body.id);
+        assert.equal(response.body.productCost, '125000.50');
+        assert.equal(response.body.prepayment, '62500.25');
+        assert.equal(response.body.assemblyCost, '5000.25');
+        assert.equal(response.body.hasInstallment, false);
+        assert.equal(response.body.installmentPeriod, null);
+        assert.equal(response.body.installmentSum, null);
+        assert.equal(response.body.installmentMonthlyPayment, null);
+        assert.equal(response.body.servicesCost, '6251.24');
+        assert.equal(response.body.version, 0);
+        assert.equal(response.body.deliveryCost, '1250.99');
+        const stored = await prisma.order.findUnique({
+          where: { id: response.body.id },
+        });
+        assert.equal(stored.customerId, null);
+        for (const field of [
+          'status',
+          'designer',
+          'technologist',
+          'installationAt',
+        ]) {
+          assert.ok(!(field in response.body));
+        }
+        assert.equal(stored.productCost.toFixed(2), '125000.50');
+        assert.equal(stored.prepayment.toFixed(2), '62500.25');
+        for (const role of roles) {
+          const list = await agents[role]
+            .get('/api/v1/orders?page=1&pageSize=100')
+            .expect(200);
+          assert.ok(list.body.data.some((order) => order.id === stored.id));
+          assert.ok(!JSON.stringify(list.body).includes('passwordHash'));
+          assert.ok(!JSON.stringify(list.body).includes('@orders.test'));
+        }
+      },
+    );
+    await t.test(
+      'admins and designers create orders with zero prices',
+      async () => {
+        for (const role of ['admin', 'designer']) {
+          const response = await create(role, {
+            ...input,
+            contractNumber: `${input.contractNumber}-${role}`,
+            productCost: '0',
+            prepayment: '0',
+            deliveryCost: '0',
+            assemblyCost: '0',
+          }).expect(201);
+          ids.push(response.body.id);
+          assert.equal(response.body.productCost, '0.00');
+          assert.equal(response.body.servicesCost, '0.00');
+        }
+      },
+    );
+    await t.test(
+      'orders create separate furniture, services and grouped mattress contracts with independent payments',
+      async () => {
+        const response = await create('admin', {
+          ...input,
+          contractNumber: `Агрегат-${suffix}`,
+          mattresses: [
+            {
+              series: 'Privilege Mustang',
+              widthMm: 1800,
+              lengthMm: 1900,
+              cover: 'Jersey',
+              quantity: 1,
+              unitPrice: '60000',
+              requiredPrepayment: '20000',
+            },
+            {
+              series: ' privilege mustang ',
+              widthMm: 1800,
+              lengthMm: 1900,
+              cover: ' jersey ',
+              quantity: 1,
+              unitPrice: '60000',
+              requiredPrepayment: '20000',
+            },
+          ],
+        }).expect(201);
+        ids.push(response.body.id);
+        assert.equal(response.body.number, `Агрегат-${suffix}`);
+        assert.equal(response.body.contracts.length, 3);
+        const furniture = response.body.contracts.find(
+          (contract) => contract.kind === 'furniture',
+        );
+        const services = response.body.contracts.find(
+          (contract) => contract.kind === 'services',
+        );
+        const mattress = response.body.contracts.find(
+          (contract) => contract.kind === 'mattress',
+        );
+        assert.equal(furniture.number, `Агрегат-${suffix}`);
+        assert.equal(services.number, `Агрегат-${suffix}/У`);
+        assert.equal(mattress.number, `Агрегат-${suffix}/М-1`);
+        assert.equal(mattress.mattressDetails.quantity, 2);
+        assert.equal(mattress.totalAmount, '120000.00');
+        assert.equal(response.body.totalCost, '251251.74');
+        assert.equal(response.body.paidAmount, '0.00');
+
+        const payment = await agents.technologist
+          .post(`/api/v1/contracts/${mattress.id}/payments`)
+          .set('X-CSRF-Token', agents.technologist.token)
+          .send({
+            amount: '20000',
+            receivedAt: '2026-10-11T12:00:00.000Z',
+            method: 'card',
+            purpose: 'Prepayment',
+          })
+          .expect(201);
+        assert.equal(payment.body.amount, '20000.00');
+        assert.equal(
+          (
+            await agents.designer
+              .get(`/api/v1/contracts/${mattress.id}/payments`)
+              .expect(200)
+          ).body.paidAmount,
+          '20000.00',
+        );
+        await agents.designer
+          .post(`/api/v1/contracts/${mattress.id}/payments`)
+          .set('X-CSRF-Token', agents.designer.token)
+          .send({
+            amount: '100001',
+            receivedAt: '2026-10-11T12:30:00.000Z',
+          })
+          .expect(400);
+        await agents.admin
+          .post(`/api/v1/payments/${payment.body.id}/reverse`)
+          .set('X-CSRF-Token', agents.admin.token)
+          .send({ receivedAt: '2026-10-11T13:00:00.000Z' })
+          .expect(201);
+        assert.equal(
+          (
+            await agents.admin
+              .get(`/api/v1/contracts/${mattress.id}/payments`)
+              .expect(200)
+          ).body.paidAmount,
+          '0.00',
+        );
+
+        await agents.technologist
+          .post(`/api/v1/contracts/${furniture.id}/documents`)
+          .set('X-CSRF-Token', agents.technologist.token)
+          .expect(403);
+        const document = await agents.admin
+          .post(`/api/v1/contracts/${furniture.id}/documents`)
+          .set('X-CSRF-Token', agents.admin.token)
+          .expect(201);
+        assert.equal(document.body.revision, 1);
+        assert.match(
+          document.body.templateVersion,
+          /^furniture-docx-v1-[0-9a-f]{12}$/,
+        );
+        const download = await agents.claims_manager
+          .get(`/api/v1/contracts/${furniture.id}/documents/latest`)
+          .expect('Content-Type', /application\/pdf/)
+          .expect(200);
+        assert.ok(Buffer.isBuffer(download.body));
+        assert.equal(download.body.subarray(0, 4).toString(), '%PDF');
+        const issuedOrder = (
+          await agents.admin
+            .get(`/api/v1/orders/${response.body.id}`)
+            .expect(200)
+        ).body;
+        assert.ok(
+          issuedOrder.contracts.find((contract) => contract.id === furniture.id)
+            .issuedAt,
+        );
+        assert.equal(
+          issuedOrder.contracts.find((contract) => contract.id === furniture.id)
+            .latestDocument.revision,
+          1,
+        );
+        const issuedMattress = issuedOrder.contracts.find(
+          (contract) => contract.kind === 'mattress',
+        );
+        const mattressAdded = await update('admin', response.body.id, {
+          ...input,
+          contractNumber: response.body.number,
+          mattresses: [
+            {
+              id: issuedMattress.id,
+              series: issuedMattress.mattressDetails.series,
+              widthMm: issuedMattress.mattressDetails.widthMm,
+              lengthMm: issuedMattress.mattressDetails.lengthMm,
+              cover: issuedMattress.mattressDetails.cover,
+              quantity: issuedMattress.mattressDetails.quantity,
+              unitPrice: issuedMattress.mattressDetails.unitPrice,
+              requiredPrepayment: issuedMattress.requiredPrepayment,
+            },
+            {
+              series: 'Separate model',
+              widthMm: 900,
+              lengthMm: 2000,
+              cover: 'Cotton',
+              quantity: 1,
+              unitPrice: '30000',
+              requiredPrepayment: '10000',
+            },
+          ],
+          version: issuedOrder.version,
+        }).expect(200);
+        assert.ok(
+          mattressAdded.body.contracts.find(
+            (contract) => contract.id === furniture.id,
+          ).issuedAt,
+        );
+        assert.equal(
+          mattressAdded.body.contracts.filter(
+            (contract) => contract.kind === 'mattress',
+          ).length,
+          2,
+        );
+
+        const edited = await update('admin', response.body.id, {
+          ...input,
+          contractNumber: response.body.number,
+          productCost: '125001.00',
+          version: mattressAdded.body.version,
+        }).expect(200);
+        assert.equal(edited.body.productCost, '125001.00');
+        const editedFurniture = edited.body.contracts.find(
+          (contract) => contract.id === furniture.id,
+        );
+        assert.equal(editedFurniture.issuedAt, null);
+        assert.equal(editedFurniture.latestDocument.revision, 1);
+
+        const regenerated = await agents.designer
+          .post(`/api/v1/contracts/${furniture.id}/documents`)
+          .set('X-CSRF-Token', agents.designer.token)
+          .expect(201);
+        assert.equal(regenerated.body.revision, 2);
+        const reissuedOrder = (
+          await agents.admin
+            .get(`/api/v1/orders/${response.body.id}`)
+            .expect(200)
+        ).body;
+        assert.ok(
+          reissuedOrder.contracts.find(
+            (contract) => contract.id === furniture.id,
+          ).issuedAt,
+        );
+
+        const mattressOnly = await create('designer', {
+          ...input,
+          contractNumber: `Только-матрас-${suffix}`,
+          hasFurniture: false,
+          productCost: undefined,
+          prepayment: undefined,
+          deliveryCost: '0',
+          assemblyCost: '0',
+          mattresses: [
+            {
+              series: 'Solo',
+              widthMm: 900,
+              lengthMm: 2000,
+              cover: 'Jersey',
+              quantity: 1,
+              unitPrice: '30000',
+              requiredPrepayment: '10000',
+            },
+          ],
+        }).expect(201);
+        ids.push(mattressOnly.body.id);
+        assert.equal(mattressOnly.body.hasFurniture, false);
+        assert.deepEqual(
+          mattressOnly.body.contracts.map((contract) => contract.kind).sort(),
+          ['mattress', 'services'],
+        );
+        assert.equal(mattressOnly.body.totalCost, '30000.00');
+      },
+    );
+    await t.test(
+      'recorded payments prevent destructive contract and order changes',
+      async () => {
+        const created = await create('admin', {
+          ...input,
+          contractNumber: `Payment-history-${suffix}`,
+          mattresses: [
+            {
+              series: 'Protected mattress',
+              widthMm: 1600,
+              lengthMm: 2000,
+              cover: 'Cotton',
+              quantity: 1,
+              unitPrice: '30000',
+              requiredPrepayment: '10000',
+            },
+          ],
+        }).expect(201);
+        ids.push(created.body.id);
+        const furniture = created.body.contracts.find(
+          (contract) => contract.kind === 'furniture',
+        );
+        const services = created.body.contracts.find(
+          (contract) => contract.kind === 'services',
+        );
+        const mattress = created.body.contracts.find(
+          (contract) => contract.kind === 'mattress',
+        );
+        for (const [contract, amount] of [
+          [furniture, '50000'],
+          [services, '1000'],
+          [mattress, '20000'],
+        ]) {
+          await agents.technologist
+            .post(`/api/v1/contracts/${contract.id}/payments`)
+            .set('X-CSRF-Token', agents.technologist.token)
+            .send({
+              amount,
+              receivedAt: '2026-10-13T12:00:00.000Z',
+            })
+            .expect(201);
+        }
+
+        await update('admin', created.body.id, {
+          ...input,
+          contractNumber: created.body.number,
+          productCost: '49999.99',
+          mattresses: [
+            {
+              id: mattress.id,
+              ...mattress.mattressDetails,
+              requiredPrepayment: mattress.requiredPrepayment,
+            },
+          ],
+          version: created.body.version,
+        }).expect(409);
+        await update('admin', created.body.id, {
+          ...input,
+          contractNumber: created.body.number,
+          deliveryCost: '0',
+          assemblyCost: '0',
+          mattresses: [
+            {
+              id: mattress.id,
+              ...mattress.mattressDetails,
+              requiredPrepayment: mattress.requiredPrepayment,
+            },
+          ],
+          version: created.body.version,
+        }).expect(409);
+        await update('admin', created.body.id, {
+          ...input,
+          contractNumber: created.body.number,
+          mattresses: [
+            {
+              id: mattress.id,
+              ...mattress.mattressDetails,
+              unitPrice: '19999.99',
+              requiredPrepayment: '10000',
+            },
+          ],
+          version: created.body.version,
+        }).expect(409);
+        await update('admin', created.body.id, {
+          ...input,
+          contractNumber: created.body.number,
+          mattresses: [],
+          version: created.body.version,
+        }).expect(409);
+        await update('admin', created.body.id, {
+          ...input,
+          contractNumber: created.body.number,
+          hasFurniture: false,
+          productCost: undefined,
+          prepayment: undefined,
+          mattresses: [
+            {
+              id: mattress.id,
+              ...mattress.mattressDetails,
+              requiredPrepayment: mattress.requiredPrepayment,
+            },
+          ],
+          version: created.body.version,
+        }).expect(409);
+        await remove('admin', created.body.id).expect(409);
+
+        const preserved = await agents.admin
+          .get(`/api/v1/orders/${created.body.id}`)
+          .expect(200);
+        assert.equal(preserved.body.version, created.body.version);
+        assert.equal(preserved.body.paidAmount, '71000.00');
+        assert.equal(
+          await prisma.contractPayment.count({
+            where: { contract: { orderId: created.body.id } },
+          }),
+          3,
+        );
+      },
+    );
+    await t.test(
+      'document generation rejects a contract changed during rendering',
+      async () => {
+        const created = await create('admin', {
+          ...input,
+          contractNumber: `Document-race-${suffix}`,
+        }).expect(201);
+        ids.push(created.body.id);
+        const furniture = created.body.contracts.find(
+          (contract) => contract.kind === 'furniture',
+        );
+        const startedFile = join(documentStorage, `${randomUUID()}.started`);
+        const releaseFile = join(documentStorage, `${randomUUID()}.release`);
+        process.env.PROMEBEL_TEST_RENDER_STARTED_FILE = startedFile;
+        process.env.PROMEBEL_TEST_RENDER_RELEASE_FILE = releaseFile;
+        let generation;
+        try {
+          generation = Promise.resolve(
+            agents.admin
+              .post(`/api/v1/contracts/${furniture.id}/documents`)
+              .set('X-CSRF-Token', agents.admin.token)
+              .expect(409),
+          );
+          await waitForFile(startedFile);
+          await update('admin', created.body.id, {
+            ...input,
+            contractNumber: created.body.number,
+            productCost: '125001.00',
+            version: created.body.version,
+          }).expect(200);
+          writeFileSync(releaseFile, 'release');
+          await generation;
+        } finally {
+          writeFileSync(releaseFile, 'release');
+          delete process.env.PROMEBEL_TEST_RENDER_STARTED_FILE;
+          delete process.env.PROMEBEL_TEST_RENDER_RELEASE_FILE;
+          await generation?.catch(() => undefined);
+        }
+        const storedContract = await prisma.contract.findUniqueOrThrow({
+          where: { id: furniture.id },
+          include: { documents: true },
+        });
+        assert.equal(storedContract.issuedAt, null);
+        assert.equal(storedContract.documents.length, 0);
+      },
+    );
+    await t.test('order deletion removes generated document files', async () => {
+      const created = await create('admin', {
+        ...input,
+        contractNumber: `Document-cleanup-${suffix}`,
+      }).expect(201);
+      ids.push(created.body.id);
+      const furniture = created.body.contracts.find(
+        (contract) => contract.kind === 'furniture',
+      );
+      const generated = await agents.admin
+        .post(`/api/v1/contracts/${furniture.id}/documents`)
+        .set('X-CSRF-Token', agents.admin.token)
+        .expect(201);
+      const document = await prisma.contractDocument.findUniqueOrThrow({
+        where: { id: generated.body.id },
+      });
+      const storedPath = join(documentStorage, document.storageReference);
+      assert.equal(existsSync(storedPath), true);
+
+      await remove('admin', created.body.id).expect(204);
+
+      assert.equal(existsSync(storedPath), false);
+      assert.equal(
+        await prisma.contractDocument.findUnique({
+          where: { id: generated.body.id },
+        }),
+        null,
+      );
+    });
+    await t.test(
+      'only admins and designers create orders, even with valid CSRF and order data',
+      async () => {
+        const before = await prisma.order.count();
+        for (const role of [
+          'technologist',
+          'senior_technologist',
+          'claims_manager',
+        ]) {
+          await create(role, {
+            ...input,
+            contractNumber: `Запрещён-${suffix}`,
+          }).expect(403);
+          await create(role, {
+            ...input,
+            contractNumber: `Некорректный-${suffix}`,
+            productCost: '-1',
+          }).expect(403);
+        }
+        assert.equal(await prisma.order.count(), before);
+      },
+    );
+    await t.test(
+      'new roles can sign in and read orders but cannot administer users',
+      async () => {
+        for (const role of ['senior_technologist', 'claims_manager']) {
+          assert.equal(
+            (await agents[role].get('/api/v1/auth/me').expect(200)).body.role,
+            role,
+          );
+          await agents[role].get('/api/v1/orders').expect(200);
+          await agents[role].get('/api/v1/users').expect(403);
+          await agents[role]
+            .post('/api/v1/users')
+            .set('X-CSRF-Token', agents[role].token)
+            .send({
+              name: 'Попытка',
+              email: `attempt-${role}-${suffix}@orders.test`,
+              password,
+              role: 'admin',
+            })
+            .expect(403);
+        }
+      },
+    );
+    await t.test(
+      'invalid orders are rejected without partial writes or rounding',
+      async () => {
+        const before = await prisma.order.count();
+        const invalid = [
+          { contractNumber: ' ' },
+          { contractNumber: 'x'.repeat(256) },
+          { status: 'waiting_for_assignment' },
+          { status: 'cancelled' },
+          { productCost: '-1' },
+          { productCost: '1.001' },
+          { productCost: '10000000000' },
+          { prepayment: '-1' },
+          { prepayment: '1.001' },
+          { prepayment: '125000.51' },
+          { prepayment: undefined },
+          { deliveryCost: 'NaN' },
+          { assemblyCost: 100 },
+          { productCost: null },
+          { installationAt: '2026-11-15T14:30:00+03:00' },
+          { designerId: users.designer.id.toString() },
+          { techId: users.technologist.id.toString() },
+          { designerId: '9223372036854775808' },
+          { techId: '0' },
+          { customerId: 'forged' },
+          { servicesCost: '100' },
+          { deliveryCost: '-1' },
+          { assemblyCost: '1.001' },
+          { hasInstallment: 'true' },
+          { hasInstallment: null },
+          { hasInstallment: true, installmentPeriod: 1 },
+          { hasInstallment: true, installmentPeriod: 9 },
+          { hasInstallment: false, installmentPeriod: 4 },
+          {
+            hasInstallment: true,
+            installmentPeriod: 4,
+            contractNumber: 'x'.repeat(254),
+          },
+          { contractNumber: '/Р' },
+          { installationAt: '2026-11-15' },
+          { installationAt: '2026-11-15T14:30:00' },
+        ];
+        for (const changes of invalid)
+          await create('admin', { ...input, ...changes }).expect(400);
+        await create('admin', {
+          productCost: '0',
+          deliveryCost: '0',
+          assemblyCost: '0',
+        }).expect(400);
+        await agents.admin.get('/api/v1/orders?page=0').expect(400);
+        await agents.admin.get('/api/v1/orders?pageSize=101').expect(400);
+        assert.equal(await prisma.order.count(), before);
+      },
+    );
+    await t.test(
+      'new and changed payment terms enforce the configured prepayment minimum',
+      async () => {
+        await prisma.factorySettings.update({
+          where: { id: 1 },
+          data: {
+            prepaymentPercent: '70',
+            installmentPrepaymentPercent: '50',
+            installmentMaxValue: '70000',
+          },
+        });
+        try {
+          await create('admin', {
+            ...input,
+            contractNumber: `Малая предоплата-${suffix}`,
+            prepayment: '87499.99',
+          }).expect(400);
+          const regular = await create('admin', {
+            ...input,
+            contractNumber: `Предоплата-${suffix}`,
+            prepayment: '87500.35',
+          }).expect(201);
+          ids.push(regular.body.id);
+          await update('admin', regular.body.id, {
+            ...input,
+            contractNumber: regular.body.contractNumber,
+            prepayment: '87500.34',
+            version: regular.body.version,
+          }).expect(400);
+          await create('designer', {
+            ...input,
+            contractNumber: `Малая сумма-Р-${suffix}`,
+            hasInstallment: true,
+            installmentPeriod: 3,
+            prepayment: '62500.25',
+          }).expect(400);
+          await prisma.factorySettings.update({
+            where: { id: 1 },
+            data: { installmentMaxValue: '60000' },
+          });
+          const installment = await create('designer', {
+            ...input,
+            contractNumber: `Предоплата-Р-${suffix}`,
+            hasInstallment: true,
+            installmentPeriod: 3,
+            prepayment: '62500.25',
+          }).expect(201);
+          ids.push(installment.body.id);
+          assert.equal(installment.body.installmentPeriod, 3);
+          assert.equal(installment.body.installmentSum, '62500.25');
+          assert.equal(installment.body.installmentMonthlyPayment, '20833.42');
+          const historical = await prisma.order.create({
+            data: {
+              id: randomUUID(),
+              number: `Исторический-${suffix}`,
+              contractNumber: `Исторический-${suffix}`,
+              productCost: '100',
+              prepayment: '0',
+              deliveryCost: '0',
+              assemblyCost: '0',
+            },
+          });
+          ids.push(historical.id);
+          const preserved = await update('designer', historical.id, {
+            contractNumber: historical.contractNumber,
+            productCost: '100',
+            prepayment: '0',
+            deliveryCost: '1',
+            assemblyCost: '0',
+            hasInstallment: false,
+            version: 0,
+          }).expect(200);
+          await update('designer', historical.id, {
+            contractNumber: historical.contractNumber,
+            productCost: '100',
+            prepayment: '1',
+            deliveryCost: '1',
+            assemblyCost: '0',
+            hasInstallment: false,
+            version: preserved.body.version,
+          }).expect(400);
+        } finally {
+          await prisma.factorySettings.update({
+            where: { id: 1 },
+            data: {
+              prepaymentPercent: null,
+              installmentPrepaymentPercent: null,
+              installmentMaxValue: '0',
+            },
+          });
+        }
+      },
+    );
+    await t.test(
+      'installments append a single suffix and validate the final number length',
+      async () => {
+        const response = await create('designer', {
+          ...input,
+          contractNumber: `Р-${suffix}/Р/Р`,
+          hasInstallment: true,
+          installmentPeriod: 4,
+        }).expect(201);
+        ids.push(response.body.id);
+        assert.equal(response.body.contractNumber, `Р-${suffix}/Р`);
+        assert.equal(response.body.hasInstallment, true);
+        await create('admin', {
+          ...input,
+          contractNumber: `Р-${suffix}`,
+          hasInstallment: true,
+          installmentPeriod: 4,
+        }).expect(409);
+        const plain = await create('admin', {
+          ...input,
+          contractNumber: `Обычный-${suffix}/Р`,
+          hasInstallment: false,
+        }).expect(201);
+        ids.push(plain.body.id);
+        assert.equal(plain.body.contractNumber, `Обычный-${suffix}`);
+        const boundary = 'x'.repeat(253 - suffix.length) + suffix;
+        const long = await create('designer', {
+          ...input,
+          contractNumber: boundary,
+          hasInstallment: true,
+          installmentPeriod: 8,
+        }).expect(201);
+        ids.push(long.body.id);
+        assert.equal(long.body.contractNumber.length, 255);
+      },
+    );
+    await t.test(
+      'contract uniqueness is enforced even for concurrent requests',
+      async () => {
+        const responses = await Promise.all([
+          create('admin', { ...input, contractNumber: `Уникальный-${suffix}` }),
+          create('designer', {
+            ...input,
+            contractNumber: `Уникальный-${suffix}`,
+          }),
+        ]);
+        for (const response of responses)
+          if (response.status === 201) ids.push(response.body.id);
+        assert.deepEqual(
+          responses.map((response) => response.status).sort(),
+          [201, 409],
+        );
+        assert.equal(
+          await prisma.order.count({
+            where: { contractNumber: `Уникальный-${suffix}` },
+          }),
+          1,
+        );
+        await create('designer', {
+          ...input,
+          contractNumber: `  Уникальный-${suffix}  `,
+        }).expect(409);
+      },
+    );
+    await t.test(
+      'every role edits remaining fields and preserves identity',
+      async () => {
+        let current = (
+          await agents.admin.get(`/api/v1/orders/${ids[0]}`).expect(200)
+        ).body;
+        for (const [index, role] of [
+          'admin',
+          'designer',
+          'technologist',
+          'senior_technologist',
+          'claims_manager',
+        ].entries()) {
+          const data = {
+            ...input,
+            contractNumber: `Правка-${suffix}-${index}`,
+            hasInstallment: index === 0,
+            installmentPeriod: index === 0 ? 2 : null,
+            deliveryCost: '0.10',
+            assemblyCost: '0.20',
+            version: current.version,
+          };
+          const response = await update(role, current.id, data).expect(200);
+          assert.equal(response.body.id, current.id);
+          assert.equal(response.body.createdAt, current.createdAt);
+          assert.equal(response.body.version, current.version + 1);
+          assert.equal(
+            response.body.contractNumber,
+            `${data.contractNumber}${data.hasInstallment ? '/Р' : ''}`,
+          );
+          assert.equal(response.body.servicesCost, '0.30');
+          current = response.body;
+          assert.deepEqual(
+            (await agents[role].get(`/api/v1/orders/${current.id}`).expect(200))
+              .body,
+            current,
+          );
+        }
+      },
+    );
+    await t.test(
+      'invalid edits, unique numbers and missing records leave data intact',
+      async () => {
+        const current = (await agents.admin.get(`/api/v1/orders/${ids[0]}`))
+          .body;
+        const valid = {
+          ...input,
+          contractNumber: current.contractNumber,
+          version: current.version,
+        };
+        for (const invalid of [
+          { version: undefined },
+          { version: -1 },
+          { version: '3' },
+          { version: 0.5 },
+          { contractNumber: ' ' },
+          { contractNumber: '/Р' },
+          { status: 'cancelled' },
+          { designerId: users.designer.id.toString() },
+          { deliveryCost: '-1' },
+          { assemblyCost: '1.001' },
+          { servicesCost: '100' },
+          { installationAt: '2026-12-01' },
+        ])
+          await update('designer', current.id, { ...valid, ...invalid }).expect(
+            400,
+          );
+        const occupied = await prisma.order.findUnique({
+          where: { id: ids[1] },
+        });
+        await update('technologist', current.id, {
+          ...valid,
+          contractNumber: occupied.contractNumber,
+        }).expect(409);
+        assert.deepEqual(
+          (await agents.admin.get(`/api/v1/orders/${current.id}`)).body,
+          current,
+        );
+        await agents.admin.get('/api/v1/orders/missing').expect(404);
+        await update('admin', 'missing', valid).expect(404);
+        await request(server).get(`/api/v1/orders/${current.id}`).expect(401);
+        await agents.admin
+          .patch(`/api/v1/orders/${current.id}`)
+          .send(valid)
+          .expect(403);
+      },
+    );
+    await t.test(
+      'concurrent editors cannot silently overwrite each other',
+      async () => {
+        const current = (await agents.admin.get(`/api/v1/orders/${ids[0]}`))
+          .body;
+        const data = {
+          ...input,
+          contractNumber: current.contractNumber,
+          version: current.version,
+        };
+        const responses = await Promise.all([
+          update('designer', current.id, { ...data, deliveryCost: '11' }),
+          update('technologist', current.id, { ...data, deliveryCost: '22' }),
+        ]);
+        assert.deepEqual(
+          responses.map((response) => response.status).sort(),
+          [200, 409],
+        );
+        const winner = responses.find(
+          (response) => response.status === 200,
+        ).body;
+        assert.deepEqual(
+          (await agents.admin.get(`/api/v1/orders/${current.id}`)).body,
+          winner,
+        );
+        await update('admin', current.id, data).expect(409);
+      },
+    );
+    await t.test(
+      'UUID-backed orders retain required prices and customer links',
+      async () => {
+        const customer = await prisma.customer.create({
+          data: {
+            id: randomUUID(),
+            firstName: 'Имя',
+            lastName: 'Фамилия',
+            phoneNumber: suffix,
+          },
+        });
+        try {
+          const legacy = await prisma.order.create({
+            data: {
+              id: randomUUID(),
+              number: `Старый-${suffix}`,
+              contractNumber: `Старый-${suffix}`,
+              productCost: '100',
+              deliveryCost: '0',
+              assemblyCost: '0',
+              prepayment: '0',
+              customerId: customer.id,
+            },
+          });
+          ids.push(legacy.id);
+          const response = await update('designer', legacy.id, {
+            ...input,
+            contractNumber: legacy.contractNumber,
+            productCost: '100',
+            prepayment: '0',
+            version: 0,
+          }).expect(200);
+          assert.equal(response.body.productCost, '100.00');
+          assert.equal(
+            (await prisma.order.findUnique({ where: { id: legacy.id } }))
+              .customerId,
+            customer.id,
+          );
+          await prisma.order.delete({ where: { id: legacy.id } });
+        } finally {
+          await prisma.order.deleteMany({
+            where: { customerId: customer.id },
+          });
+          await prisma.customer.delete({ where: { id: customer.id } });
+        }
+      },
+    );
+    await t.test(
+      'only an authenticated administrator with CSRF may delete an order',
+      async () => {
+        const id = ids[1];
+        const before = (
+          await agents.admin.get(`/api/v1/orders/${id}`).expect(200)
+        ).body;
+        for (const role of roles.filter((role) => role !== 'admin'))
+          await remove(role, id).expect(403);
+        const anon = request.agent(server);
+        const token = (await anon.get('/api/v1/auth/csrf')).body.csrfToken;
+        await anon
+          .delete(`/api/v1/orders/${id}`)
+          .set('X-CSRF-Token', token)
+          .expect(401);
+        await agents.admin.delete(`/api/v1/orders/${id}`).expect(403);
+        await agents.admin
+          .delete(`/api/v1/orders/${id}`)
+          .set('X-CSRF-Token', agents.admin.token)
+          .set('Origin', 'https://other.test')
+          .expect(403);
+        assert.deepEqual(
+          (await agents.admin.get(`/api/v1/orders/${id}`)).body,
+          before,
+        );
+        const deleted = await remove('admin', id).expect(204);
+        assert.equal(deleted.text, '');
+        assert.equal(await prisma.order.findUnique({ where: { id } }), null);
+        await agents.designer.get(`/api/v1/orders/${id}`).expect(404);
+        await remove('admin', id).expect(404);
+      },
+    );
+    await t.test(
+      'customer access, validation and searchable creation for every employee role',
+      async () => {
+        await request(server).get('/api/v1/customers').expect(401);
+        const anon = request.agent(server);
+        const token = (await anon.get('/api/v1/auth/csrf')).body.csrfToken;
+        const customerInput = {
+          firstName: `Анна-${suffix}`,
+          lastName: 'Иванова',
+          middleName: 'Сергеевна',
+          phoneNumber: '+7 (999) 123-45-67',
+        };
+        await anon
+          .post('/api/v1/customers')
+          .set('X-CSRF-Token', token)
+          .send(customerInput)
+          .expect(401);
+        await agents.designer
+          .post('/api/v1/customers')
+          .send(customerInput)
+          .expect(403);
+        await agents.designer
+          .post('/api/v1/customers')
+          .set('X-CSRF-Token', agents.designer.token)
+          .set('Origin', 'https://other.test')
+          .send(customerInput)
+          .expect(403);
+        for (const role of roles) {
+          const response = await agents[role]
+            .post('/api/v1/customers')
+            .set('X-CSRF-Token', agents[role].token)
+            .send({
+              ...customerInput,
+              firstName: `  ${role}-${suffix}  `,
+              middleName: role === 'admin' ? '  Сергеевна  ' : undefined,
+            })
+            .expect(201);
+          customerIds.push(response.body.id);
+          assert.deepEqual(response.body, {
+            ...customerInput,
+            id: response.body.id,
+            type: 'individual',
+            firstName: `${role}-${suffix}`,
+            middleName: role === 'admin' ? 'Сергеевна' : null,
+            email: null,
+            passportNumber: null,
+            passportIssuedBy: null,
+            legalName: null,
+            inn: null,
+            kpp: null,
+            ogrn: null,
+            bik: null,
+            settlementAccount: null,
+            bankName: null,
+            directorName: null,
+            canChangeType: true,
+            version: 0,
+            updatedAt: response.body.updatedAt,
+          });
+          const lookup = await agents[role]
+            .get('/api/v1/customers')
+            .query({ search: `иванова ${role}-${suffix}` })
+            .expect(200);
+          assert.deepEqual(lookup.body.data, [response.body]);
+        }
+        const phoneLookup = await agents.technologist
+          .get('/api/v1/customers')
+          .query({ search: '123-45-67' })
+          .expect(200);
+        assert.ok(
+          customerIds.every((id) =>
+            phoneLookup.body.data.some((customer) => customer.id === id),
+          ),
+        );
+        const legalInput = {
+          type: 'legalEntity',
+          legalName: `ООО «Тест-${suffix}»`,
+          inn: '7801234567',
+          kpp: '780101001',
+          ogrn: '1234567890123',
+          bik: '044030653',
+          settlementAccount: '40702810100000000001',
+          bankName: 'Тестовый банк',
+          directorName: 'Иванов Иван Иванович',
+        };
+        const legal = await agents.admin
+          .post('/api/v1/customers')
+          .set('X-CSRF-Token', agents.admin.token)
+          .send(legalInput)
+          .expect(201);
+        customerIds.push(legal.body.id);
+        assert.equal(legal.body.type, 'legalEntity');
+        assert.equal(legal.body.firstName, null);
+        assert.equal(legal.body.canChangeType, true);
+        const legalOrder = await create('designer', {
+          ...input,
+          contractNumber: `ЮР-${suffix}`,
+          customerId: legal.body.id,
+          productCost: '100000.00',
+          prepayment: '50000.00',
+          mattresses: [],
+        }).expect(201);
+        ids.push(legalOrder.body.id);
+        assert.equal(legalOrder.body.contractNumber, `ЮР-${suffix}/ЮР`);
+        assert.deepEqual(
+          legalOrder.body.contracts.map((contract) => contract.number).sort(),
+          [`ЮР-${suffix}/ЮР`, `ЮР-${suffix}/ЮР/У`].sort(),
+        );
+        await agents.admin
+          .patch(`/api/v1/customers/${legal.body.id}`)
+          .set('X-CSRF-Token', agents.admin.token)
+          .send({
+            type: 'individual',
+            firstName: 'Иван',
+            lastName: 'Иванов',
+            phoneNumber: '+79991234567',
+            version: legal.body.version,
+          })
+          .expect(409);
+        await create('designer', {
+          ...input,
+          contractNumber: `ЮР-Р-${suffix}`,
+          customerId: legal.body.id,
+          hasInstallment: true,
+          installmentPeriod: 2,
+          productCost: '100000.00',
+          prepayment: '50000.00',
+        }).expect(400);
+        await create('designer', {
+          ...input,
+          contractNumber: `ЮР-М-${suffix}`,
+          customerId: legal.body.id,
+          productCost: '100000.00',
+          prepayment: '50000.00',
+          mattresses: [
+            {
+              series: 'Тест',
+              widthMm: 1800,
+              lengthMm: 2000,
+              cover: 'Трикотаж',
+              quantity: 1,
+              unitPrice: '10000.00',
+              requiredPrepayment: '5000.00',
+            },
+          ],
+        }).expect(400);
+        for (const invalid of [
+          { firstName: '   ' },
+          { lastName: '' },
+          { phoneNumber: '123' },
+          { phoneNumber: 'not-a-phone' },
+          { firstName: 'x'.repeat(256) },
+        ])
+          await agents.admin
+            .post('/api/v1/customers')
+            .set('X-CSRF-Token', agents.admin.token)
+            .send({ ...customerInput, ...invalid })
+            .expect(400);
+        await agents.admin
+          .get('/api/v1/customers')
+          .query({ search: 'x'.repeat(256) })
+          .expect(400);
+        assert.equal(
+          await prisma.customer.count({ where: { id: { in: customerIds } } }),
+          roles.length + 1,
+        );
+      },
+    );
+    await t.test(
+      'order delivery details persist independently, validate and support PATCH preservation and clearing',
+      async () => {
+        const basic = {
+          firstName: 'Имя',
+          lastName: `Доставка-${suffix}`,
+          phoneNumber: '+79991234567',
+        };
+        const customer = await agents.designer
+          .post('/api/v1/customers')
+          .set('X-CSRF-Token', agents.designer.token)
+          .send(basic)
+          .expect(201);
+        customerIds.push(customer.body.id);
+        for (const key of ['address', 'floor', 'elevator'])
+          assert.ok(!(key in customer.body));
+        const lookup = await agents.technologist
+          .get('/api/v1/customers')
+          .query({ search: basic.lastName })
+          .expect(200);
+        assert.deepEqual(lookup.body.data, [customer.body]);
+        for (const [index, elevator] of [
+          'none',
+          'freight',
+          'passenger',
+        ].entries()) {
+          const details = {
+            address: 'Москва, дом 10',
+            floor: [-1, 0, 5][index],
+            elevator,
+          };
+          const linked = await create('designer', {
+            ...input,
+            ...details,
+            address: '  Москва, дом 10  ',
+            contractNumber: `Доставка-${suffix}-${elevator}`,
+            customerId: customer.body.id,
+          }).expect(201);
+          ids.push(linked.body.id);
+          assert.deepEqual(linked.body.customer, {
+            ...customer.body,
+            canChangeType: false,
+          });
+          const stored = await prisma.order.findUnique({
+            where: { id: linked.body.id },
+          });
+          const read = await agents.claims_manager
+            .get(`/api/v1/orders/${linked.body.id}`)
+            .expect(200);
+          const listed = await agents.senior_technologist
+            .get('/api/v1/orders?pageSize=100')
+            .expect(200);
+          for (const order of [
+            linked.body,
+            stored,
+            read.body,
+            listed.body.data.find((row) => row.id === linked.body.id),
+          ]) {
+            for (const [key, value] of Object.entries(details))
+              assert.equal(order[key], value);
+          }
+          const preserved = await update('technologist', linked.body.id, {
+            ...input,
+            contractNumber: linked.body.contractNumber,
+            version: 0,
+            customerId: null,
+          }).expect(200);
+          assert.equal(preserved.body.customer, null);
+          for (const [key, value] of Object.entries(details))
+            assert.equal(preserved.body[key], value);
+          const cleared = await update('senior_technologist', linked.body.id, {
+            ...input,
+            contractNumber: linked.body.contractNumber,
+            version: 1,
+            address: '   ',
+            floor: null,
+            elevator: null,
+          }).expect(200);
+          for (const key of ['address', 'floor', 'elevator'])
+            assert.equal(cleared.body[key], null);
+          const afterClear = await prisma.order.findUnique({
+            where: { id: linked.body.id },
+          });
+          for (const key of ['address', 'floor', 'elevator'])
+            assert.equal(afterClear[key], null);
+        }
+        // Two orders for the same customer may have different destinations.
+        const independent = [];
+        for (const address of ['Москва', 'Тула']) {
+          const response = await create('admin', {
+            ...input,
+            contractNumber: `Адрес-${suffix}-${address}`,
+            customerId: customer.body.id,
+            address,
+          }).expect(201);
+          ids.push(response.body.id);
+          independent.push(response.body);
+        }
+        await agents.claims_manager
+          .patch(`/api/v1/customers/${customer.body.id}`)
+          .set('X-CSRF-Token', agents.claims_manager.token)
+          .send({
+            ...basic,
+            firstName: 'Новое имя',
+            version: customer.body.version,
+          })
+          .expect(200);
+        for (const order of independent) {
+          const read = await agents.designer
+            .get(`/api/v1/orders/${order.id}`)
+            .expect(200);
+          assert.equal(read.body.address, order.address);
+          assert.equal(read.body.customer.firstName, 'Новое имя');
+        }
+        for (const [index, values] of [
+          {},
+          { address: '   ' },
+          { address: null, floor: null, elevator: null },
+        ].entries()) {
+          const response = await create('admin', {
+            ...input,
+            contractNumber: `Пустая-доставка-${suffix}-${index}`,
+            ...values,
+          }).expect(201);
+          ids.push(response.body.id);
+          for (const key of ['address', 'floor', 'elevator'])
+            assert.equal(response.body[key], null);
+        }
+        const before = await prisma.order.count();
+        for (const invalid of [
+          { address: 'x'.repeat(1001) },
+          { address: 5 },
+          { floor: 1.5 },
+          { floor: '5' },
+          { floor: 2147483648 },
+          { floor: -2147483649 },
+          { elevator: 'unknown' },
+          { elevator: '' },
+          { elevator: false },
+        ]) {
+          await create('admin', {
+            ...input,
+            contractNumber: `Неверная-доставка-${suffix}`,
+            ...invalid,
+          }).expect(400);
+          await update('claims_manager', independent[0].id, {
+            ...input,
+            contractNumber: independent[0].contractNumber,
+            version: 0,
+            ...invalid,
+          }).expect(400);
+        }
+        assert.equal(await prisma.order.count(), before);
+        // Former customer fields are rejected even when valid delivery values are supplied.
+        for (const details of [
+          { address: 'Москва' },
+          { floor: 0 },
+          { elevator: 'freight' },
+        ]) {
+          await agents.admin
+            .post('/api/v1/customers')
+            .set('X-CSRF-Token', agents.admin.token)
+            .send({ ...basic, ...details })
+            .expect(400);
+          await agents.designer
+            .patch(`/api/v1/customers/${customer.body.id}`)
+            .set('X-CSRF-Token', agents.designer.token)
+            .send({ ...basic, version: 1, ...details })
+            .expect(400);
+        }
+      },
+    );
+    await t.test(
+      'order dates and lifting prices persist independently and old PATCH preserves them',
+      async () => {
+        const created = await create('designer', {
+          ...input,
+          contractNumber: `Дата-${suffix}`,
+          orderDate: '2024-02-29',
+          liftingCost: '5000.10',
+        }).expect(201);
+        ids.push(created.body.id);
+        assert.equal(created.body.orderDate, '2024-02-29');
+        assert.equal(created.body.liftingCost, '5000.10');
+        assert.equal(created.body.servicesCost, '6251.24');
+        const stored = await prisma.order.findUnique({
+          where: { id: created.body.id },
+        });
+        assert.equal(
+          stored.orderDate.toISOString(),
+          '2024-02-29T00:00:00.000Z',
+        );
+        const preserved = await update('technologist', created.body.id, {
+          ...input,
+          contractNumber: created.body.contractNumber,
+          version: 0,
+        }).expect(200);
+        assert.equal(preserved.body.orderDate, '2024-02-29');
+        assert.equal(preserved.body.liftingCost, '5000.10');
+        const edited = await update('admin', created.body.id, {
+          ...input,
+          contractNumber: created.body.contractNumber,
+          version: 1,
+          orderDate: '2026-10-01',
+          liftingCost: '0.20',
+        }).expect(200);
+        assert.equal(edited.body.orderDate, '2026-10-01');
+        assert.equal(edited.body.liftingCost, '0.20');
+        assert.equal(edited.body.servicesCost, '6251.24');
+        assert.equal(edited.body.createdAt, created.body.createdAt);
+        assert.deepEqual(
+          (
+            await agents.designer
+              .get(`/api/v1/orders/${created.body.id}`)
+              .expect(200)
+          ).body,
+          edited.body,
+        );
+        const listed = await agents.admin
+          .get('/api/v1/orders?pageSize=100')
+          .expect(200);
+        assert.deepEqual(
+          listed.body.data.find((row) => row.id === created.body.id),
+          edited.body,
+        );
+        const legacy = await prisma.order.findUnique({ where: { id: ids[0] } });
+        const [{ today }] = await prisma.$queryRawUnsafe(
+          "SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Moscow')::date::text AS today",
+        );
+        assert.equal(legacy.orderDate.toISOString().slice(0, 10), today);
+        assert.equal(legacy.liftingCost.toFixed(2), '0.00');
+        for (const invalid of [
+          { orderDate: '2025-02-29' },
+          { orderDate: '2026-04-31' },
+          { orderDate: '2026-13-01' },
+          { orderDate: '2026-10-01T00:00:00Z' },
+          { orderDate: '01.10.2026' },
+          { orderDate: '0000-01-01' },
+          { orderDate: null },
+          { liftingCost: null },
+          { liftingCost: -1 },
+          { liftingCost: '-1' },
+          { liftingCost: '1.001' },
+          { liftingCost: '10000000000' },
+        ]) {
+          await create('designer', {
+            ...input,
+            contractNumber: `Неверный-${suffix}`,
+            ...invalid,
+          }).expect(400);
+          await update('admin', created.body.id, {
+            ...input,
+            contractNumber: created.body.contractNumber,
+            version: 2,
+            ...invalid,
+          }).expect(400);
+        }
+        assert.deepEqual(
+          (
+            await agents.admin
+              .get(`/api/v1/orders/${created.body.id}`)
+              .expect(200)
+          ).body,
+          edited.body,
+        );
+      },
+    );
+    await t.test(
+      'customer email and passports are trimmed, nullable, preserved for legacy updates and included in reads',
+      async () => {
+        const basic = {
+          firstName: 'Тест',
+          lastName: `Паспорт-${suffix}`,
+          phoneNumber: '+79991234567',
+        };
+        const created = await agents.designer
+          .post('/api/v1/customers')
+          .set('X-CSRF-Token', agents.designer.token)
+          .send({
+            ...basic,
+            email: '  client@example.test  ',
+            passportNumber: '  4510 123456  ',
+            passportIssuedBy: '  Тестовый отдел  ',
+          })
+          .expect(201);
+        customerIds.push(created.body.id);
+        assert.equal(created.body.email, 'client@example.test');
+        assert.equal(created.body.passportNumber, '4510 123456');
+        assert.equal(created.body.passportIssuedBy, 'Тестовый отдел');
+        const lookup = await agents.technologist
+          .get('/api/v1/customers')
+          .query({ search: basic.lastName })
+          .expect(200);
+        assert.deepEqual(lookup.body.data, [created.body]);
+        const emailLookup = await agents.technologist
+          .get('/api/v1/customers')
+          .query({ search: 'client@example.test' })
+          .expect(200);
+        assert.deepEqual(emailLookup.body.data, [created.body]);
+        const listed = await agents.claims_manager
+          .get('/api/v1/customers/page?pageSize=100')
+          .expect(200);
+        assert.deepEqual(
+          listed.body.data.find((row) => row.id === created.body.id),
+          created.body,
+        );
+        const linked = await create('designer', {
+          ...input,
+          contractNumber: `Паспорт-${suffix}`,
+          customerId: created.body.id,
+        }).expect(201);
+        ids.push(linked.body.id);
+        assert.deepEqual(linked.body.customer, {
+          ...created.body,
+          canChangeType: false,
+        });
+        let customerVersion = created.body.version;
+        const patch = (data) =>
+          agents.technologist
+            .patch(`/api/v1/customers/${created.body.id}`)
+            .set('X-CSRF-Token', agents.technologist.token)
+            .send({ ...data, version: customerVersion });
+        const preserved = await patch(basic).expect(200);
+        assert.equal(preserved.body.version, created.body.version + 1);
+        assert.equal(preserved.body.firstName, created.body.firstName);
+        assert.equal(preserved.body.email, created.body.email);
+        customerVersion = preserved.body.version;
+        for (const invalid of [
+          { email: 'invalid-email' },
+          { email: `${'x'.repeat(243)}@example.test` },
+          { email: false },
+          { passportNumber: 'x'.repeat(33) },
+          { passportIssuedBy: 'x'.repeat(256) },
+          { passportNumber: 12 },
+          { passportIssuedBy: false },
+        ]) {
+          await patch({ ...basic, ...invalid }).expect(400);
+          await agents.designer
+            .post('/api/v1/customers')
+            .set('X-CSRF-Token', agents.designer.token)
+            .send({ ...basic, ...invalid })
+            .expect(400);
+        }
+        const edited = await patch({
+          ...basic,
+          email: 'new-client@example.test',
+          passportNumber: '0000 654321',
+          passportIssuedBy: 'Новый тестовый отдел',
+        }).expect(200);
+        customerVersion = edited.body.version;
+        assert.equal(edited.body.email, 'new-client@example.test');
+        assert.equal(edited.body.passportNumber, '0000 654321');
+        const reread = await agents.admin
+          .get(`/api/v1/orders/${linked.body.id}`)
+          .expect(200);
+        assert.deepEqual(reread.body.customer, edited.body);
+        const cleared = await patch({
+          ...basic,
+          email: '   ',
+          passportNumber: '   ',
+          passportIssuedBy: null,
+        }).expect(200);
+        customerVersion = cleared.body.version;
+        assert.equal(cleared.body.email, null);
+        assert.equal(cleared.body.passportNumber, null);
+        assert.equal(cleared.body.passportIssuedBy, null);
+        const stored = await prisma.customer.findUnique({
+          where: { id: created.body.id },
+        });
+        assert.equal(stored.email, null);
+        assert.equal(stored.passportNumber, null);
+        assert.equal(stored.passportIssuedBy, null);
+      },
+    );
+    await t.test(
+      'orders persist customer links; omitted links are preserved and explicit null clears them',
+      async () => {
+        const created = await create('designer', {
+          ...input,
+          contractNumber: `Заказчик-${suffix}`,
+          customerId: customerIds[0],
+        }).expect(201);
+        ids.push(created.body.id);
+        assert.equal(created.body.customer.id, customerIds[0]);
+        assert.equal(
+          (await prisma.order.findUnique({ where: { id: created.body.id } }))
+            .customerId,
+          customerIds[0],
+        );
+        const data = {
+          ...input,
+          contractNumber: created.body.contractNumber,
+          version: 0,
+        };
+        const preserved = await update(
+          'technologist',
+          created.body.id,
+          data,
+        ).expect(200);
+        assert.equal(preserved.body.customer.id, customerIds[0]);
+        const reassigned = await update('designer', created.body.id, {
+          ...data,
+          version: 1,
+          customerId: customerIds[1],
+        }).expect(200);
+        assert.equal(reassigned.body.customer.id, customerIds[1]);
+        const cleared = await update('admin', created.body.id, {
+          ...data,
+          version: 2,
+          customerId: null,
+        }).expect(200);
+        assert.equal(cleared.body.customer, null);
+        await create('designer', {
+          ...input,
+          contractNumber: `Нет-заказчика-${suffix}`,
+          customerId: 'missing-customer',
+        }).expect(400);
+        await update('admin', created.body.id, {
+          ...data,
+          version: 3,
+          customerId: 'missing-customer',
+        }).expect(400);
+        await create('admin', { ...input, customerId: '' }).expect(400);
+        assert.deepEqual(
+          (await agents.admin.get(`/api/v1/orders/${created.body.id}`)).body,
+          cleared.body,
+        );
+      },
+    );
+    await t.test(
+      'server pagination returns different orders on consecutive pages',
+      async () => {
+        const first = await agents.designer
+          .get('/api/v1/orders?page=1&pageSize=1')
+          .expect(200);
+        const second = await agents.technologist
+          .get('/api/v1/orders?page=2&pageSize=1')
+          .expect(200);
+        assert.equal(first.body.data.length, 1);
+        assert.equal(second.body.data.length, 1);
+        assert.equal(first.body.total, second.body.total);
+        assert.equal(first.body.total, await prisma.order.count());
+        assert.notEqual(first.body.data[0].id, second.body.data[0].id);
+      },
+    );
+  } finally {
+    await prisma.order.deleteMany({ where: { id: { in: ids } } });
+    await prisma.customer.deleteMany({ where: { id: { in: customerIds } } });
+    await prisma.user.deleteMany({
+      where: { email: { endsWith: `${suffix}@orders.test` } },
+    });
+    await app.close();
+    rmSync(documentStorage, { recursive: true, force: true });
+  }
+});

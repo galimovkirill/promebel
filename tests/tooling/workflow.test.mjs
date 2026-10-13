@@ -1,0 +1,202 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  chmodSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { root } from '../../scripts/lib/process.mjs';
+
+const env = { ...process.env };
+delete env.PROMEBEL_DATABASE_CHANGES_APPROVED;
+const execute = (script, args = []) =>
+  spawnSync(process.execPath, [script, ...args], {
+    cwd: root,
+    env,
+    encoding: 'utf8',
+  });
+
+test('database guard rejects an operation before spawning its child', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'promebel-guard-test-'));
+  const marker = join(directory, 'child-started');
+  const child = join(directory, 'child.mjs');
+  writeFileSync(
+    child,
+    `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(marker)}, 'started');`,
+  );
+  const args = ['Safe test child', '--', process.execPath, child];
+  try {
+    const denied = execute('scripts/with-database-approval.mjs', args);
+    assert.equal(denied.status, 1);
+    assert.match(denied.stderr, /Database approval required/);
+    assert.equal(existsSync(marker), false);
+    // Acknowledgement is tested only with a child that writes a local marker, not a database.
+    const acknowledged = execute('scripts/with-database-approval.mjs', [
+      ...args,
+      '--allow-database-changes',
+    ]);
+    assert.equal(acknowledged.status, 0, acknowledged.stderr);
+    assert.equal(readFileSync(marker, 'utf8'), 'started');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+for (const scope of ['api', 'db', 'full']) {
+  test(`${scope} verifier refuses before PostgreSQL setup without approval`, () => {
+    const result = spawnSync(
+      'python3',
+      ['scripts/verify-local.py', '--scope', scope],
+      {
+        cwd: root,
+        env: { ...env, PG_BIN: '/nonexistent-unapproved-postgres' },
+        encoding: 'utf8',
+      },
+    );
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Database approval required/);
+    assert.doesNotMatch(result.stderr, /Install local PostgreSQL/);
+    assert.equal(result.stdout, '');
+  });
+}
+
+for (const script of [
+  'scripts/verify-docker.mjs',
+  'scripts/setup-env.mjs',
+  'scripts/setup-docker.mjs',
+]) {
+  test(`${script} requires approval before setup`, () => {
+    const result = execute(script);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Database approval required/);
+  });
+}
+
+for (const action of ['up', 'down', 'admin']) {
+  test(`Compose ${action} requires approval before Docker execution`, () => {
+    const result = execute('scripts/compose.mjs', [action]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Database approval required/);
+  });
+}
+
+test('UI deployment plans only frontend commands and preserves Compose overrides', () => {
+  const result = execute('scripts/deploy-ui.mjs', ['--dry-run']);
+  assert.equal(result.status, 0, result.stderr);
+  const commands = result.stdout
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  assert.equal(commands.length, 2);
+  assert.deepEqual(commands[0].slice(-2), ['build', 'frontend']);
+  assert.deepEqual(commands[1].slice(-5), [
+    'up',
+    '-d',
+    '--no-deps',
+    '--wait',
+    'frontend',
+  ]);
+  for (const command of commands) {
+    assert.ok(command.includes('.docker/compose.env'));
+    if (existsSync(join(root, 'compose.dbeaver.yaml')))
+      assert.ok(command.includes('compose.dbeaver.yaml'));
+    assert.ok(
+      !command.includes('postgres') &&
+        !command.includes('backend') &&
+        !command.includes('migrate'),
+    );
+  }
+  const noBuild = execute('scripts/deploy-ui.mjs', ['--dry-run', '--no-build']);
+  assert.equal(noBuild.stdout.trim().split('\n').length, 1);
+});
+
+test('Compose rejects unsupported options even when approval is acknowledged', () => {
+  const result = execute('scripts/compose.mjs', [
+    'up',
+    '--allow-database-changes',
+    '--dry-run',
+  ]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /no additional options/);
+  assert.equal(result.stdout, '');
+});
+
+for (const mode of ['dev', 'prod']) {
+  test(`Docker ${mode} switches only app services and preserves database overrides`, () => {
+    const result = execute('scripts/docker-apps.mjs', [mode, '--dry-run']);
+    assert.equal(result.status, 0, result.stderr);
+    const commands = result.stdout
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    assert.equal(commands.length, 2);
+    assert.deepEqual(commands[0].slice(-3), ['build', 'backend', 'frontend']);
+    assert.deepEqual(commands[1].slice(-8), [
+      'up',
+      '-d',
+      '--no-deps',
+      '--wait',
+      '--wait-timeout',
+      '120',
+      'backend',
+      'frontend',
+    ]);
+    for (const command of commands) {
+      assert.equal(command.includes('compose.watch.yaml'), mode === 'dev');
+      assert.ok(command.includes('.docker/compose.env'));
+      if (existsSync(join(root, 'compose.dbeaver.yaml')))
+        assert.ok(command.includes('compose.dbeaver.yaml'));
+      assert.ok(
+        !command.includes('postgres') &&
+          !command.includes('migrate') &&
+          !command.includes('down'),
+      );
+    }
+    const noBuild = execute('scripts/docker-apps.mjs', [
+      mode,
+      '--dry-run',
+      '--no-build',
+    ]);
+    assert.equal(noBuild.status, 0, noBuild.stderr);
+    assert.equal(noBuild.stdout.trim().split('\n').length, 1);
+  });
+}
+
+test('Docker app startup refuses before build when PostgreSQL is not running', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'promebel-app-preflight-'));
+  const calls = join(directory, 'calls.json');
+  const fakeDocker = join(directory, 'docker');
+  writeFileSync(
+    fakeDocker,
+    `#!/usr/bin/env node\nrequire('node:fs').writeFileSync(${JSON.stringify(calls)}, JSON.stringify(process.argv.slice(2)));\n`,
+  );
+  chmodSync(fakeDocker, 0o700);
+  try {
+    const result = spawnSync(
+      process.execPath,
+      ['scripts/docker-apps.mjs', 'dev'],
+      {
+        cwd: root,
+        env: { ...env, PATH: `${directory}:${env.PATH}` },
+        encoding: 'utf8',
+      },
+    );
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Нужен уже запущенный PostgreSQL/);
+    assert.deepEqual(JSON.parse(readFileSync(calls, 'utf8')).slice(-5), [
+      'ps',
+      '--status',
+      'running',
+      '--services',
+      'postgres',
+    ]);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

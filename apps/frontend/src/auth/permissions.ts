@@ -1,0 +1,41 @@
+import type { Role } from '../api/types';
+
+export type PermissionAction = 'list' | 'show' | 'create' | 'edit' | 'delete';
+
+export function canAccess(
+  role: Role,
+  resource: string,
+  action: PermissionAction,
+) {
+  if (resource === 'customers') {
+    return (
+      ['list', 'create', 'edit'].includes(action) ||
+      (action === 'delete' && role === 'admin')
+    );
+  }
+  if (resource === 'orders') {
+    return (
+      ['list', 'show', 'edit'].includes(action) ||
+      (action === 'create' && ['admin', 'designer'].includes(role)) ||
+      (action === 'delete' && role === 'admin')
+    );
+  }
+  if (resource === 'users') {
+    return ['list', 'create'].includes(action) && role === 'admin';
+  }
+  if (resource === 'factory-settings') {
+    return ['list', 'edit'].includes(action) && role === 'admin';
+  }
+  return false;
+}
+
+export const canCreateOrder = (role?: Role) =>
+  role ? canAccess(role, 'orders', 'create') : false;
+
+export const canDeleteOrder = (role?: Role) =>
+  role ? canAccess(role, 'orders', 'delete') : false;
+
+export const canDeleteCustomer = (role?: Role) =>
+  role ? canAccess(role, 'customers', 'delete') : false;
+
+export const canAdminister = (role?: Role) => role === 'admin';

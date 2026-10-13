@@ -1,0 +1,93 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsInt, IsString, Matches, Max, Min } from 'class-validator';
+
+const percentPattern = '^\\d{1,3}(\\.\\d{1,2})?$';
+const moneyPattern = '^\\d{1,10}(\\.\\d{1,2})?$';
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+
+export class UpdateFactorySettingsDto {
+  @ApiProperty({
+    type: String,
+    pattern: percentPattern,
+    example: '70.00',
+    description: 'Процент от 0 до 100 включительно.',
+  })
+  @Transform(trim)
+  @IsString()
+  @Matches(/^\d{1,3}(\.\d{1,2})?$/)
+  prepaymentPercent!: string;
+
+  @ApiProperty({
+    type: String,
+    pattern: percentPattern,
+    example: '50.00',
+    description: 'Процент от 0 до 100 включительно.',
+  })
+  @Transform(trim)
+  @IsString()
+  @Matches(/^\d{1,3}(\.\d{1,2})?$/)
+  installmentPrepaymentPercent!: string;
+
+  @ApiProperty({
+    type: String,
+    pattern: percentPattern,
+    example: '8.00',
+    description: 'Процент от 0 до 100 включительно.',
+  })
+  @Transform(trim)
+  @IsString()
+  @Matches(/^\d{1,3}(\.\d{1,2})?$/)
+  assemblyPercent!: string;
+
+  @ApiProperty({
+    type: String,
+    pattern: percentPattern,
+    example: '1.00',
+    description: 'Процент от 0 до 100 включительно.',
+  })
+  @Transform(trim)
+  @IsString()
+  @Matches(/^\d{1,3}(\.\d{1,2})?$/)
+  liftingPercent!: string;
+
+  @ApiProperty({
+    type: String,
+    pattern: moneyPattern,
+    example: '300000.00',
+    description: 'Максимальная сумма рассрочки в рублях.',
+  })
+  @Transform(trim)
+  @IsString()
+  @Matches(/^\d{1,10}(\.\d{1,2})?$/)
+  installmentMaxValue!: string;
+
+  @ApiProperty({ type: Number, minimum: 0, maximum: 2147483646 })
+  @IsInt()
+  @Min(0)
+  @Max(2147483646)
+  version!: number;
+}
+
+export class FactorySettingsDto {
+  @ApiProperty({ type: String, nullable: true }) prepaymentPercent!:
+    string | null;
+  @ApiProperty({ type: String, nullable: true }) installmentPrepaymentPercent!:
+    string | null;
+  @ApiProperty({ type: String, nullable: true }) assemblyPercent!:
+    string | null;
+  @ApiProperty({ type: String }) liftingPercent!: string;
+  @ApiProperty({ type: String }) installmentMaxValue!: string;
+  @ApiProperty({ type: Number }) version!: number;
+  @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: string;
+}
+
+export class AssemblySettingsDto {
+  @ApiProperty({ type: String, nullable: true }) assemblyPercent!:
+    string | null;
+}
+
+export class LiftingSettingsDto {
+  @ApiProperty({ type: String }) liftingPercent!: string;
+}

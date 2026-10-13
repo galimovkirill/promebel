@@ -1,0 +1,790 @@
+const assert = require('node:assert/strict');
+const { randomBytes } = require('node:crypto');
+const { test } = require('node:test');
+const { readFileSync } = require('node:fs');
+const { resolve } = require('node:path');
+const { Pool } = require('pg');
+require('../../../scripts/lib/database-approval.mjs').requireDatabaseApproval(
+  'Historical migration verification creates and removes a temporary schema and test data.',
+);
+const testUrl = process.env.TEST_DATABASE_URL;
+if (!testUrl || !new URL(testUrl).pathname.endsWith('_test'))
+  throw new Error('Use a dedicated TEST_DATABASE_URL ending in _test.');
+
+test('order migration preserves historical data', async () => {
+  const pool = new Pool({ connectionString: testUrl });
+  const client = await pool.connect();
+  const schema = `orders_migration_${randomBytes(6).toString('hex')}`;
+  try {
+    await client.query(`CREATE SCHEMA ${schema}`);
+    await client.query(`SET search_path TO ${schema}`);
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202610060001_initial/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    await client.query(
+      "INSERT INTO customers (id, customer_first_name, customer_last_name, phone_number) VALUES ('customer', 'Имя', 'Фамилия', '123')",
+    );
+    const oldStatuses = [
+      'draft',
+      'confirmed',
+      'in_production',
+      'ready',
+      'delivered',
+      'cancelled',
+    ];
+    for (const status of oldStatuses) {
+      await client.query(
+        'INSERT INTO orders (id, status, contract_number, delivery_cost, assembly_cost, customer_id) VALUES ($1, $1, $2, 123.45, 67.89, $3)',
+        [status, `Договор-${status}`, 'customer'],
+      );
+    }
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202610090001_orders/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    const migrated = await client.query('SELECT * FROM orders ORDER BY id');
+    const mapping = {
+      draft: 'waiting_for_assignment',
+      confirmed: 'waiting_for_manufacture',
+      in_production: 'manufacturing',
+      ready: 'waiting_for_installation',
+      delivered: 'installed',
+      cancelled: 'cancelled',
+    };
+    assert.equal(migrated.rows.length, 6);
+    for (const order of migrated.rows) {
+      assert.equal(order.status, mapping[order.id]);
+      assert.equal(order.contract_number, `Договор-${order.id}`);
+      assert.equal(order.customer_id, 'customer');
+      assert.equal(order.delivery_cost, '123.45');
+      assert.equal(order.assembly_cost, '67.89');
+      assert.equal(order.product_cost, null);
+      assert.equal(order.services_cost, null);
+    }
+    const detailsMigration = readFileSync(
+      resolve(
+        __dirname,
+        '../prisma/migrations/202610090002_order_details/migration.sql',
+      ),
+      'utf8',
+    );
+    await client.query(
+      "INSERT INTO orders (id, contract_number, delivery_cost, assembly_cost, services_cost) VALUES ('duplicate', 'Договор-draft', 10, 20, 30)",
+    );
+    await assert.rejects(
+      client.query(detailsMigration),
+      (error) => error.code === '23505',
+    );
+    await client.query('ROLLBACK');
+    assert.equal(
+      (
+        await client.query(
+          "SELECT services_cost FROM orders WHERE id='duplicate'",
+        )
+      ).rows[0].services_cost,
+      '30.00',
+    );
+    await client.query("DELETE FROM orders WHERE id='duplicate'");
+    await client.query(
+      "UPDATE orders SET has_installment=true WHERE id='draft'",
+    );
+    await client.query(detailsMigration);
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202610090003_order_editing/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    const updated = await client.query('SELECT * FROM orders ORDER BY id');
+    assert.equal(updated.rows.length, 6);
+    for (const order of updated.rows) {
+      assert.equal(
+        order.contract_number,
+        `Договор-${order.id}${order.has_installment ? '/Р' : ''}`,
+      );
+      assert.equal(order.delivery_cost, '123.45');
+      assert.equal(order.assembly_cost, '67.89');
+      assert.equal('services_cost' in order, false);
+      assert.equal(order.version, 0);
+    }
+    await assert.rejects(
+      client.query(
+        "INSERT INTO orders (id, contract_number, delivery_cost, assembly_cost) VALUES ('collision', 'Договор-draft/Р', 0, 0)",
+      ),
+      (error) => error.code === '23505',
+    );
+    for (const role of ['admin', 'designer', 'technologist']) {
+      await client.query(
+        'INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $1)',
+        [role, `${role}@migration.test`, 'unchanged-hash'],
+      );
+    }
+    const existingUsers = (
+      await client.query('SELECT * FROM users ORDER BY id')
+    ).rows;
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202610090004_employee_roles/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    assert.deepEqual(
+      (await client.query('SELECT * FROM users ORDER BY id')).rows,
+      existingUsers,
+    );
+    assert.deepEqual(
+      (await client.query('SELECT * FROM orders ORDER BY id')).rows,
+      updated.rows,
+    );
+    for (const role of ['senior_technologist', 'claims_manager']) {
+      const created = await client.query(
+        'INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $1) RETURNING role',
+        [role, `${role}@migration.test`, 'test-hash'],
+      );
+      assert.equal(created.rows[0].role, role);
+    }
+    await assert.rejects(
+      client.query("UPDATE users SET role='sales' WHERE role='designer'"),
+      (error) => error.code === '23514',
+    );
+    // Exercise populated removed fields, not only nullable/unassigned orders.
+    await client.query(`UPDATE orders SET
+      designer_id=(SELECT id FROM users WHERE role='designer'),
+      tech_id=(SELECT id FROM users WHERE role='senior_technologist'),
+      installation_at='2026-11-15T14:30:00+03:00'`);
+    const beforeRemoval = (
+      await client.query('SELECT * FROM orders ORDER BY id')
+    ).rows;
+    const allUsers = (await client.query('SELECT * FROM users ORDER BY id'))
+      .rows;
+    const allCustomers = (
+      await client.query('SELECT * FROM customers ORDER BY id')
+    ).rows;
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202610100001_order_fields_removal/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    const removed = ['status', 'designer_id', 'tech_id', 'installation_at'];
+    assert.deepEqual(
+      (await client.query('SELECT * FROM orders ORDER BY id')).rows,
+      beforeRemoval.map((row) =>
+        Object.fromEntries(
+          Object.entries(row).filter(([key]) => !removed.includes(key)),
+        ),
+      ),
+    );
+    assert.deepEqual(
+      (await client.query('SELECT * FROM users ORDER BY id')).rows,
+      allUsers,
+    );
+    assert.deepEqual(
+      (await client.query('SELECT * FROM customers ORDER BY id')).rows,
+      allCustomers,
+    );
+    const columns = await client.query(
+      `SELECT column_name FROM information_schema.columns
+      WHERE table_schema=$1 AND table_name='orders'`,
+      [schema],
+    );
+    assert.ok(!columns.rows.some((row) => removed.includes(row.column_name)));
+    const constraints = await client.query(`SELECT conname FROM pg_constraint
+      WHERE conrelid='orders'::regclass`);
+    for (const name of [
+      'orders_status_check',
+      'orders_designer_id_foreign',
+      'orders_tech_id_foreign',
+    ]) {
+      assert.ok(!constraints.rows.some((row) => row.conname === name));
+    }
+    const indexes = await client.query(
+      `SELECT indexname FROM pg_indexes
+      WHERE schemaname=$1 AND tablename='orders'`,
+      [schema],
+    );
+    for (const name of ['orders_designer_id_idx', 'orders_tech_id_idx']) {
+      assert.ok(!indexes.rows.some((row) => row.indexname === name));
+    }
+    assert.ok(
+      indexes.rows.some((row) => row.indexname === 'orders_customer_id_idx'),
+    );
+    assert.ok(
+      indexes.rows.some(
+        (row) => row.indexname === 'orders_contract_number_key',
+      ),
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO orders
+      (id, contract_number, delivery_cost, assembly_cost)
+      VALUES ('after-removal-collision', 'Договор-draft/Р', 0, 0)`),
+      (error) => error.code === '23505',
+    );
+    // Nullable delivery columns preserve existing customers and all unrelated tables.
+    const beforeDeliveryCustomers = (
+      await client.query('SELECT * FROM customers ORDER BY id')
+    ).rows;
+    const beforeDeliveryOrders = (
+      await client.query('SELECT * FROM orders ORDER BY id')
+    ).rows;
+    const beforeDeliveryUsers = (
+      await client.query('SELECT * FROM users ORDER BY id')
+    ).rows;
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202610100002_customer_delivery_details/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    assert.deepEqual(
+      (await client.query('SELECT * FROM customers ORDER BY id')).rows,
+      beforeDeliveryCustomers.map((row) => ({
+        ...row,
+        address: null,
+        floor: null,
+        elevator: null,
+      })),
+    );
+    assert.deepEqual(
+      (await client.query('SELECT * FROM orders ORDER BY id')).rows,
+      beforeDeliveryOrders,
+    );
+    assert.deepEqual(
+      (await client.query('SELECT * FROM users ORDER BY id')).rows,
+      beforeDeliveryUsers,
+    );
+    for (const [index, elevator] of [
+      'none',
+      'freight',
+      'passenger',
+    ].entries()) {
+      const floor = [-1, 0, 5][index];
+      await client.query(
+        'UPDATE customers SET address=$1, floor=$2, elevator=$3 WHERE id=$4',
+        ['Москва, дом 10', floor, elevator, 'customer'],
+      );
+      assert.deepEqual(
+        (
+          await client.query(
+            'SELECT address, floor, elevator FROM customers WHERE id=$1',
+            ['customer'],
+          )
+        ).rows[0],
+        { address: 'Москва, дом 10', floor, elevator },
+      );
+    }
+    await assert.rejects(
+      client.query(
+        "UPDATE customers SET elevator='unknown' WHERE id='customer'",
+      ),
+      (error) => error.code === '23514',
+    );
+    await client.query(
+      "UPDATE customers SET address=NULL, floor=NULL, elevator=NULL WHERE id='customer'",
+    );
+    assert.deepEqual(
+      (
+        await client.query(
+          'SELECT address, floor, elevator FROM customers WHERE id=$1',
+          ['customer'],
+        )
+      ).rows[0],
+      { address: null, floor: null, elevator: null },
+    );
+    // Explicit UTC boundaries prove the historical backfill uses Moscow calendar dates.
+    await client.query(
+      "UPDATE orders SET created_at='2026-10-09T22:30:00Z' WHERE id='draft'",
+    );
+    await client.query(
+      "UPDATE orders SET created_at='2026-10-09T20:30:00Z' WHERE id='confirmed'",
+    );
+    const priorOrders = (await client.query('SELECT * FROM orders ORDER BY id'))
+      .rows;
+    const priorCustomers = (
+      await client.query('SELECT * FROM customers ORDER BY id')
+    ).rows;
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202610100003_order_date_lifting_customer_passport/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    const newOrders = (
+      await client.query(
+        'SELECT *, order_date::text AS date_text FROM orders ORDER BY id',
+      )
+    ).rows;
+    assert.deepEqual(
+      newOrders.map(
+        ({
+          order_date: _date,
+          lifting_cost: _cost,
+          date_text: _text,
+          ...old
+        }) => old,
+      ),
+      priorOrders,
+    );
+    for (const row of newOrders) {
+      assert.equal(row.lifting_cost, '0.00');
+      assert.equal(
+        row.date_text,
+        new Intl.DateTimeFormat('sv-SE', {
+          timeZone: 'Europe/Moscow',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        }).format(row.created_at),
+      );
+    }
+    assert.equal(
+      newOrders.find((row) => row.id === 'draft').date_text,
+      '2026-10-10',
+    );
+    assert.equal(
+      newOrders.find((row) => row.id === 'confirmed').date_text,
+      '2026-10-09',
+    );
+    assert.deepEqual(
+      (await client.query('SELECT * FROM customers ORDER BY id')).rows,
+      priorCustomers.map((row) => ({
+        ...row,
+        passport_number: null,
+        passport_issued_by: null,
+      })),
+    );
+    assert.deepEqual(
+      (await client.query('SELECT * FROM users ORDER BY id')).rows,
+      beforeDeliveryUsers,
+    );
+    const defaults =
+      await client.query(`INSERT INTO orders (id, contract_number, delivery_cost, assembly_cost)
+      VALUES ('new-defaults','Новый договор',0,0) RETURNING lifting_cost, order_date::text AS date_text,
+      (CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Moscow')::date::text AS today`);
+    assert.equal(defaults.rows[0].date_text, defaults.rows[0].today);
+    assert.equal(defaults.rows[0].lifting_cost, '0.00');
+    await assert.rejects(
+      client.query("UPDATE orders SET lifting_cost=-1 WHERE id='draft'"),
+      (err) => err.code === '23514',
+    );
+    await assert.rejects(
+      client.query("UPDATE orders SET order_date=NULL WHERE id='draft'"),
+      (err) => err.code === '23502',
+    );
+    await assert.rejects(
+      client.query(
+        "UPDATE customers SET passport_number=$1 WHERE id='customer'",
+        ['x'.repeat(33)],
+      ),
+      (err) => err.code === '22001',
+    );
+    await assert.rejects(
+      client.query(
+        "UPDATE customers SET passport_issued_by=$1 WHERE id='customer'",
+        ['x'.repeat(256)],
+      ),
+      (err) => err.code === '22001',
+    );
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202610100004_factory_settings/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    await client.query(
+      'UPDATE factory_settings SET assembly_percent=8.75, version=3',
+    );
+    await client.query(
+      "UPDATE customers SET address='Москва, дом 10', floor=0, elevator='freight', passport_number='4510 123456' WHERE id='customer'",
+    );
+    for (const [id, floor, elevator] of [
+      ['without-elevator', -1, 'none'],
+      ['passenger', 5, 'passenger'],
+      ['unknown', null, null],
+      ['unlinked', 9, 'freight'],
+    ]) {
+      await client.query(
+        `INSERT INTO customers (id, customer_first_name, customer_last_name, phone_number, address, floor, elevator)
+        VALUES ($1, 'Имя', 'Фамилия', '123', $2, $3, $4)`,
+        [id, id === 'unknown' ? null : `Адрес-${id}`, floor, elevator],
+      );
+      if (id !== 'unlinked') {
+        await client.query(
+          `INSERT INTO orders (id, customer_id, contract_number, delivery_cost, assembly_cost, version)
+          VALUES ($1, $1, $1, 10, 20, 7)`,
+          [id],
+        );
+      }
+    }
+    const beforeMoveOrders = (
+      await client.query('SELECT * FROM orders ORDER BY id')
+    ).rows;
+    const beforeMoveCustomers = (
+      await client.query('SELECT * FROM customers ORDER BY id')
+    ).rows;
+    const beforeMoveUsers = (
+      await client.query('SELECT * FROM users ORDER BY id')
+    ).rows;
+    const beforeMoveSettings = (
+      await client.query('SELECT * FROM factory_settings')
+    ).rows;
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202610100005_order_delivery_details/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    const deliveryFields = ['address', 'floor', 'elevator'];
+    assert.deepEqual(
+      (await client.query('SELECT * FROM orders ORDER BY id')).rows,
+      beforeMoveOrders.map((order) => {
+        const customer = beforeMoveCustomers.find(
+          (row) => row.id === order.customer_id,
+        );
+        return {
+          ...order,
+          address: customer?.address ?? null,
+          floor: customer?.floor ?? null,
+          elevator: customer?.elevator ?? null,
+        };
+      }),
+    );
+    assert.deepEqual(
+      (await client.query('SELECT * FROM customers ORDER BY id')).rows,
+      beforeMoveCustomers.map((row) =>
+        Object.fromEntries(
+          Object.entries(row).filter(([key]) => !deliveryFields.includes(key)),
+        ),
+      ),
+    );
+    assert.deepEqual(
+      (await client.query('SELECT * FROM users ORDER BY id')).rows,
+      beforeMoveUsers,
+    );
+    assert.deepEqual(
+      (await client.query('SELECT * FROM factory_settings')).rows,
+      beforeMoveSettings,
+    );
+    const customerColumns = await client.query(
+      "SELECT column_name FROM information_schema.columns WHERE table_schema=$1 AND table_name='customers'",
+      [schema],
+    );
+    assert.ok(
+      !customerColumns.rows.some((row) =>
+        deliveryFields.includes(row.column_name),
+      ),
+    );
+    const orderDefaults = await client.query(
+      `INSERT INTO orders (id, contract_number, delivery_cost, assembly_cost)
+      VALUES ('delivery-defaults','Доставка по умолчанию',0,0) RETURNING address, floor, elevator`,
+    );
+    assert.deepEqual(orderDefaults.rows[0], {
+      address: null,
+      floor: null,
+      elevator: null,
+    });
+    await assert.rejects(
+      client.query("UPDATE orders SET elevator='unknown' WHERE id='draft'"),
+      (err) => err.code === '23514',
+    );
+    await assert.rejects(
+      client.query("UPDATE orders SET floor=2147483648 WHERE id='draft'"),
+      (err) => err.code === '22003',
+    );
+    await client.query(
+      "UPDATE orders SET address=NULL, floor=NULL, elevator=NULL WHERE id='draft'",
+    );
+    assert.deepEqual(
+      (
+        await client.query(
+          "SELECT address, floor, elevator FROM orders WHERE id='draft'",
+        )
+      ).rows[0],
+      { address: null, floor: null, elevator: null },
+    );
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202610100006_customer_email/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    assert.ok(
+      (
+        await client.query(
+          "SELECT column_name FROM information_schema.columns WHERE table_schema=$1 AND table_name='customers'",
+          [schema],
+        )
+      ).rows.some((row) => row.column_name === 'email'),
+    );
+    const settingsBeforeLifting = (
+      await client.query('SELECT * FROM factory_settings')
+    ).rows[0];
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202610100007_factory_settings_lifting_percent/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    assert.deepEqual(
+      (await client.query('SELECT * FROM factory_settings')).rows[0],
+      { ...settingsBeforeLifting, lifting_percent: '1.00' },
+    );
+    await assert.rejects(
+      client.query('UPDATE factory_settings SET lifting_percent=100.01'),
+      (err) => err.code === '23514',
+    );
+    const beforePrepayment = (
+      await client.query('SELECT id FROM orders ORDER BY id')
+    ).rows;
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202610100008_order_prepayment/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    assert.deepEqual(
+      (await client.query('SELECT id, prepayment FROM orders ORDER BY id'))
+        .rows,
+      beforePrepayment.map((row) => ({ ...row, prepayment: '0.00' })),
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO orders
+        (id, contract_number, delivery_cost, assembly_cost)
+        VALUES ('missing-prepayment','Без предоплаты',0,0)`),
+      (err) => err.code === '23502',
+    );
+    await assert.rejects(
+      client.query("UPDATE orders SET prepayment=-1 WHERE id='draft'"),
+      (err) => err.code === '23514',
+    );
+    await client.query(
+      "UPDATE orders SET product_cost=100, prepayment=100 WHERE id='draft'",
+    );
+    await assert.rejects(
+      client.query("UPDATE orders SET prepayment=100.01 WHERE id='draft'"),
+      (err) => err.code === '23514',
+    );
+    const settingsBeforeInstallmentMax = (
+      await client.query('SELECT * FROM factory_settings')
+    ).rows[0];
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202610100009_factory_settings_installment_max_value/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    assert.deepEqual(
+      (await client.query('SELECT * FROM factory_settings')).rows[0],
+      { ...settingsBeforeInstallmentMax, installment_max_value: '0.00' },
+    );
+    await assert.rejects(
+      client.query('UPDATE factory_settings SET installment_max_value = -0.01'),
+      (err) => err.code === '23514',
+    );
+    const ordersBeforeInstallmentDetails = (
+      await client.query('SELECT id FROM orders ORDER BY id')
+    ).rows;
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202610110001_order_installment_details/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    assert.deepEqual(
+      (
+        await client.query(
+          `SELECT id, installment_period, installment_sum,
+                  installment_monthly_payment
+             FROM orders ORDER BY id`,
+        )
+      ).rows,
+      ordersBeforeInstallmentDetails.map((row) => ({
+        ...row,
+        installment_period: null,
+        installment_sum: null,
+        installment_monthly_payment: null,
+      })),
+    );
+    await assert.rejects(
+      client.query("UPDATE orders SET installment_period=1 WHERE id='draft'"),
+      (err) => err.code === '23514',
+    );
+    await assert.rejects(
+      client.query("UPDATE orders SET installment_sum=-0.01 WHERE id='draft'"),
+      (err) => err.code === '23514',
+    );
+    await assert.rejects(
+      client.query(
+        `UPDATE orders
+            SET has_installment=false,
+                installment_period=4,
+                installment_sum=100,
+                installment_monthly_payment=25
+          WHERE id='draft'`,
+      ),
+      (err) => err.code === '23514',
+    );
+    await client.query(
+      `UPDATE orders
+          SET has_installment=true,
+              installment_period=4,
+              installment_sum=100,
+              installment_monthly_payment=25
+        WHERE id='draft'`,
+    );
+    // The hardening migration intentionally accepts only current UUID-backed,
+    // complete records. Historical fixtures above have already proved the
+    // earlier migrations; replace them with compatible rows for this boundary.
+    await client.query('DELETE FROM orders');
+    await client.query('DELETE FROM customers');
+    const customerId = '11111111-1111-4111-8111-111111111111';
+    const regularId = '22222222-2222-4222-8222-222222222222';
+    const installmentId = '33333333-3333-4333-8333-333333333333';
+    await client.query(
+      `INSERT INTO customers
+        (id, customer_first_name, customer_last_name, phone_number)
+       VALUES ($1, 'Имя', 'Фамилия', '+79991234567')`,
+      [customerId],
+    );
+    await client.query(
+      `INSERT INTO orders
+        (id, contract_number, product_cost, prepayment, delivery_cost,
+         assembly_cost, customer_id, has_installment)
+       VALUES ($1, 'Обычный-1', 1000, 500, 100, 50, $2, false)`,
+      [regularId, customerId],
+    );
+    await client.query(
+      `INSERT INTO orders
+        (id, contract_number, product_cost, prepayment, delivery_cost,
+         assembly_cost, customer_id, has_installment, installment_period,
+         installment_sum, installment_monthly_payment)
+       VALUES ($1, 'Рассрочка-1/Р', 1000, 200, 100, 50, $2, true, 4, 800, 200)`,
+      [installmentId, customerId],
+    );
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202610110002_database_hardening/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    const idTypes = await client.query(
+      `SELECT table_name, column_name, udt_name
+         FROM information_schema.columns
+        WHERE table_schema=$1
+          AND (table_name, column_name) IN (
+            ('customers', 'id'), ('orders', 'id'), ('orders', 'customer_id')
+          )
+        ORDER BY table_name, column_name`,
+      [schema],
+    );
+    assert.ok(idTypes.rows.every((row) => row.udt_name === 'uuid'));
+    assert.equal(
+      (
+        await client.query(
+          'SELECT count(*)::int AS count FROM orders WHERE customer_id=$1',
+          [customerId],
+        )
+      ).rows[0].count,
+      2,
+    );
+    const hardenedIndexes = (
+      await client.query(
+        `SELECT indexname FROM pg_indexes
+          WHERE schemaname=$1 AND tablename IN ('customers', 'orders', 'users')`,
+        [schema],
+      )
+    ).rows.map((row) => row.indexname);
+    for (const name of [
+      'customers_name_id_idx',
+      'customers_search_trgm_idx',
+      'orders_created_at_id_idx',
+      'users_created_at_id_idx',
+    ])
+      assert.ok(hardenedIndexes.includes(name));
+    await assert.rejects(
+      client.query('UPDATE orders SET installment_sum=799.99 WHERE id=$1', [
+        installmentId,
+      ]),
+      (err) => err.code === '23514',
+    );
+    await assert.rejects(
+      client.query("UPDATE orders SET lifting_cost='NaN' WHERE id=$1", [
+        regularId,
+      ]),
+      (err) => err.code === '23514',
+    );
+    await assert.rejects(
+      client.query("UPDATE factory_settings SET installment_max_value='NaN'"),
+      (err) => err.code === '23514',
+    );
+    await assert.rejects(
+      client.query('UPDATE orders SET product_cost=NULL WHERE id=$1', [
+        regularId,
+      ]),
+      (err) => err.code === '23502',
+    );
+    const customerDefaults = (
+      await client.query(
+        'SELECT version, updated_at IS NOT NULL AS has_updated_at FROM customers WHERE id=$1',
+        [customerId],
+      )
+    ).rows[0];
+    assert.deepEqual(customerDefaults, { version: 0, has_updated_at: true });
+  } finally {
+    await client.query('ROLLBACK');
+    await client.query('SET search_path TO public');
+    await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+    client.release();
+    await pool.end();
+  }
+});

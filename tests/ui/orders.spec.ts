@@ -1,0 +1,1084 @@
+import { test, expect, fixtureCustomer, fixtureOrder } from './fixtures';
+import type { Locator } from '@playwright/test';
+import type { Role } from '../../apps/frontend/src/api/types';
+import { ROLE_LABELS } from '../../apps/frontend/src/api/types';
+
+const selectOrderTab = (dialog: Locator) =>
+  dialog.getByRole('tab', { name: 'Заказ', exact: true }).click();
+
+test('orders page loads identity and orders once', async ({ page, api }) => {
+  await page.goto('/orders');
+  await expect(page.getByText('Заказов: 1', { exact: true })).toBeVisible();
+  expect(api.identityReads).toBe(1);
+  expect(api.orderReads).toBe(1);
+});
+
+test('order totals expose contract breakdown and record contract payments', async ({
+  page,
+  api,
+}) => {
+  api.allowMutations = true;
+  await page.goto('/orders');
+  await expect(
+    page.getByRole('columnheader', { name: 'Стоимость' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('columnheader', { name: 'Оплачено' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: /0,00/ }).click();
+  const dialog = page.getByRole('dialog', {
+    name: `Платежи по заказу ${fixtureOrder.number}`,
+  });
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByText(`Изделие — ${fixtureOrder.contracts[0].number}`),
+  ).toBeVisible();
+  await dialog.getByLabel('Сумма').fill('1000');
+  await dialog.getByLabel('Способ оплаты').fill('Карта');
+  await dialog.getByRole('button', { name: 'Записать платёж' }).click();
+  await expect(dialog.getByText(/Платёж —/)).toBeVisible();
+  expect(api.mutations.at(-1)).toMatchObject({
+    method: 'POST',
+    path: `/api/v1/contracts/${fixtureOrder.contracts[0].id}/payments`,
+    body: { amount: '1000', method: 'Карта' },
+  });
+});
+
+test('order editing adds a mattress contract without installment controls', async ({
+  page,
+  api,
+}) => {
+  api.allowMutations = true;
+  await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Редактировать заказ ${fixtureOrder.contractNumber}`,
+    })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Редактировать заказ' });
+  await dialog.getByRole('tab', { name: 'Матрасы' }).click();
+  await dialog
+    .getByRole('button', { name: 'Добавить договор на матрас' })
+    .click();
+  await dialog.getByLabel('Серия').fill('Privilege Mustang');
+  await dialog.getByLabel('Чехол').fill('Jersey');
+  await dialog.getByLabel('Ширина (мм)').fill('1800');
+  await dialog.getByLabel('Длина (мм)').fill('1900');
+  await dialog.getByLabel('Количество').fill('2');
+  await dialog.getByLabel('Цена за единицу').fill('60000');
+  await dialog.getByLabel('Предоплата за матрас').fill('20000');
+  await expect(
+    dialog.getByRole('checkbox', { name: 'Рассрочка' }),
+  ).not.toBeVisible();
+  await dialog.getByRole('button', { name: 'Сохранить изменения' }).click();
+  await expect(dialog).not.toBeVisible();
+  expect(api.mutations.at(-1)?.body).toMatchObject({
+    mattresses: [
+      {
+        series: 'Privilege Mustang',
+        cover: 'Jersey',
+        widthMm: 1800,
+        lengthMm: 1900,
+        quantity: 2,
+        unitPrice: '60000',
+        requiredPrepayment: '20000',
+      },
+    ],
+  });
+});
+
+test('legal-entity orders disable mattresses and installments and use a prepayment select', async ({
+  page,
+  api,
+}, testInfo) => {
+  api.role = 'designer';
+  api.customers = [
+    {
+      ...fixtureCustomer,
+      id: 'legal-customer',
+      type: 'legalEntity',
+      firstName: null,
+      lastName: null,
+      middleName: null,
+      phoneNumber: null,
+      email: null,
+      passportNumber: null,
+      passportIssuedBy: null,
+      legalName: 'ООО «Тест»',
+      inn: '7801234567',
+      kpp: '780101001',
+      ogrn: '1234567890123',
+      bik: '044030653',
+      settlementAccount: '40702810100000000001',
+      bankName: 'Тестовый банк',
+      directorName: 'Иванов Иван Иванович',
+      canChangeType: true,
+    },
+  ];
+  await page.goto('/orders');
+  await page.getByRole('button', { name: 'Создать заказ' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Создать заказ' });
+  const selector = dialog.getByRole('combobox', { name: 'Заказчик' });
+  await selector.fill('ООО');
+  await page
+    .locator('.ant-select-dropdown')
+    .getByText('ООО «Тест» · ИНН 7801234567', { exact: true })
+    .click();
+  await dialog.getByRole('tab', { name: 'Заказ', exact: true }).click();
+  await dialog.getByLabel('Номер договора').fill('ЮР-1');
+  await dialog.getByLabel('Стоимость изделия').fill('100000');
+  await expect(dialog.getByText('Номер договора: ЮР-1/ЮР')).toBeVisible();
+  await expect(dialog.getByRole('checkbox', { name: 'Рассрочка' })).toHaveCount(
+    0,
+  );
+  await expect(dialog.getByText('50%', { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('tab', { name: 'Матрасы' })).toBeDisabled();
+  await expect(
+    dialog.getByText('Для юридических лиц рассрочка недоступна.'),
+  ).toBeVisible();
+  await dialog.screenshot({
+    path: testInfo.outputPath('legal-order-form.png'),
+    animations: 'disabled',
+  });
+});
+
+test('admin generates and downloads a standard furniture contract in Russian', async ({
+  page,
+  api,
+}, testInfo) => {
+  api.allowMutations = true;
+  api.orders[0] = {
+    ...api.orders[0],
+    contractNumber: api.orders[0].number,
+    hasInstallment: false,
+    installmentPeriod: null,
+    installmentSum: null,
+    installmentMonthlyPayment: null,
+    contracts: api.orders[0].contracts.map((contract) =>
+      contract.kind === 'furniture'
+        ? {
+            ...contract,
+            number: api.orders[0].number,
+            paymentScheme: 'regular',
+            installmentPlan: null,
+          }
+        : contract,
+    ),
+  };
+  await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Сформировать договор ${api.orders[0].number}`,
+    })
+    .click();
+  const confirmation = page.getByRole('dialog', {
+    name: 'Сформировать договор?',
+  });
+  await expect(confirmation).toContainText(
+    'После изменений договор можно сформировать заново',
+  );
+  const download = page.waitForEvent('download');
+  await confirmation.getByRole('button', { name: 'Сформировать' }).click();
+  await download;
+  await expect(
+    page.getByRole('button', {
+      name: `Скачать договор ${api.orders[0].number}`,
+    }),
+  ).toBeVisible();
+  const row = page.getByRole('row').filter({
+    has: page.getByRole('cell', {
+      name: api.orders[0].number,
+      exact: true,
+    }),
+  });
+  const actionsCell = row.locator('td').last();
+  await expect(actionsCell.getByRole('button')).toHaveCount(3);
+  const actionBounds = await actionsCell.evaluate((element) => {
+    const cell = element.getBoundingClientRect();
+    const buttons = Array.from(element.querySelectorAll('button')).map(
+      (button) => button.getBoundingClientRect(),
+    );
+    return {
+      cellLeft: cell.left,
+      cellRight: cell.right,
+      firstButtonLeft: buttons[0]?.left,
+      lastButtonRight: buttons.at(-1)?.right,
+    };
+  });
+  expect(actionBounds.firstButtonLeft).toBeGreaterThanOrEqual(
+    actionBounds.cellLeft,
+  );
+  expect(actionBounds.lastButtonRight).toBeLessThanOrEqual(
+    actionBounds.cellRight,
+  );
+  await expect(confirmation).not.toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('contract-download-action.png'),
+    fullPage: true,
+  });
+  expect(api.mutations.at(-1)).toMatchObject({
+    method: 'POST',
+    path: `/api/v1/contracts/${api.orders[0].contracts[0].id}/documents`,
+  });
+});
+
+test('admin regenerates an edited furniture contract in Russian', async ({
+  page,
+  api,
+}) => {
+  api.allowMutations = true;
+  api.orders[0] = {
+    ...api.orders[0],
+    contractNumber: api.orders[0].number,
+    hasInstallment: false,
+    installmentPeriod: null,
+    installmentSum: null,
+    installmentMonthlyPayment: null,
+    contracts: api.orders[0].contracts.map((contract) =>
+      contract.kind === 'furniture'
+        ? {
+            ...contract,
+            number: api.orders[0].number,
+            paymentScheme: 'regular',
+            installmentPlan: null,
+            issuedAt: null,
+            latestDocument: {
+              id: 'previous-document',
+              revision: 1,
+              templateVersion: 'furniture-docx-v1-fixture',
+              generatedAt: '2026-10-12T12:00:00.000Z',
+            },
+          }
+        : contract,
+    ),
+  };
+  await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Сформировать договор заново ${api.orders[0].number}`,
+    })
+    .click();
+  const confirmation = page.getByRole('dialog', {
+    name: 'Сформировать новую версию договора?',
+  });
+  await expect(confirmation).toContainText(
+    'Предыдущая версия сохранится в истории',
+  );
+  const download = page.waitForEvent('download');
+  await confirmation
+    .getByRole('button', { name: 'Сформировать заново' })
+    .click();
+  await download;
+  await expect(
+    page.getByRole('button', {
+      name: `Скачать договор ${api.orders[0].number}`,
+    }),
+  ).toBeVisible();
+});
+
+test('auto-calculated prepayment does not retain a stale minimum error', async ({
+  page,
+  api,
+}) => {
+  api.settings.prepaymentPercent = '30.00';
+  await page.goto('/orders');
+  await page
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Создать заказ',
+    exact: true,
+  });
+  await selectOrderTab(dialog);
+  await dialog.getByLabel('Стоимость изделия', { exact: true }).fill('250000');
+  await expect(dialog.getByLabel('Предоплата', { exact: true })).toHaveValue(
+    '75.000',
+  );
+  await expect(
+    dialog.getByText(/Предоплата должна быть не меньше/),
+  ).toHaveCount(0);
+  await expect(dialog.getByLabel('Доплата', { exact: true })).toHaveValue(
+    '175.000',
+  );
+});
+
+test('prepayment uses the configured rate and remaining payment is read-only', async ({
+  page,
+  api,
+}, info) => {
+  api.settings.prepaymentPercent = '70.00';
+  api.settings.installmentPrepaymentPercent = '50.00';
+  api.settings.installmentMaxValue = '1000.00';
+  await page.goto('/orders');
+  await page
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Создать заказ',
+    exact: true,
+  });
+  await selectOrderTab(dialog);
+  await expect(
+    dialog.getByRole('tab', { name: 'Рассрочка', exact: true }),
+  ).toHaveCount(0);
+  const product = dialog.getByLabel('Стоимость изделия', { exact: true });
+  const prepayment = dialog.getByLabel('Предоплата', { exact: true });
+  const remainder = dialog.getByLabel('Доплата', { exact: true });
+  await product.fill('1000');
+  await expect(prepayment).toHaveValue('700');
+  await expect(remainder).toHaveValue('300');
+  await expect(remainder).toHaveAttribute('readonly', '');
+  const installmentAlert = dialog.getByRole('note');
+  await expect(installmentAlert).toBeVisible();
+  await expect(installmentAlert).toContainText(
+    'Рассрочка согласовывается с Елизаветой или Романом. Срок — от 2 до 8 месяцев. Сумма в рассрочку должна быть не меньше 1 000,00 ₽.',
+  );
+
+  await dialog
+    .getByRole('checkbox', { name: 'Рассрочка', exact: true })
+    .check();
+  await expect(prepayment).toHaveValue('500');
+  await expect(remainder).toHaveCount(0);
+  const period = dialog.getByLabel('Срок рассрочки', { exact: true });
+  const sum = dialog.getByLabel('Сумма в рассрочку', { exact: true });
+  const monthly = dialog.getByLabel('Ежемесячный платёж', {
+    exact: true,
+  });
+  await expect(sum).toHaveValue('500');
+  await expect(sum).toHaveAttribute('readonly', '');
+  await period.fill('3');
+  await expect(monthly).toHaveValue('166,67');
+  await expect(monthly).toHaveAttribute('readonly', '');
+  await dialog
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  await expect(
+    dialog.getByText('Сумма в рассрочку должна быть не меньше 1 000,00 ₽.', {
+      exact: true,
+    }),
+  ).toBeVisible();
+
+  await prepayment.fill('499,99');
+  await prepayment.blur();
+  await expect(
+    dialog.getByText(/Предоплата должна быть не меньше 500,00/),
+  ).toBeVisible();
+  await prepayment.fill('600');
+  await product.fill('2000');
+  await expect(prepayment).toHaveValue('600');
+  await expect(sum).toHaveValue('1.400');
+  await sum.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await page.screenshot({
+    path: info.outputPath('order-prepayment.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+  await prepayment.focus();
+  await prepayment.blur();
+  await expect(
+    dialog.getByText(/Предоплата должна быть не меньше.*1.*000,00/),
+  ).toBeVisible();
+  await prepayment.fill('2000,01');
+  await expect(
+    dialog.getByText('Предоплата не может превышать стоимость изделия.'),
+  ).toBeVisible();
+});
+
+for (const role of ['admin', 'designer'] satisfies Role[]) {
+  test(`${role}: percentage costs calculate precisely until manual input and reset for new orders`, async ({
+    page,
+    api,
+  }, info) => {
+    api.role = role;
+    api.allowMutations = true;
+    api.settings.assemblyPercent = '8.75';
+    api.settings.liftingPercent = '1.00';
+    await page.goto('/orders');
+    const open = page.getByRole('button', {
+      name: 'Создать заказ',
+      exact: true,
+    });
+    await open.click();
+    const dialog = page.getByRole('dialog', {
+      name: 'Создать заказ',
+      exact: true,
+    });
+    await selectOrderTab(dialog);
+    const product = dialog.getByLabel('Стоимость изделия', { exact: true });
+    const assembly = dialog.getByLabel('Стоимость сборки', { exact: true });
+    const lifting = dialog.getByLabel('Стоимость подъёма', { exact: true });
+    await product.fill('125000,50');
+    await expect(assembly).toHaveValue('10.937,54');
+    await expect(lifting).toHaveValue('1.250,01');
+    await product.fill('200000');
+    await expect(assembly).toHaveValue('17.500');
+    await product.fill('9999999999,99');
+    await expect(assembly).toHaveValue('875.000.000');
+    await product.fill('0');
+    await expect(assembly).toHaveValue('0');
+    await product.fill('');
+    await expect(assembly).toHaveValue('');
+    await product.fill('125000,50');
+    await expect(assembly).toHaveValue('10.937,54');
+    await product.blur();
+    await expect(
+      dialog.getByText('Введите стоимость изделия.', { exact: true }),
+    ).not.toBeVisible();
+    await page.screenshot({
+      path: info.outputPath('order-assembly-auto.png'),
+      fullPage: true,
+      animations: 'disabled',
+    });
+
+    // Re-entering the same amount still counts as manual input.
+    await assembly.fill('10937,54');
+    await lifting.fill('1250,01');
+    await product.fill('200000');
+    await expect(assembly).toHaveValue('10.937,54');
+    await expect(lifting).toHaveValue('1.250,01');
+    await assembly.fill('0');
+    await product.fill('300000');
+    await expect(assembly).toHaveValue('0');
+    await assembly.fill('');
+    await product.fill('400000');
+    await expect(assembly).toHaveValue('');
+    await dialog.getByLabel('Номер договора', { exact: true }).fill('СБ1');
+    await dialog.getByLabel('Стоимость доставки', { exact: true }).fill('0');
+    const submit = dialog.getByRole('button', {
+      name: 'Создать заказ',
+      exact: true,
+    });
+    await submit.click();
+    await expect(
+      dialog.getByText('Введите стоимость сборки.', { exact: true }),
+    ).toBeVisible();
+    await assembly.fill('1234,56');
+    api.fail('POST', '/api/v1/orders', 'network');
+    await submit.click();
+    await expect(dialog.getByRole('alert')).toContainText(
+      'Нет связи с сервером.',
+    );
+    await product.fill('500000');
+    await expect(assembly).toHaveValue('1.234,56');
+    api.recover('POST', '/api/v1/orders');
+    await submit.click();
+    await expect(dialog).not.toBeVisible();
+    expect(api.mutations.at(-1)?.body).toMatchObject({
+      productCost: '500000',
+      assemblyCost: '1234.56',
+      liftingCost: '1250.01',
+    });
+
+    await open.click();
+    await selectOrderTab(dialog);
+    await product.fill('1000');
+    await expect(assembly).toHaveValue(/^87,50?$/);
+    await expect(lifting).toHaveValue('10');
+    await assembly.fill('1');
+    await dialog.getByRole('button', { name: 'Отмена', exact: true }).click();
+    await expect(dialog).not.toBeVisible();
+    await open.click();
+    await selectOrderTab(dialog);
+    await product.fill('2000');
+    await expect(assembly).toHaveValue('175');
+    await expect(lifting).toHaveValue('20');
+    await dialog.getByLabel('Номер договора', { exact: true }).fill('СБ2');
+    await dialog.getByLabel('Стоимость доставки', { exact: true }).fill('0');
+    await submit.click();
+    await expect(dialog).not.toBeVisible();
+    expect(api.mutations.at(-1)?.body).toMatchObject({
+      productCost: '2000',
+      assemblyCost: '175.00',
+      liftingCost: '20.00',
+    });
+  });
+}
+
+for (const percent of [null, '0.00', '100.00']) {
+  test(`assembly cost handles configured percent ${percent}`, async ({
+    page,
+    api,
+  }) => {
+    api.settings.assemblyPercent = percent;
+    await page.goto('/orders');
+    await page
+      .getByRole('button', { name: 'Создать заказ', exact: true })
+      .click();
+    const dialog = page.getByRole('dialog', {
+      name: 'Создать заказ',
+      exact: true,
+    });
+    await selectOrderTab(dialog);
+    await dialog.getByLabel('Стоимость изделия', { exact: true }).fill('0,05');
+    const assembly = dialog.getByLabel('Стоимость сборки', { exact: true });
+    await expect(assembly).toHaveValue(
+      percent === null ? '' : percent === '0.00' ? '0' : '0,05',
+    );
+    await assembly.press('ArrowUp');
+    await dialog.getByLabel('Стоимость изделия', { exact: true }).fill('200');
+    await expect(assembly).toHaveValue(percent === '100.00' ? '1,05' : '1');
+    await assembly.fill('10');
+    await dialog.getByLabel('Стоимость изделия', { exact: true }).fill('100');
+    await expect(assembly).toHaveValue('10');
+  });
+}
+
+for (const manual of [false, true]) {
+  test(`late assembly settings preserve manual input: ${manual}`, async ({
+    page,
+    api,
+  }) => {
+    api.settings.assemblyPercent = '10.00';
+    let release!: () => void;
+    const response = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      '**/api/v1/factory-settings/assembly-percent',
+      async (route) => {
+        await response;
+        await route.fulfill({
+          json: { assemblyPercent: api.settings.assemblyPercent },
+        });
+      },
+    );
+    await page.goto('/orders');
+    await page
+      .getByRole('button', { name: 'Создать заказ', exact: true })
+      .click();
+    const dialog = page.getByRole('dialog', {
+      name: 'Создать заказ',
+      exact: true,
+    });
+    await selectOrderTab(dialog);
+    const product = dialog.getByLabel('Стоимость изделия', { exact: true });
+    const assembly = dialog.getByLabel('Стоимость сборки', { exact: true });
+    await product.fill('1000');
+    await expect(assembly).toHaveValue('');
+    if (manual) await assembly.fill('25');
+    const loaded = page.waitForResponse(
+      '**/api/v1/factory-settings/assembly-percent',
+    );
+    release();
+    await loaded;
+    await expect(assembly).toHaveValue(manual ? '25' : '100');
+    await product.fill('2000');
+    await expect(assembly).toHaveValue(manual ? '25' : '200');
+  });
+}
+
+test('assembly settings failure offers Russian retry without overwriting manual cost', async ({
+  page,
+  api,
+}, info) => {
+  api.settings.assemblyPercent = '8.00';
+  const path = '/api/v1/factory-settings/assembly-percent';
+  api.fail('GET', path, { status: 503, message: 'Settings unavailable' });
+  await page.goto('/orders');
+  await page
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Создать заказ',
+    exact: true,
+  });
+  await selectOrderTab(dialog);
+  const alert = dialog.getByRole('alert');
+  await expect(alert).toContainText('Не удалось загрузить процент сборки.');
+  await expect(dialog).not.toContainText('Settings unavailable');
+  await dialog.getByLabel('Стоимость изделия', { exact: true }).fill('1000');
+  const assembly = dialog.getByLabel('Стоимость сборки', { exact: true });
+  await expect(assembly).toHaveValue('');
+  await page.screenshot({
+    path: info.outputPath('order-assembly-settings-error.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+  await assembly.fill('50');
+  api.recover('GET', path);
+  await alert.getByRole('button', { name: 'Повторить', exact: true }).click();
+  await expect(alert).not.toBeVisible();
+  await dialog.getByLabel('Стоимость изделия', { exact: true }).fill('2000');
+  await expect(assembly).toHaveValue('50');
+});
+
+for (const role of [
+  'admin',
+  'designer',
+  'technologist',
+  'senior_technologist',
+  'claims_manager',
+] satisfies Role[]) {
+  test(`${role}: compact actions, Russian tooltips and order dialogs`, async ({
+    page,
+    api,
+  }, info) => {
+    api.role = role;
+    await page.goto('/orders');
+    const create = page.getByRole('button', {
+      name: 'Создать заказ',
+      exact: true,
+    });
+    if (role !== 'admin' && role !== 'designer')
+      await expect(create).toHaveCount(0);
+    else await expect(create).toBeVisible();
+    await expect(page.locator('.role-tag')).toHaveText(ROLE_LABELS[role]);
+    const row = page.getByRole('row').filter({
+      has: page.getByRole('cell', {
+        name: fixtureOrder.number,
+        exact: true,
+      }),
+    });
+    const edit = row.getByRole('button', {
+      name: `Редактировать заказ ${fixtureOrder.contractNumber}`,
+      exact: true,
+    });
+    const remove = row.getByRole('button', {
+      name: `Удалить заказ ${fixtureOrder.contractNumber}`,
+      exact: true,
+    });
+    await expect(edit).toBeVisible();
+    await expect(edit).toHaveText('');
+    await expect(edit.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+    const actionsWidth = await page
+      .getByRole('columnheader', { name: 'Действия', exact: true })
+      .evaluate((element) => element.getBoundingClientRect().width);
+    expect(actionsWidth).toBeLessThanOrEqual(140);
+    for (const label of [
+      'Статус',
+      'Технолог',
+      'Дизайнер',
+      'Дата и время установки',
+    ]) {
+      await expect(
+        page.getByRole('columnheader', { name: label, exact: true }),
+      ).toHaveCount(0);
+    }
+    await expect(page.getByRole('columnheader')).toHaveCount(5);
+    await expect(row).toContainText(
+      new Intl.NumberFormat('ru-RU', {
+        style: 'currency',
+        currency: 'RUB',
+      }).format(131251.74),
+    );
+    await expect(
+      page.getByRole('columnheader', {
+        name: 'Стоимость доставки',
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await edit.hover();
+    await expect(
+      page.getByRole('tooltip', { name: 'Редактировать заказ', exact: true }),
+    ).toBeVisible();
+    await edit.click();
+    const dialog = page.getByRole('dialog', {
+      name: 'Редактировать заказ',
+      exact: true,
+    });
+    await selectOrderTab(dialog);
+    await expect(
+      dialog.getByLabel('Номер договора', { exact: true }),
+    ).toHaveValue('НШ2801');
+    for (const label of [
+      'Статус',
+      'Технолог',
+      'Дизайнер',
+      'Дата и время установки',
+    ]) {
+      await expect(dialog.getByLabel(label, { exact: true })).toHaveCount(0);
+    }
+    await expect(
+      dialog.getByLabel('Стоимость изделия', { exact: true }),
+    ).toHaveValue(/125\.000,50?/);
+    await expect(
+      dialog.getByRole('checkbox', { name: 'Рассрочка', exact: true }),
+    ).toBeChecked();
+    if (role === 'admin')
+      await page.screenshot({
+        path: info.outputPath('order-edit.png'),
+        fullPage: true,
+        animations: 'disabled',
+      });
+    await dialog.getByRole('button', { name: 'Отмена', exact: true }).click();
+    await expect(dialog).not.toBeVisible();
+    if (role === 'admin') {
+      await expect(remove).toHaveText('');
+      await remove.hover();
+      await expect(
+        page.getByRole('tooltip', { name: 'Удалить заказ', exact: true }),
+      ).toBeVisible();
+      await remove.click();
+      const confirmation = page.getByRole('dialog', {
+        name: 'Удалить заказ',
+        exact: true,
+      });
+      await expect(confirmation).toContainText(
+        `Заказ «${fixtureOrder.contractNumber}» будет удалён.`,
+      );
+      await confirmation
+        .getByRole('button', { name: 'Отмена', exact: true })
+        .click();
+      await expect(confirmation).not.toBeVisible();
+    } else {
+      await expect(remove).toHaveCount(0);
+      await expect(
+        page.getByRole('link', { name: 'Пользователи', exact: true }),
+      ).toHaveCount(0);
+      await page.goto('/admin/users');
+      await expect(page).toHaveURL(/\/workspace$/);
+      await page.goto('/orders');
+    }
+    await page.getByRole('heading', { name: 'Заказы', exact: true }).hover();
+    if (role !== 'designer')
+      await page.screenshot({
+        path: info.outputPath('orders.png'),
+        fullPage: true,
+        animations: 'disabled',
+      });
+    const dimensions = await page.evaluate(() => ({
+      document: document.documentElement.scrollWidth,
+      viewport: innerWidth,
+    }));
+    expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
+    expect(api.mutations).toEqual([]);
+  });
+}
+
+test('technologist empty orders list has no creation invitation', async ({
+  page,
+  api,
+}, info) => {
+  api.role = 'technologist';
+  api.orders = [];
+  await page.goto('/orders');
+  await expect(
+    page.getByText('Заказов пока нет.', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Создать заказ', exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText('Заказов пока нет. Создайте первый заказ.', { exact: true }),
+  ).toHaveCount(0);
+  await page.screenshot({
+    path: info.outputPath('orders-empty-technologist.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+  expect(api.mutations).toEqual([]);
+});
+
+test('editing preserves values on errors and refreshes the computed total', async ({
+  page,
+  api,
+}) => {
+  api.allowMutations = true;
+  api.settings.assemblyPercent = '8.00';
+  await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Редактировать заказ ${fixtureOrder.contractNumber}`,
+      exact: true,
+    })
+    .click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Редактировать заказ',
+    exact: true,
+  });
+  await selectOrderTab(dialog);
+  await dialog.getByLabel('Стоимость изделия', { exact: true }).fill('200000');
+  await expect(
+    dialog.getByLabel('Стоимость сборки', { exact: true }),
+  ).toHaveValue('5.000,25');
+  await dialog.getByLabel('Предоплата', { exact: true }).fill('100000');
+  await dialog.getByLabel('Стоимость доставки', { exact: true }).fill('0,10');
+  await dialog.getByLabel('Стоимость сборки', { exact: true }).fill('0,20');
+  const path = `/api/v1/orders/${fixtureOrder.id}`;
+  api.fail('PATCH', path, 'network');
+  await dialog
+    .getByRole('button', { name: 'Сохранить изменения', exact: true })
+    .click();
+  await expect(dialog.getByRole('alert')).toContainText(
+    'Нет связи с сервером.',
+  );
+  await expect(
+    dialog.getByLabel('Стоимость доставки', { exact: true }),
+  ).toHaveValue(/0,10?/);
+  api.fail('PATCH', path, {
+    status: 409,
+    message: 'Order has changed. Reload before editing.',
+  });
+  await dialog
+    .getByRole('button', { name: 'Сохранить изменения', exact: true })
+    .click();
+  await expect(dialog.getByRole('alert')).toContainText(
+    'Заказ уже изменён другим сотрудником.',
+  );
+  await expect(dialog).not.toContainText('Order has changed');
+  api.fail('PATCH', path, {
+    status: 409,
+    message: 'An order with this contract number already exists.',
+  });
+  await dialog
+    .getByRole('button', { name: 'Сохранить изменения', exact: true })
+    .click();
+  await expect(dialog.getByRole('alert')).toContainText(
+    'Заказ с таким номером договора уже существует.',
+  );
+  api.recover('PATCH', path);
+  // Changing the field clears its server-side validation error.
+  await dialog.getByLabel('Номер договора', { exact: true }).fill('НШ2802');
+  await dialog
+    .getByRole('button', { name: 'Сохранить изменения', exact: true })
+    .click();
+  await expect(dialog).not.toBeVisible();
+  await expect(
+    page.getByText('Заказ обновлён.', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('cell', { name: 'НШ2802', exact: true }),
+  ).toBeVisible();
+  expect(api.mutations[0].body).toMatchObject({
+    version: 0,
+    deliveryCost: '0.1',
+    assemblyCost: '0.2',
+  });
+  for (const key of ['status', 'designerId', 'techId', 'installationAt']) {
+    expect(api.mutations[0].body).not.toHaveProperty(key);
+  }
+  expect(api.orders[0].servicesCost).toBe('0.30');
+});
+
+test('delete error permits retry and creation opens a fresh form afterwards', async ({
+  page,
+  api,
+}, info) => {
+  api.allowMutations = true;
+  await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Удалить заказ ${fixtureOrder.contractNumber}`,
+      exact: true,
+    })
+    .click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Удалить заказ',
+    exact: true,
+  });
+  const path = `/api/v1/orders/${fixtureOrder.id}`;
+  api.fail('DELETE', path, 'network');
+  await dialog.getByRole('button', { name: 'Удалить', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toContainText(
+    'Нет связи с сервером.',
+  );
+  api.recover('DELETE', path);
+  await dialog.getByRole('button', { name: 'Удалить', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(
+    page.getByText('Заказов пока нет. Создайте первый заказ.', { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  const create = page.getByRole('dialog', {
+    name: 'Создать заказ',
+    exact: true,
+  });
+  await expect(
+    create.getByRole('heading', { name: 'Заказчик', exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    create.getByRole('combobox', { name: 'Заказчик', exact: true }),
+  ).toBeVisible();
+  await expect(create.getByRole('tab')).toHaveCount(3);
+  await expect(
+    create.getByRole('tab', { name: 'Клиент', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await expect(
+    create.getByRole('tab', { name: 'Заказ', exact: true }),
+  ).toBeVisible();
+  await expect(
+    create.getByRole('tab', { name: 'Рассрочка', exact: true }),
+  ).toHaveCount(0);
+  await create
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  await expect(
+    create.getByRole('tab', { name: 'Заказ', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await expect(
+    create.getByText('Введите номер договора.', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    create.getByLabel('Номер договора', { exact: true }),
+  ).toHaveValue('');
+  await expect(
+    create.getByLabel('Номер договора', { exact: true }),
+  ).toHaveAttribute('placeholder', 'Например, НШ2801');
+  for (const label of [
+    'Статус',
+    'Технолог',
+    'Дизайнер',
+    'Дата и время установки',
+  ]) {
+    await expect(create.getByLabel(label, { exact: true })).toHaveCount(0);
+  }
+  await create.getByLabel('Номер договора', { exact: true }).fill('НШ2803');
+  await create
+    .getByRole('checkbox', { name: 'Рассрочка', exact: true })
+    .check();
+  await create.getByLabel('Срок рассрочки', { exact: true }).fill('4');
+  await create.getByLabel('Стоимость изделия', { exact: true }).fill('500000');
+  await expect(
+    create.getByLabel('Стоимость изделия', { exact: true }),
+  ).toHaveValue('500.000');
+  await create.getByLabel('Стоимость доставки', { exact: true }).fill('0');
+  await create.getByLabel('Стоимость сборки', { exact: true }).fill('5000');
+  await expect(
+    create.getByLabel('Стоимость сборки', { exact: true }),
+  ).toHaveValue('5.000');
+  await page.screenshot({
+    path: info.outputPath('order-create.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+  api.fail('POST', '/api/v1/orders', {
+    status: 403,
+    message: 'You do not have access to this resource.',
+  });
+  await create
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  await expect(create.getByRole('alert')).toContainText(
+    'Создавать заказы могут только дизайнер и администратор.',
+  );
+  await expect(
+    create.getByLabel('Номер договора', { exact: true }),
+  ).toHaveValue('НШ2803');
+  api.recover('POST', '/api/v1/orders');
+  await create
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  await expect(create).not.toBeVisible();
+  await expect(
+    page.getByRole('cell', { name: 'НШ2803', exact: true }),
+  ).toBeVisible();
+  for (const key of ['status', 'designerId', 'techId', 'installationAt']) {
+    expect(api.mutations.at(-1)?.body).not.toHaveProperty(key);
+  }
+});
+
+test('list failures show Russian recovery actions', async ({ page, api }) => {
+  api.fail('GET', '/api/v1/orders', {
+    status: 503,
+    message: 'Database unavailable',
+  });
+  await page.goto('/orders');
+  const alert = page
+    .getByRole('region', { name: 'Заказы', exact: true })
+    .getByRole('alert');
+  await expect(alert).toContainText(
+    'Не удалось загрузить заказы. Попробуйте ещё раз.',
+    { timeout: 15000 },
+  );
+  await expect(
+    page.getByText('Database unavailable', { exact: true }),
+  ).toHaveCount(0);
+  api.recover('GET', '/api/v1/orders');
+  await alert.getByRole('button', { name: 'Повторить', exact: true }).click();
+  await expect(
+    page.getByRole('cell', { name: fixtureOrder.number, exact: true }),
+  ).toBeVisible();
+});
+
+test('order date uses Moscow today, remains editable and lifting is separate from services', async ({
+  page,
+  api,
+}, info) => {
+  api.allowMutations = true;
+  // In Los Angeles it is still October 9; Moscow is already October 10.
+  await page.clock.install({ time: new Date('2026-10-10T00:30:00Z') });
+  await page.goto('/orders');
+  await page
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  const form = page.getByRole('dialog', { name: 'Создать заказ', exact: true });
+  await selectOrderTab(form);
+  const date = form.getByLabel('Дата оформления', { exact: true });
+  await expect(date).toHaveValue('10.10.2026');
+  await expect(
+    form.getByLabel('Стоимость подъёма', { exact: true }),
+  ).toHaveValue('');
+  await date.fill('01.09.2026');
+  await date.press('Enter');
+  await form.getByLabel('Номер договора', { exact: true }).fill('НШ3001');
+  await form.getByLabel('Стоимость изделия', { exact: true }).fill('500000');
+  await form.getByLabel('Стоимость доставки', { exact: true }).fill('1000');
+  await form.getByLabel('Стоимость сборки', { exact: true }).fill('2000');
+  await form.getByLabel('Стоимость подъёма', { exact: true }).fill('5000,25');
+  await expect(
+    form.getByLabel('Стоимость подъёма', { exact: true }),
+  ).toHaveValue('5.000,25');
+  await form
+    .getByLabel('Стоимость подъёма', { exact: true })
+    .scrollIntoViewIfNeeded();
+  await expect(
+    form.getByRole('button', { name: 'Создать заказ', exact: true }),
+  ).toBeInViewport();
+  await page.screenshot({
+    path: info.outputPath('order-date-lifting.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+  await form
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  await expect(form).not.toBeVisible();
+  expect(api.mutations[0].body).toMatchObject({
+    orderDate: '2026-09-01',
+    liftingCost: '5000.25',
+  });
+  expect(api.orders[0].servicesCost).toBe('3000.00');
+  const row = page
+    .getByRole('row')
+    .filter({ has: page.getByRole('cell', { name: 'НШ3001', exact: true }) });
+  await expect(row).toContainText('01.09.2026');
+  await expect(row).toContainText(
+    new Intl.NumberFormat('ru-RU', {
+      style: 'currency',
+      currency: 'RUB',
+    }).format(508000.25),
+  );
+  await row
+    .getByRole('button', { name: 'Редактировать заказ НШ3001', exact: true })
+    .click();
+  const edit = page.getByRole('dialog', {
+    name: 'Редактировать заказ',
+    exact: true,
+  });
+  await selectOrderTab(edit);
+  await expect(edit.getByLabel('Дата оформления', { exact: true })).toHaveValue(
+    '01.09.2026',
+  );
+  await expect(
+    edit.getByLabel('Стоимость подъёма', { exact: true }),
+  ).toHaveValue('5.000,25');
+  await edit.getByLabel('Дата оформления', { exact: true }).fill('02.09.2026');
+  await edit.getByLabel('Дата оформления', { exact: true }).press('Enter');
+  await edit.getByLabel('Стоимость подъёма', { exact: true }).fill('0,20');
+  await edit
+    .getByRole('button', { name: 'Сохранить изменения', exact: true })
+    .click();
+  await expect(edit).not.toBeVisible();
+  expect(api.orders[0]).toMatchObject({
+    orderDate: '2026-09-02',
+    liftingCost: '0.20',
+    servicesCost: '3000.00',
+  });
+  await page
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  await selectOrderTab(form);
+  await expect(date).toHaveValue('10.10.2026');
+});

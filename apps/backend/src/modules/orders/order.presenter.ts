@@ -1,0 +1,140 @@
+import { Prisma } from '../../generated/prisma/client';
+import { paymentTotal } from '../../common/payment-total';
+import {
+  CUSTOMER_SELECT,
+  publicCustomer,
+} from '../customers/customers.service';
+
+const CONTRACT_INCLUDE = {
+  mattressDetails: true,
+  serviceLines: { orderBy: { kind: 'asc' } },
+  installmentPlan: true,
+  payments: { select: { amount: true, direction: true } },
+  documents: {
+    orderBy: { revision: 'desc' as const },
+    take: 1,
+    select: {
+      id: true,
+      revision: true,
+      templateVersion: true,
+      generatedAt: true,
+    },
+  },
+} satisfies Prisma.ContractInclude;
+
+export const ORDER_INCLUDE = {
+  customer: { select: CUSTOMER_SELECT },
+  contracts: {
+    include: CONTRACT_INCLUDE,
+    orderBy: [{ kind: 'asc' }, { sequence: 'asc' }],
+  },
+} satisfies Prisma.OrderInclude;
+
+type StoredOrder = Prisma.OrderGetPayload<{ include: typeof ORDER_INCLUDE }>;
+
+function publicContract(contract: StoredOrder['contracts'][number]) {
+  const paidAmount = paymentTotal(contract.payments);
+  return {
+    id: contract.id,
+    kind: contract.kind,
+    sequence: contract.sequence,
+    number: contract.number,
+    contractDate: contract.contractDate.toISOString().slice(0, 10),
+    totalAmount: contract.totalAmount.toFixed(2),
+    requiredPrepayment: contract.requiredPrepayment.toFixed(2),
+    paymentScheme: contract.paymentScheme,
+    issuedAt: contract.issuedAt?.toISOString() ?? null,
+    latestDocument: contract.documents[0]
+      ? {
+          id: contract.documents[0].id,
+          revision: contract.documents[0].revision,
+          templateVersion: contract.documents[0].templateVersion,
+          generatedAt: contract.documents[0].generatedAt.toISOString(),
+        }
+      : null,
+    paidAmount: paidAmount.toFixed(2),
+    balance: contract.totalAmount.minus(paidAmount).toFixed(2),
+    mattressDetails: contract.mattressDetails
+      ? {
+          series: contract.mattressDetails.series,
+          widthMm: contract.mattressDetails.widthMm,
+          lengthMm: contract.mattressDetails.lengthMm,
+          cover: contract.mattressDetails.cover,
+          quantity: contract.mattressDetails.quantity,
+          unitPrice: contract.mattressDetails.unitPrice.toFixed(2),
+        }
+      : null,
+    serviceLines: contract.serviceLines.map((line) => ({
+      id: line.id,
+      kind: line.kind,
+      description: line.description,
+      quantity: line.quantity,
+      unitPrice: line.unitPrice.toFixed(2),
+      lineTotal: line.lineTotal.toFixed(2),
+    })),
+    installmentPlan: contract.installmentPlan
+      ? {
+          period: contract.installmentPlan.period,
+          financedAmount: contract.installmentPlan.financedAmount.toFixed(2),
+          monthlyPayment: contract.installmentPlan.monthlyPayment.toFixed(2),
+        }
+      : null,
+  };
+}
+
+export function publicOrder(order: StoredOrder) {
+  const contracts = order.contracts.map(publicContract);
+  const furniture = order.contracts.find(
+    (contract) => contract.kind === 'furniture',
+  );
+  const services = order.contracts.find(
+    (contract) => contract.kind === 'services',
+  );
+  const serviceAmount = (kind: 'delivery' | 'assembly' | 'lifting') =>
+    services?.serviceLines.find((line) => line.kind === kind)?.lineTotal ??
+    new Prisma.Decimal(0);
+  const deliveryCost = serviceAmount('delivery');
+  const assemblyCost = serviceAmount('assembly');
+  const liftingCost = serviceAmount('lifting');
+  const totalCost = order.contracts.reduce(
+    (total, contract) => total.plus(contract.totalAmount),
+    new Prisma.Decimal(0),
+  );
+  const paidAmount = order.contracts.reduce(
+    (total, contract) => total.plus(paymentTotal(contract.payments)),
+    new Prisma.Decimal(0),
+  );
+  return {
+    id: order.id,
+    number: order.number,
+    customer: order.customer ? publicCustomer(order.customer) : null,
+    address: order.address,
+    floor: order.floor,
+    elevator: order.elevator,
+    version: order.version,
+    hasFurniture: order.contracts.some(
+      (contract) => contract.kind === 'furniture',
+    ),
+    // Stable API aliases are derived from the contract aggregate.
+    contractNumber: furniture?.number ?? order.number,
+    productCost: furniture?.totalAmount.toFixed(2) ?? '0.00',
+    prepayment: furniture?.requiredPrepayment.toFixed(2) ?? '0.00',
+    deliveryCost: deliveryCost.toFixed(2),
+    assemblyCost: assemblyCost.toFixed(2),
+    liftingCost: liftingCost.toFixed(2),
+    orderDate: order.orderDate.toISOString().slice(0, 10),
+    servicesCost: deliveryCost.plus(assemblyCost).toFixed(2),
+    hasInstallment: furniture?.paymentScheme === 'installment',
+    installmentPeriod: furniture?.installmentPlan?.period ?? null,
+    installmentSum:
+      furniture?.installmentPlan?.financedAmount.toFixed(2) ?? null,
+    installmentMonthlyPayment:
+      furniture?.installmentPlan?.monthlyPayment.toFixed(2) ?? null,
+    totalCost: totalCost.toFixed(2),
+    paidAmount: paidAmount.toFixed(2),
+    balance: totalCost.minus(paidAmount).toFixed(2),
+    contracts,
+    createdAt: order.createdAt.toISOString(),
+    updatedAt: order.updatedAt.toISOString(),
+  };
+}

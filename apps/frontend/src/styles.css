@@ -1,0 +1,296 @@
+:root {
+  color: #25332f;
+  background: #f5f6f3;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-synthesis: none;
+}
+body {
+  margin: 0;
+}
+a {
+  color: inherit;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #174f46;
+  font-size: 25px;
+  font-weight: 650;
+  letter-spacing: -0.8px;
+  line-height: 1;
+  text-decoration: none;
+}
+.brand:hover {
+  color: #174f46;
+}
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: white;
+  background: #174f46;
+  border-radius: 10px 10px 3px 10px;
+  font-size: 25px;
+}
+.brand-caption {
+  display: block;
+  margin-top: 7px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 2.1px;
+  color: #819189;
+}
+.login-page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+  background:
+    radial-gradient(ellipse at 15% 15%, #e5ebe2 0, transparent 55%), #f5f4ef;
+}
+.login-brand {
+  margin-bottom: 40px;
+}
+.login-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 40px;
+  border: 1px solid #e3e5dd;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 12px 45px #294a3210;
+}
+.eyebrow {
+  color: #76877b;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 1.7px;
+}
+.login-card h1.ant-typography {
+  margin: 14px 0 8px;
+  font-size: 34px;
+  letter-spacing: -1px;
+}
+.login-card .ant-form {
+  margin-top: 30px;
+}
+.login-footer {
+  margin: 28px 0 0;
+  color: #8b958c;
+  font-size: 12px;
+}
+.form-alert {
+  margin-bottom: 20px;
+}
+.app-layout {
+  min-height: 100dvh;
+  background: #f5f6f3;
+}
+.app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  height: 84px;
+  padding: 0 40px;
+  border-bottom: 1px solid #e3e7df;
+  background: white;
+  line-height: normal;
+}
+.header-main {
+  display: flex;
+  align-items: center;
+  gap: 48px;
+}
+.nav-link {
+  padding: 12px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #174f46;
+}
+.user-details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.role-tag {
+  margin: 0;
+  font-size: 10px;
+  line-height: 16px;
+  background: #f5f6f3;
+  border: 0;
+}
+.app-content {
+  padding: 44px 40px;
+}
+.users-page,
+.clients-page,
+.orders-page {
+  max-width: 1280px;
+  margin: 0 auto;
+}
+.main-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+}
+.settings-page {
+  max-width: 1280px;
+  margin: 0 auto;
+}
+.settings-card {
+  max-width: 560px;
+  padding: 24px;
+  background: white;
+  border: 1px solid #e3e7df;
+  border-radius: 12px;
+}
+.settings-hint.ant-typography {
+  margin: 20px 0 0;
+}
+.settings-card .ant-alert-description .ant-btn {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+}
+.nav-link.active {
+  text-decoration-thickness: 2px;
+  text-underline-offset: 8px;
+}
+.order-form-grid,
+.order-customer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 20px;
+}
+.order-form-full {
+  grid-column: 1 / -1;
+}
+.order-cost-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.order-payment-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.order-form-grid .ant-form-item,
+.order-customer-grid .ant-form-item {
+  margin-bottom: 16px;
+}
+.order-installment .ant-form-item {
+  margin-bottom: 12px;
+}
+.order-form-tabs .ant-tabs-nav {
+  margin-bottom: 20px;
+}
+.order-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 8px;
+}
+.mattress-contract-card {
+  padding: 16px;
+  border: 1px solid #e3e7df;
+  border-radius: 10px;
+  background: #fafbf8;
+}
+.mattress-contract-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.assignee-alert {
+  margin-top: 8px;
+}
+.page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 28px;
+}
+.page-heading h1.ant-typography {
+  margin: 10px 0 6px;
+  font-size: 32px;
+  letter-spacing: -0.8px;
+}
+.page-heading .ant-typography {
+  margin-bottom: 0;
+}
+.table-card {
+  background: white;
+  border: 1px solid #e3e7df;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.table-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px;
+  border-bottom: 1px solid #edf0e9;
+}
+.table-card .ant-table-pagination {
+  padding: 0 24px;
+}
+.table-card .ant-table-thead > tr > th {
+  color: #738078;
+  font-size: 12px;
+  background: #fafbf8;
+}
+.page-loading {
+  min-height: 60dvh;
+  display: grid;
+  place-items: center;
+}
+.designer-workspace {
+  min-height: calc(100dvh - 172px);
+}
+@media (max-width: 720px) {
+  .header-main {
+    flex-wrap: wrap;
+  }
+  .order-form-grid,
+  .order-customer-grid {
+    grid-template-columns: 1fr;
+  }
+  .order-cost-grid,
+  .order-payment-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .app-header {
+    padding: 16px 20px;
+    min-height: 84px;
+    height: auto;
+    flex-wrap: wrap;
+    gap: 20px;
+  }
+  .header-main {
+    gap: 24px;
+  }
+  .app-content {
+    padding: 28px 20px;
+  }
+  .user-menu .ant-avatar {
+    display: none;
+  }
+  .page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .login-card {
+    padding: 28px;
+  }
+}

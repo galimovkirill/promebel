@@ -1,0 +1,45 @@
+import type { components } from './schema';
+
+export type User = components['schemas']['UserDto'];
+export type CreateUser = components['schemas']['CreateUserDto'];
+export type LoginInput = components['schemas']['LoginDto'];
+export type LoginResponse = components['schemas']['LoginResponseDto'];
+export type UserList = components['schemas']['UserListDto'];
+export type Role = User['role'];
+export type Order = components['schemas']['OrderDto'];
+export type CreateOrder = components['schemas']['CreateOrderDto'];
+export type UpdateOrder = components['schemas']['UpdateOrderDto'];
+export type OrderList = components['schemas']['OrderListDto'];
+export type Contract = components['schemas']['ContractDto'];
+export type ContractDocument = components['schemas']['ContractDocumentDto'];
+export type MattressInput = components['schemas']['MattressInputDto'];
+export type ContractPayment = components['schemas']['ContractPaymentDto'];
+export type ContractPaymentList =
+  components['schemas']['ContractPaymentListDto'];
+export type CreateContractPayment =
+  components['schemas']['CreateContractPaymentDto'];
+export type Customer = components['schemas']['CustomerDto'];
+export type CustomerList = components['schemas']['CustomerListDto'];
+export type CustomerPage = components['schemas']['CustomerPageDto'];
+export type CreateCustomer = components['schemas']['CreateCustomerDto'];
+export type UpdateCustomer = components['schemas']['UpdateCustomerDto'];
+export type FactorySettings = components['schemas']['FactorySettingsDto'];
+export type AssemblySettings = components['schemas']['AssemblySettingsDto'];
+export type LiftingSettings = components['schemas']['LiftingSettingsDto'];
+export type UpdateFactorySettings =
+  components['schemas']['UpdateFactorySettingsDto'];
+export type Elevator = NonNullable<Order['elevator']>;
+
+export const ELEVATOR_LABELS: Record<Elevator, string> = {
+  none: 'Нет',
+  freight: 'Грузовой',
+  passenger: 'Не грузовой',
+};
+
+export const ROLE_LABELS: Record<Role, string> = {
+  admin: 'Администратор',
+  designer: 'Дизайнер',
+  technologist: 'Технолог',
+  senior_technologist: 'Старший технолог',
+  claims_manager: 'Менеджер по рекламациям',
+};

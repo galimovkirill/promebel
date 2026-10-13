@@ -1,0 +1,68 @@
+import { test, expect } from './fixtures';
+import { ROLE_LABELS } from '../../apps/frontend/src/api/types';
+
+for (const role of ['senior_technologist', 'claims_manager'] as const) {
+  test(`admin creates ${role} with Russian role labels`, async ({
+    page,
+    api,
+  }, info) => {
+    api.allowMutations = true;
+    await page.goto('/admin/users');
+    await page
+      .getByRole('button', { name: 'Создать пользователя', exact: true })
+      .click();
+    const form = page.getByRole('dialog', {
+      name: 'Создать пользователя',
+      exact: true,
+    });
+    await form.getByLabel('ФИО', { exact: true }).fill('Новый сотрудник');
+    await form
+      .getByLabel('Электронная почта', { exact: true })
+      .fill(`${role}@example.test`);
+    await form.getByLabel('Пароль', { exact: true }).fill('Test-password-42');
+    await form
+      .getByRole('combobox', { name: 'Роль', exact: true })
+      .press('ArrowDown');
+    await page
+      .locator('.ant-select-dropdown')
+      .getByText(ROLE_LABELS[role], { exact: true })
+      .click();
+    await expect(form).toContainText(ROLE_LABELS[role]);
+    await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      )
+      .toBe(true);
+    await expect(
+      form.getByRole('button', { name: 'Закрыть', exact: true }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath('create-user-role.png'),
+      fullPage: true,
+      animations: 'disabled',
+    });
+    await form
+      .getByRole('button', { name: 'Создать пользователя', exact: true })
+      .click();
+    await expect(form).not.toBeVisible();
+    const row = page.getByRole('row').filter({
+      has: page.getByRole('cell', {
+        name: `${role}@example.test`,
+        exact: true,
+      }),
+    });
+    await expect(row).toContainText(ROLE_LABELS[role]);
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      )
+      .toBe(true);
+    expect(api.mutations[0].body?.role).toBe(role);
+    await page.screenshot({
+      path: info.outputPath('users-role.png'),
+      fullPage: true,
+      animations: 'disabled',
+    });
+  });
+}
