@@ -113,6 +113,13 @@ export type ServicesContractRenderData = {
   seller: SellerSnapshot;
 };
 
+export type MandatoryContractRenderData = {
+  number: string;
+  contractDate: Date;
+  totalAmount: string;
+  customerDisplayName: string;
+};
+
 function templatePath(filename: string) {
   return resolve(
     process.env.DOCUMENT_TEMPLATE_DIR ?? resolve(process.cwd(), 'templates'),
@@ -370,4 +377,17 @@ export function renderServicesContract(data: ServicesContractRenderData) {
     lifting_amount: formatMoney(data.liftingAmount),
     floor: data.floor ?? '____',
   });
+}
+
+export function renderMandatoryContract(data: MandatoryContractRenderData) {
+  return renderTemplate(
+    'mandatory-contract.docx',
+    'mandatory-contract-docx-v1',
+    {
+      contract_number: data.number,
+      contract_date: formatDate(data.contractDate),
+      total_amount: formatMoney(data.totalAmount),
+      customer_display_name: data.customerDisplayName,
+    },
+  );
 }

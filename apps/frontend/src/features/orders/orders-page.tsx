@@ -377,6 +377,23 @@ export function OrdersPage() {
       setGeneratingContractId(undefined);
     }
   };
+  const downloadMandatoryContract = async (contract: Contract) => {
+    setGeneratingContractId(`mandatory:${contract.id}`);
+    try {
+      await downloadApiFile(
+        `/contracts/${contract.id}/documents/mandatory`,
+        `Обязательно_к_договору_${contract.number}.pdf`,
+      );
+    } catch (requestError) {
+      void message.error(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Не удалось скачать обязательный договор.',
+      );
+    } finally {
+      setGeneratingContractId(undefined);
+    }
+  };
   const submit = (values: OrderForm) => {
     if (pending) return;
     if (!editing && !canCreate) {
@@ -515,6 +532,9 @@ export function OrdersPage() {
         onOpenPayments={setPaymentOrder}
         onDownloadContract={(contract) =>
           void downloadOrGenerateContract(contract)
+        }
+        onDownloadMandatoryContract={(contract) =>
+          void downloadMandatoryContract(contract)
         }
         onDelete={(order) => {
           setDeleteError(undefined);

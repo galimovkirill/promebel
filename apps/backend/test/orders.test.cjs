@@ -339,6 +339,15 @@ test('employees manage orders; only administrators may delete', async (t) => {
           .expect(200);
         assert.ok(Buffer.isBuffer(download.body));
         assert.equal(download.body.subarray(0, 4).toString(), '%PDF');
+        await agents.claims_manager
+          .get(`/api/v1/contracts/${furniture.id}/documents/mandatory`)
+          .expect(403);
+        const mandatoryDownload = await agents.designer
+          .get(`/api/v1/contracts/${furniture.id}/documents/mandatory`)
+          .expect('Content-Type', /application\/pdf/)
+          .expect(200);
+        assert.ok(Buffer.isBuffer(mandatoryDownload.body));
+        assert.equal(mandatoryDownload.body.subarray(0, 4).toString(), '%PDF');
         const issuedOrder = (
           await agents.admin
             .get(`/api/v1/orders/${response.body.id}`)

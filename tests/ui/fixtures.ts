@@ -366,6 +366,20 @@ export const test = base.extend<{ api: MockCrm }>({
           }
           if (
             method === 'GET' &&
+            /^\/api\/v1\/contracts\/[^/]+\/documents\/mandatory$/.test(path)
+          ) {
+            return route.fulfill({
+              status: 200,
+              contentType: 'application/pdf',
+              headers: {
+                'Content-Disposition':
+                  'attachment; filename="mandatory-contract.pdf"',
+              },
+              body: '%PDF-1.3 mandatory fixture',
+            });
+          }
+          if (
+            method === 'GET' &&
             /^\/api\/v1\/contracts\/[^/]+\/documents\/latest$/.test(path)
           ) {
             return route.fulfill({

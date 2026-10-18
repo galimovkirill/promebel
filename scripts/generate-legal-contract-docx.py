@@ -73,7 +73,7 @@ def add_legal_signature_table(body: ET.Element, buyer_label: str) -> None:
     ])
 
 
-def document_xml(sheet, attachment_sheet, kind: str) -> bytes:
+def document_xml(sheet, kind: str) -> bytes:
     document = ET.Element(base.q(base.W, "document"))
     body = base.element(document, "body")
     services = kind == "services"
@@ -126,7 +126,6 @@ def document_xml(sheet, attachment_sheet, kind: str) -> bytes:
         base.add_paragraph(body, text, bold=heading, align="center" if heading else "both", size=16, before=60 if heading else 0, after=20 if heading else 0, keep_next=heading)
     base.add_paragraph(body, "ПОДПИСИ И РЕКВИЗИТЫ СТОРОН", bold=True, align="center", size=16, before=80, after=80, keep_next=True)
     add_legal_signature_table(body, buyer_role)
-    base.append_common_attachment(body, attachment_sheet)
     section = base.element(body, "sectPr")
     base.element(section, "footerReference", **{base.q(base.R, "id"): "rId1"})
     base.element(section, "pgSz", w="11906", h="16838")
@@ -138,12 +137,11 @@ def write_template(source: Path, output: Path, kind: str) -> None:
     sheet_name = "ЮР. услуги" if kind == "services" else "ЮР. договор"
     workbook = load_workbook(source, data_only=False, read_only=False)
     sheet = workbook[sheet_name]
-    attachment = workbook["ОБЯЗАТЕЛЬНО К ЛЮБОМУ ДОГОВОРУ "]
     output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(output, "w", ZIP_DEFLATED) as archive:
         archive.writestr("[Content_Types].xml", base.CONTENT_TYPES)
         archive.writestr("_rels/.rels", base.ROOT_RELS)
-        archive.writestr("word/document.xml", document_xml(sheet, attachment, kind))
+        archive.writestr("word/document.xml", document_xml(sheet, kind))
         archive.writestr("word/styles.xml", base.STYLES)
         archive.writestr("word/footer1.xml", base.footer_xml())
         archive.writestr("word/_rels/document.xml.rels", base.DOCUMENT_RELS)

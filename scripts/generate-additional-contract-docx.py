@@ -122,7 +122,7 @@ def add_header(
     base.add_paragraph(body, introduction, align="both", size=16, after=40)
 
 
-def installment_document(sheet, attachment) -> bytes:
+def installment_document(sheet) -> bytes:
     document = ET.Element(base.q(base.W, "document"))
     body = base.element(document, "body")
     add_header(
@@ -194,12 +194,11 @@ def installment_document(sheet, attachment) -> bytes:
         keep_next=True,
     )
     add_signature_table(body, "Поклажедатель", "Ответственный хранитель")
-    base.append_common_attachment(body, attachment)
     add_section(body)
     return ET.tostring(document, encoding="utf-8", xml_declaration=True)
 
 
-def mattress_document(sheet, attachment) -> bytes:
+def mattress_document(sheet) -> bytes:
     document = ET.Element(base.q(base.W, "document"))
     body = base.element(document, "body")
     add_header(
@@ -235,12 +234,11 @@ def mattress_document(sheet, attachment) -> bytes:
         keep_next=True,
     )
     add_signature_table(body, "Продавец", "Покупатель")
-    base.append_common_attachment(body, attachment)
     add_section(body)
     return ET.tostring(document, encoding="utf-8", xml_declaration=True)
 
 
-def services_document(sheet, attachment) -> bytes:
+def services_document(sheet) -> bytes:
     document = ET.Element(base.q(base.W, "document"))
     body = base.element(document, "body")
     add_header(
@@ -279,7 +277,14 @@ def services_document(sheet, attachment) -> bytes:
         keep_next=True,
     )
     add_signature_table(body, "Исполнитель", "Заказчик")
-    base.append_common_attachment(body, attachment)
+    add_section(body)
+    return ET.tostring(document, encoding="utf-8", xml_declaration=True)
+
+
+def mandatory_document(sheet) -> bytes:
+    document = ET.Element(base.q(base.W, "document"))
+    body = base.element(document, "body")
+    base.append_common_attachment(body, sheet)
     add_section(body)
     return ET.tostring(document, encoding="utf-8", xml_declaration=True)
 
@@ -307,11 +312,11 @@ def add_section(body: ET.Element) -> None:
 
 def write_template(source: Path, output: Path, kind: str) -> None:
     workbook = load_workbook(source, data_only=False, read_only=False)
-    attachment = workbook["ОБЯЗАТЕЛЬНО К ЛЮБОМУ ДОГОВОРУ "]
     builders = {
         "installment": ("РАССРОЧКА", installment_document),
         "mattress": ("Матрас", mattress_document),
         "services": ("Услуги", services_document),
+        "mandatory": ("ОБЯЗАТЕЛЬНО К ЛЮБОМУ ДОГОВОРУ ", mandatory_document),
     }
     sheet_name, builder = builders[kind]
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -320,7 +325,7 @@ def write_template(source: Path, output: Path, kind: str) -> None:
         archive.writestr("_rels/.rels", base.ROOT_RELS)
         archive.writestr(
             "word/document.xml",
-            builder(workbook[sheet_name], attachment),
+            builder(workbook[sheet_name]),
         )
         archive.writestr("word/styles.xml", base.STYLES)
         archive.writestr("word/footer1.xml", base.footer_xml())
@@ -334,9 +339,10 @@ def main() -> None:
         "installment",
         "mattress",
         "services",
+        "mandatory",
     }:
         raise SystemExit(
-            "Usage: generate-additional-contract-docx.py SOURCE.xlsx OUTPUT.docx installment|mattress|services"
+            "Usage: generate-additional-contract-docx.py SOURCE.xlsx OUTPUT.docx installment|mattress|services|mandatory"
         )
     write_template(
         Path(sys.argv[1]).resolve(),

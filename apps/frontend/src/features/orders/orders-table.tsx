@@ -20,6 +20,13 @@ function documentContractsForOrder(order: Order) {
   return order.contracts;
 }
 
+function mandatoryContractForOrder(order: Order) {
+  return (
+    order.contracts.find((contract) => contract.kind === 'furniture') ??
+    order.contracts[0]
+  );
+}
+
 export function OrdersTable({
   orders,
   total,
@@ -34,6 +41,7 @@ export function OrdersTable({
   onEdit,
   onOpenPayments,
   onDownloadContract,
+  onDownloadMandatoryContract,
   onDelete,
 }: {
   orders: Order[];
@@ -49,6 +57,7 @@ export function OrdersTable({
   onEdit: (order: Order) => void;
   onOpenPayments: (order: Order) => void;
   onDownloadContract: (contract: Contract) => void;
+  onDownloadMandatoryContract: (contract: Contract) => void;
   onDelete: (order: Order) => void;
 }) {
   const [downloadOrderId, setDownloadOrderId] = useState<string>();
@@ -59,6 +68,19 @@ export function OrdersTable({
           canCreate || Boolean(contract.issuedAt && contract.latestDocument),
       )
     : [];
+  const mandatoryContract =
+    downloadOrder && canCreate
+      ? mandatoryContractForOrder(downloadOrder)
+      : undefined;
+  const downloadableItems = [
+    ...downloadableContracts.map((contract) => ({
+      type: 'contract' as const,
+      contract,
+    })),
+    ...(mandatoryContract
+      ? [{ type: 'mandatory' as const, contract: mandatoryContract }]
+      : []),
+  ];
 
   return (
     <div className="table-card">
@@ -194,24 +216,45 @@ export function OrdersTable({
         closeIcon={<span aria-label="Закрыть">×</span>}
       >
         <List
-          dataSource={downloadableContracts}
-          renderItem={(contract) => (
+          dataSource={downloadableItems}
+          renderItem={(item) => (
             <List.Item
               actions={[
                 <Button
                   key="download"
                   icon={<ActionIcon action="download" />}
-                  aria-label={`Скачать договор ${contract.number}`}
-                  loading={generatingContractId === contract.id}
-                  onClick={() => onDownloadContract(contract)}
+                  aria-label={
+                    item.type === 'mandatory'
+                      ? `Скачать обязательный договор к договору ${item.contract.number}`
+                      : `Скачать договор ${item.contract.number}`
+                  }
+                  loading={
+                    generatingContractId ===
+                    (item.type === 'mandatory'
+                      ? `mandatory:${item.contract.id}`
+                      : item.contract.id)
+                  }
+                  onClick={() =>
+                    item.type === 'mandatory'
+                      ? onDownloadMandatoryContract(item.contract)
+                      : onDownloadContract(item.contract)
+                  }
                 >
                   Скачать
                 </Button>,
               ]}
             >
               <List.Item.Meta
-                title={CONTRACT_KIND_LABELS[contract.kind]}
-                description={contract.number}
+                title={
+                  item.type === 'mandatory'
+                    ? 'Обязательно к любому договору'
+                    : CONTRACT_KIND_LABELS[item.contract.kind]
+                }
+                description={
+                  item.type === 'mandatory'
+                    ? `К договору ${item.contract.number}`
+                    : item.contract.number
+                }
               />
             </List.Item>
           )}

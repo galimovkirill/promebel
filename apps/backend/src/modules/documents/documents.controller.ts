@@ -70,4 +70,29 @@ export class DocumentsController {
       .attachment(document.filename)
       .send(document.pdf);
   }
+
+  @Get('mandatory')
+  @Roles('admin', 'designer')
+  @ApiProduces('application/pdf')
+  @ApiOkResponse({
+    description: 'The separately generated mandatory contract PDF.',
+    content: {
+      'application/pdf': { schema: { type: 'string', format: 'binary' } },
+    },
+  })
+  async downloadMandatory(
+    @Param(
+      'contractId',
+      new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND }),
+    )
+    contractId: string,
+    @Res() response: Response,
+  ) {
+    const document = await this.documents.downloadMandatory(contractId);
+    response
+      .status(HttpStatus.OK)
+      .type('application/pdf')
+      .attachment(document.filename)
+      .send(document.pdf);
+  }
 }

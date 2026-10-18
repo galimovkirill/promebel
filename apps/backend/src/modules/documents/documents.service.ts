@@ -18,6 +18,7 @@ import {
   type FurnitureContractRenderData,
   type LegalContractPartySnapshot,
   renderInstallmentFurnitureContract,
+  renderMandatoryContract,
   renderMattressContract,
   renderServicesContract,
   renderLegalFurnitureContract,
@@ -364,6 +365,25 @@ export class DocumentsService {
     return {
       pdf,
       filename: `Договор_${contract.number.replace(/[^\p{L}\p{N}._-]+/gu, '_')}.pdf`,
+    };
+  }
+
+  async downloadMandatory(contractId: string) {
+    const contract = await this.getSupportedContract(contractId);
+    const storedCustomer = persistedCustomerSnapshot(contract);
+    const legal = objectValue(storedCustomer).type === 'legalEntity';
+    const customerDisplayName = legal
+      ? legalCustomerForRendering(storedCustomer).legalName
+      : customerForRendering(storedCustomer).fullName;
+    const { pdf } = await renderMandatoryContract({
+      number: contract.number,
+      contractDate: contract.contractDate,
+      totalAmount: contract.totalAmount.toFixed(2),
+      customerDisplayName,
+    });
+    return {
+      pdf,
+      filename: `Обязательно_к_договору_${contract.number.replace(/[^\p{L}\p{N}._-]+/gu, '_')}.pdf`,
     };
   }
 }

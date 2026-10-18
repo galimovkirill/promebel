@@ -221,7 +221,7 @@ def append_common_attachment(body: ET.Element, worksheet) -> None:
         )
 
 
-def document_xml(worksheet, attachment_worksheet=None) -> bytes:
+def document_xml(worksheet) -> bytes:
     document = ET.Element(q(W, "document"))
     body = element(document, "body")
 
@@ -283,9 +283,6 @@ def document_xml(worksheet, attachment_worksheet=None) -> bytes:
         keep_next=True,
     )
     add_signature_table(body)
-
-    if attachment_worksheet is not None:
-        append_common_attachment(body, attachment_worksheet)
 
     section = element(body, "sectPr")
     element(section, "footerReference", **{q(R, "id"): "rId1"})
@@ -366,12 +363,11 @@ def main() -> None:
     output = Path(sys.argv[2]).resolve()
     workbook = load_workbook(source, data_only=False, read_only=False)
     worksheet = workbook["Договор"]
-    attachment = workbook["ОБЯЗАТЕЛЬНО К ЛЮБОМУ ДОГОВОРУ "]
     output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(output, "w", ZIP_DEFLATED) as archive:
         archive.writestr("[Content_Types].xml", CONTENT_TYPES)
         archive.writestr("_rels/.rels", ROOT_RELS)
-        archive.writestr("word/document.xml", document_xml(worksheet, attachment))
+        archive.writestr("word/document.xml", document_xml(worksheet))
         archive.writestr("word/styles.xml", STYLES)
         archive.writestr("word/footer1.xml", footer_xml())
         archive.writestr("word/_rels/document.xml.rels", DOCUMENT_RELS)

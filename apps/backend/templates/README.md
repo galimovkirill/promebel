@@ -15,10 +15,11 @@ Available runtime templates:
 - `legal-furniture-contract.docx` — `ЮР. договор`;
 - `mattress-contract.docx` — `Матрас`;
 - `services-contract.docx` — `Услуги`;
-- `legal-services-contract.docx` — `ЮР. услуги`.
+- `legal-services-contract.docx` — `ЮР. услуги`;
+- `mandatory-contract.docx` — `ОБЯЗАТЕЛЬНО К ЛЮБОМУ ДОГОВОРУ`.
 
-Every template also contains the instruction, room-preparation, acceptance and
-customer-information pages from `ОБЯЗАТЕЛЬНО К ЛЮБОМУ ДОГОВОРУ`.
+The mandatory document is generated and downloaded separately. It is not
+embedded into any other contract template.
 
 The template uses these placeholders, each stored as a single Word text run:
 
@@ -29,6 +30,7 @@ The template uses these placeholders, each stored as a single Word text run:
 - `{{ prepayment }}`
 - `{{ balance }}`
 - `{{ customer_full_name }}`
+- `{{ customer_display_name }}`
 - `{{ customer_passport_number }}`
 - `{{ customer_passport_issued_by }}`
 - `{{ customer_phone_number }}`
@@ -66,11 +68,14 @@ python3 scripts/generate-additional-contract-docx.py SOURCE.xlsx OUTPUT.docx \
   mattress
 python3 scripts/generate-additional-contract-docx.py SOURCE.xlsx OUTPUT.docx \
   services
+python3 scripts/generate-additional-contract-docx.py SOURCE.xlsx OUTPUT.docx \
+  mandatory
 ```
 
 The additional placeholders cover the installment period, amount, monthly
 payment and schedule; mattress series, size, cover, quantity and unit price;
-and delivery, assembly, lifting and floor values for services.
+and delivery, assembly, lifting and floor values for services. The mandatory
+template uses the base contract number, date, customer name and amount.
 
 `legal-furniture-contract.docx` and `legal-services-contract.docx` are the
 legal-entity templates derived from the `ЮР. договор` and `ЮР. услуги`

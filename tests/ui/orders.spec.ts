@@ -276,6 +276,10 @@ test('admin can generate every supported unissued contract from the download lis
   await expect(dialog.getByText('Услуги', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Матрас', { exact: true })).toBeVisible();
   await expect(
+    dialog.getByText('Обязательно к любому договору', { exact: true }),
+  ).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Скачать' })).toHaveCount(4);
+  await expect(
     dialog.getByRole('button', { name: /Скачать договор/ }),
   ).toHaveCount(3);
 
@@ -290,6 +294,20 @@ test('admin can generate every supported unissued contract from the download lis
     await download;
   }
 
+  const mandatoryRequest = page.waitForRequest(
+    (candidate) =>
+      new URL(candidate.url()).pathname ===
+      `/api/v1/contracts/${api.orders[0].contracts[0].id}/documents/mandatory`,
+  );
+  const mandatoryDownload = page.waitForEvent('download');
+  await dialog
+    .getByRole('button', {
+      name: `Скачать обязательный договор к договору ${api.orders[0].contracts[0].number}`,
+    })
+    .click();
+  await mandatoryRequest;
+  await mandatoryDownload;
+
   expect(api.mutations.slice(-3)).toEqual(
     api.orders[0].contracts.map((contract) => ({
       method: 'POST',
@@ -297,6 +315,51 @@ test('admin can generate every supported unissued contract from the download lis
       body: null,
     })),
   );
+});
+
+test('service-only order downloads the mandatory contract separately', async ({
+  page,
+  api,
+}) => {
+  api.orders[0] = {
+    ...api.orders[0],
+    hasFurniture: false,
+    contracts: api.orders[0].contracts.filter(
+      (contract) => contract.kind === 'services',
+    ),
+  };
+
+  await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Открыть список договоров заказа ${api.orders[0].number}`,
+    })
+    .click();
+  const dialog = page.getByRole('dialog', {
+    name: `Договоры заказа ${api.orders[0].number}`,
+  });
+  const serviceContract = api.orders[0].contracts[0];
+  await expect(dialog.getByText('Услуги', { exact: true })).toBeVisible();
+  await expect(
+    dialog.getByText('Обязательно к любому договору', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText(`К договору ${serviceContract.number}`, { exact: true }),
+  ).toBeVisible();
+
+  const request = page.waitForRequest(
+    (candidate) =>
+      new URL(candidate.url()).pathname ===
+      `/api/v1/contracts/${serviceContract.id}/documents/mandatory`,
+  );
+  const download = page.waitForEvent('download');
+  await dialog
+    .getByRole('button', {
+      name: `Скачать обязательный договор к договору ${serviceContract.number}`,
+    })
+    .click();
+  await request;
+  await download;
 });
 
 test('admin regenerates an edited furniture contract from the download list', async ({
@@ -406,6 +469,9 @@ test('download action lists every generated contract separately', async ({
   });
   await expect(dialog.getByText('Изделие', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Услуги', { exact: true })).toBeVisible();
+  await expect(
+    dialog.getByText('Обязательно к любому договору', { exact: true }),
+  ).toBeVisible();
   await expect(
     dialog.getByRole('button', { name: /Скачать договор/ }),
   ).toHaveCount(2);
