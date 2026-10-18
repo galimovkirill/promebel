@@ -313,6 +313,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
           .set('X-CSRF-Token', agents.admin.token)
           .expect(201);
         assert.equal(document.body.revision, 1);
+        assert.equal(document.body.kind, 'main');
         assert.match(
           document.body.templateVersion,
           /^furniture-docx-v1-[0-9a-f]{12}$/,
@@ -340,10 +341,20 @@ test('employees manage orders; only administrators may delete', async (t) => {
         assert.ok(Buffer.isBuffer(download.body));
         assert.equal(download.body.subarray(0, 4).toString(), '%PDF');
         await agents.claims_manager
-          .get(`/api/v1/contracts/${furniture.id}/documents/mandatory`)
+          .post(`/api/v1/contracts/${furniture.id}/documents/mandatory`)
           .expect(403);
-        const mandatoryDownload = await agents.designer
-          .get(`/api/v1/contracts/${furniture.id}/documents/mandatory`)
+        const mandatoryDocument = await agents.designer
+          .post(`/api/v1/contracts/${furniture.id}/documents/mandatory`)
+          .set('X-CSRF-Token', agents.designer.token)
+          .expect(201);
+        assert.equal(mandatoryDocument.body.kind, 'mandatory');
+        assert.equal(mandatoryDocument.body.revision, 1);
+        assert.match(
+          mandatoryDocument.body.templateVersion,
+          /^mandatory-contract-docx-v1-[0-9a-f]{12}$/,
+        );
+        const mandatoryDownload = await agents.claims_manager
+          .get(`/api/v1/contracts/${furniture.id}/documents/mandatory/latest`)
           .expect('Content-Type', /application\/pdf/)
           .expect(200);
         assert.ok(Buffer.isBuffer(mandatoryDownload.body));
@@ -360,6 +371,15 @@ test('employees manage orders; only administrators may delete', async (t) => {
         assert.equal(
           issuedOrder.contracts.find((contract) => contract.id === furniture.id)
             .latestDocument.revision,
+          1,
+        );
+        assert.ok(
+          issuedOrder.contracts.find((contract) => contract.id === furniture.id)
+            .mandatoryIssuedAt,
+        );
+        assert.equal(
+          issuedOrder.contracts.find((contract) => contract.id === furniture.id)
+            .latestMandatoryDocument.revision,
           1,
         );
         const issuedMattress = issuedOrder.contracts.find(
@@ -414,13 +434,20 @@ test('employees manage orders; only administrators may delete', async (t) => {
           (contract) => contract.id === furniture.id,
         );
         assert.equal(editedFurniture.issuedAt, null);
+        assert.equal(editedFurniture.mandatoryIssuedAt, null);
         assert.equal(editedFurniture.latestDocument.revision, 1);
+        assert.equal(editedFurniture.latestMandatoryDocument.revision, 1);
 
         const regenerated = await agents.designer
           .post(`/api/v1/contracts/${furniture.id}/documents`)
           .set('X-CSRF-Token', agents.designer.token)
           .expect(201);
         assert.equal(regenerated.body.revision, 2);
+        const regeneratedMandatory = await agents.admin
+          .post(`/api/v1/contracts/${furniture.id}/documents/mandatory`)
+          .set('X-CSRF-Token', agents.admin.token)
+          .expect(201);
+        assert.equal(regeneratedMandatory.body.revision, 2);
         const reissuedOrder = (
           await agents.admin
             .get(`/api/v1/orders/${response.body.id}`)
@@ -642,20 +669,35 @@ test('employees manage orders; only administrators may delete', async (t) => {
           .post(`/api/v1/contracts/${furniture.id}/documents`)
           .set('X-CSRF-Token', agents.admin.token)
           .expect(201);
-        const document = await prisma.contractDocument.findUniqueOrThrow({
-          where: { id: generated.body.id },
+        const generatedMandatory = await agents.admin
+          .post(`/api/v1/contracts/${furniture.id}/documents/mandatory`)
+          .set('X-CSRF-Token', agents.admin.token)
+          .expect(201);
+        const documents = await prisma.contractDocument.findMany({
+          where: {
+            id: { in: [generated.body.id, generatedMandatory.body.id] },
+          },
         });
-        const storedPath = join(documentStorage, document.storageReference);
-        assert.equal(existsSync(storedPath), true);
+        const storedPaths = documents.map((document) =>
+          join(documentStorage, document.storageReference),
+        );
+        assert.equal(storedPaths.length, 2);
+        for (const storedPath of storedPaths) {
+          assert.equal(existsSync(storedPath), true);
+        }
 
         await remove('admin', created.body.id).expect(204);
 
-        assert.equal(existsSync(storedPath), false);
+        for (const storedPath of storedPaths) {
+          assert.equal(existsSync(storedPath), false);
+        }
         assert.equal(
-          await prisma.contractDocument.findUnique({
-            where: { id: generated.body.id },
+          await prisma.contractDocument.count({
+            where: {
+              id: { in: [generated.body.id, generatedMandatory.body.id] },
+            },
           }),
-          null,
+          0,
         );
       },
     );

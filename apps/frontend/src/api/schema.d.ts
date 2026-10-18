@@ -187,6 +187,22 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
+        post: operations["DocumentsController_generateMandatory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{contractId}/documents/mandatory/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         get: operations["DocumentsController_downloadMandatory"];
         put?: never;
         post?: never;
@@ -431,6 +447,8 @@ export interface components {
             id: string;
             /** Format: uuid */
             contractId: string;
+            /** @enum {string} */
+            kind: "main" | "mandatory";
             revision: number;
             templateVersion: string;
             /** Format: date-time */
@@ -480,7 +498,10 @@ export interface components {
             paymentScheme: "regular" | "installment";
             /** Format: date-time */
             issuedAt: string | null;
+            /** Format: date-time */
+            mandatoryIssuedAt: string | null;
             latestDocument: components["schemas"]["LatestContractDocumentDto"] | null;
+            latestMandatoryDocument: components["schemas"]["LatestContractDocumentDto"] | null;
             paidAmount: string;
             balance: string;
             mattressDetails: components["schemas"]["MattressDetailsDto"] | null;
@@ -996,6 +1017,27 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": string;
+                };
+            };
+        };
+    };
+    DocumentsController_generateMandatory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractDocumentDto"];
                 };
             };
         };

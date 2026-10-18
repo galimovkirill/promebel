@@ -246,7 +246,9 @@ test('admin can generate every supported unissued contract from the download lis
         requiredPrepayment: '20000.00',
         paymentScheme: 'regular',
         issuedAt: null,
+        mandatoryIssuedAt: null,
         latestDocument: null,
+        latestMandatoryDocument: null,
         paidAmount: '0.00',
         balance: '60000.00',
         mattressDetails: {
@@ -272,9 +274,15 @@ test('admin can generate every supported unissued contract from the download lis
   const dialog = page.getByRole('dialog', {
     name: `Договоры заказа ${api.orders[0].number}`,
   });
-  await expect(dialog.getByText('Изделие', { exact: true })).toBeVisible();
-  await expect(dialog.getByText('Услуги', { exact: true })).toBeVisible();
-  await expect(dialog.getByText('Матрас', { exact: true })).toBeVisible();
+  await expect(
+    dialog.getByText('Договор на изделие в рассрочку', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText('Договор на услуги', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText('Договор на матрас', { exact: true }),
+  ).toBeVisible();
   await expect(
     dialog.getByText('Обязательно к любому договору', { exact: true }),
   ).toBeVisible();
@@ -294,10 +302,17 @@ test('admin can generate every supported unissued contract from the download lis
     await download;
   }
 
+  const mandatoryGeneration = page.waitForRequest(
+    (candidate) =>
+      candidate.method() === 'POST' &&
+      new URL(candidate.url()).pathname ===
+        `/api/v1/contracts/${api.orders[0].contracts[0].id}/documents/mandatory`,
+  );
   const mandatoryRequest = page.waitForRequest(
     (candidate) =>
+      candidate.method() === 'GET' &&
       new URL(candidate.url()).pathname ===
-      `/api/v1/contracts/${api.orders[0].contracts[0].id}/documents/mandatory`,
+        `/api/v1/contracts/${api.orders[0].contracts[0].id}/documents/mandatory/latest`,
   );
   const mandatoryDownload = page.waitForEvent('download');
   await dialog
@@ -305,22 +320,29 @@ test('admin can generate every supported unissued contract from the download lis
       name: `Скачать обязательный договор к договору ${api.orders[0].contracts[0].number}`,
     })
     .click();
+  await mandatoryGeneration;
   await mandatoryRequest;
   await mandatoryDownload;
 
-  expect(api.mutations.slice(-3)).toEqual(
-    api.orders[0].contracts.map((contract) => ({
+  expect(api.mutations.slice(-4)).toEqual([
+    ...api.orders[0].contracts.map((contract) => ({
       method: 'POST',
       path: `/api/v1/contracts/${contract.id}/documents`,
       body: null,
     })),
-  );
+    {
+      method: 'POST',
+      path: `/api/v1/contracts/${api.orders[0].contracts[0].id}/documents/mandatory`,
+      body: null,
+    },
+  ]);
 });
 
 test('service-only order downloads the mandatory contract separately', async ({
   page,
   api,
 }) => {
+  api.allowMutations = true;
   api.orders[0] = {
     ...api.orders[0],
     hasFurniture: false,
@@ -339,7 +361,9 @@ test('service-only order downloads the mandatory contract separately', async ({
     name: `Договоры заказа ${api.orders[0].number}`,
   });
   const serviceContract = api.orders[0].contracts[0];
-  await expect(dialog.getByText('Услуги', { exact: true })).toBeVisible();
+  await expect(
+    dialog.getByText('Договор на услуги', { exact: true }),
+  ).toBeVisible();
   await expect(
     dialog.getByText('Обязательно к любому договору', { exact: true }),
   ).toBeVisible();
@@ -347,10 +371,17 @@ test('service-only order downloads the mandatory contract separately', async ({
     dialog.getByText(`К договору ${serviceContract.number}`, { exact: true }),
   ).toBeVisible();
 
+  const generation = page.waitForRequest(
+    (candidate) =>
+      candidate.method() === 'POST' &&
+      new URL(candidate.url()).pathname ===
+        `/api/v1/contracts/${serviceContract.id}/documents/mandatory`,
+  );
   const request = page.waitForRequest(
     (candidate) =>
+      candidate.method() === 'GET' &&
       new URL(candidate.url()).pathname ===
-      `/api/v1/contracts/${serviceContract.id}/documents/mandatory`,
+        `/api/v1/contracts/${serviceContract.id}/documents/mandatory/latest`,
   );
   const download = page.waitForEvent('download');
   await dialog
@@ -358,6 +389,7 @@ test('service-only order downloads the mandatory contract separately', async ({
       name: `Скачать обязательный договор к договору ${serviceContract.number}`,
     })
     .click();
+  await generation;
   await request;
   await download;
 });
@@ -450,12 +482,23 @@ test('download action lists every generated contract separately', async ({
           : `${api.orders[0].number}/ЮР/У`,
       paymentScheme: 'regular',
       issuedAt: '2026-10-13T12:00:00.000Z',
+      mandatoryIssuedAt:
+        contract.kind === 'furniture' ? '2026-10-13T12:30:00.000Z' : null,
       latestDocument: {
         id: `legal-document-${index + 1}`,
         revision: 1,
         templateVersion: 'legal-docx-v1-fixture',
         generatedAt: '2026-10-13T12:00:00.000Z',
       },
+      latestMandatoryDocument:
+        contract.kind === 'furniture'
+          ? {
+              id: 'legal-mandatory-document',
+              revision: 1,
+              templateVersion: 'mandatory-contract-docx-v1-fixture',
+              generatedAt: '2026-10-13T12:30:00.000Z',
+            }
+          : null,
     })),
   };
   await page.goto('/orders');
@@ -467,8 +510,12 @@ test('download action lists every generated contract separately', async ({
   const dialog = page.getByRole('dialog', {
     name: `Договоры заказа ${api.orders[0].number}`,
   });
-  await expect(dialog.getByText('Изделие', { exact: true })).toBeVisible();
-  await expect(dialog.getByText('Услуги', { exact: true })).toBeVisible();
+  await expect(
+    dialog.getByText('Договор на изделие для юр.лица', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText('Договор на услуги для юр.лица', { exact: true }),
+  ).toBeVisible();
   await expect(
     dialog.getByText('Обязательно к любому договору', { exact: true }),
   ).toBeVisible();
@@ -496,6 +543,23 @@ test('download action lists every generated contract separately', async ({
     await request;
     await download;
   }
+
+  const furnitureContract = api.orders[0].contracts.find(
+    (contract) => contract.kind === 'furniture',
+  )!;
+  const mandatoryRequest = page.waitForRequest(
+    (candidate) =>
+      new URL(candidate.url()).pathname ===
+      `/api/v1/contracts/${furnitureContract.id}/documents/mandatory/latest`,
+  );
+  const mandatoryDownload = page.waitForEvent('download');
+  await dialog
+    .getByRole('button', {
+      name: `Скачать обязательный договор к договору ${furnitureContract.number}`,
+    })
+    .click();
+  await mandatoryRequest;
+  await mandatoryDownload;
 });
 
 test('auto-calculated prepayment does not retain a stale minimum error', async ({

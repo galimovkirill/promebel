@@ -71,8 +71,21 @@ export class DocumentsController {
       .send(document.pdf);
   }
 
-  @Get('mandatory')
+  @Post('mandatory')
   @Roles('admin', 'designer')
+  @ApiCreatedResponse({ type: ContractDocumentDto })
+  generateMandatory(
+    @Param(
+      'contractId',
+      new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND }),
+    )
+    contractId: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.documents.generateMandatory(contractId, request.currentUser.id);
+  }
+
+  @Get('mandatory/latest')
   @ApiProduces('application/pdf')
   @ApiOkResponse({
     description: 'The separately generated mandatory contract PDF.',

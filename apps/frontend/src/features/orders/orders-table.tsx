@@ -10,11 +10,20 @@ import { UI_LOCALE } from '../../config/locale';
 import { formatOrderDate } from './order-date';
 import { rubleFormatter } from './money';
 
-const CONTRACT_KIND_LABELS: Record<Contract['kind'], string> = {
-  furniture: 'Изделие',
-  mattress: 'Матрас',
-  services: 'Услуги',
-};
+function contractLabel(contract: Contract, order: Order) {
+  if (contract.kind === 'mattress') return 'Договор на матрас';
+  if (contract.kind === 'services') {
+    return order.customer?.type === 'legalEntity'
+      ? 'Договор на услуги для юр.лица'
+      : 'Договор на услуги';
+  }
+  if (order.customer?.type === 'legalEntity') {
+    return 'Договор на изделие для юр.лица';
+  }
+  return contract.paymentScheme === 'installment'
+    ? 'Договор на изделие в рассрочку'
+    : 'Договор (на изделие)';
+}
 
 function documentContractsForOrder(order: Order) {
   return order.contracts;
@@ -23,6 +32,7 @@ function documentContractsForOrder(order: Order) {
 function mandatoryContractForOrder(order: Order) {
   return (
     order.contracts.find((contract) => contract.kind === 'furniture') ??
+    order.contracts.find((contract) => contract.kind === 'services') ??
     order.contracts[0]
   );
 }
@@ -68,9 +78,17 @@ export function OrdersTable({
           canCreate || Boolean(contract.issuedAt && contract.latestDocument),
       )
     : [];
+  const mandatoryBaseContract = downloadOrder
+    ? mandatoryContractForOrder(downloadOrder)
+    : undefined;
   const mandatoryContract =
-    downloadOrder && canCreate
-      ? mandatoryContractForOrder(downloadOrder)
+    mandatoryBaseContract &&
+    (canCreate ||
+      Boolean(
+        mandatoryBaseContract.mandatoryIssuedAt &&
+        mandatoryBaseContract.latestMandatoryDocument,
+      ))
+      ? mandatoryBaseContract
       : undefined;
   const downloadableItems = [
     ...downloadableContracts.map((contract) => ({
@@ -248,7 +266,7 @@ export function OrdersTable({
                 title={
                   item.type === 'mandatory'
                     ? 'Обязательно к любому договору'
-                    : CONTRACT_KIND_LABELS[item.contract.kind]
+                    : contractLabel(item.contract, downloadOrder!)
                 }
                 description={
                   item.type === 'mandatory'

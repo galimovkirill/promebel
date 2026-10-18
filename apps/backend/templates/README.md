@@ -18,8 +18,9 @@ Available runtime templates:
 - `legal-services-contract.docx` — `ЮР. услуги`;
 - `mandatory-contract.docx` — `ОБЯЗАТЕЛЬНО К ЛЮБОМУ ДОГОВОРУ`.
 
-The mandatory document is generated and downloaded separately. It is not
-embedded into any other contract template.
+The mandatory document is generated, versioned and downloaded separately. It
+has an independent revision sequence and is not embedded into any other
+contract template.
 
 The template uses these placeholders, each stored as a single Word text run:
 

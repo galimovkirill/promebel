@@ -459,6 +459,41 @@
       }
     },
     "/api/v1/contracts/{contractId}/documents/mandatory": {
+      "post": {
+        "operationId": "DocumentsController_generateMandatory",
+        "parameters": [
+          {
+            "name": "contractId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractDocumentDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "contract-documents"
+        ]
+      }
+    },
+    "/api/v1/contracts/{contractId}/documents/mandatory/latest": {
       "get": {
         "operationId": "DocumentsController_downloadMandatory",
         "parameters": [
@@ -1423,6 +1458,13 @@
             "type": "string",
             "format": "uuid"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "main",
+              "mandatory"
+            ]
+          },
           "revision": {
             "type": "number"
           },
@@ -1437,6 +1479,7 @@
         "required": [
           "id",
           "contractId",
+          "kind",
           "revision",
           "templateVersion",
           "generatedAt"
@@ -1597,7 +1640,21 @@
             "format": "date-time",
             "nullable": true
           },
+          "mandatoryIssuedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
           "latestDocument": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LatestContractDocumentDto"
+              }
+            ]
+          },
+          "latestMandatoryDocument": {
             "nullable": true,
             "type": "object",
             "allOf": [
@@ -1647,7 +1704,9 @@
           "requiredPrepayment",
           "paymentScheme",
           "issuedAt",
+          "mandatoryIssuedAt",
           "latestDocument",
+          "latestMandatoryDocument",
           "paidAmount",
           "balance",
           "mattressDetails",

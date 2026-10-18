@@ -11,10 +11,11 @@ const CONTRACT_INCLUDE = {
   installmentPlan: true,
   payments: { select: { amount: true, direction: true } },
   documents: {
-    orderBy: { revision: 'desc' as const },
-    take: 1,
+    orderBy: [{ kind: 'asc' as const }, { revision: 'desc' as const }],
+    distinct: ['kind' as const],
     select: {
       id: true,
+      kind: true,
       revision: true,
       templateVersion: true,
       generatedAt: true,
@@ -34,6 +35,23 @@ type StoredOrder = Prisma.OrderGetPayload<{ include: typeof ORDER_INCLUDE }>;
 
 function publicContract(contract: StoredOrder['contracts'][number]) {
   const paidAmount = paymentTotal(contract.payments);
+  const latestDocument = contract.documents.find(
+    (document) => document.kind === 'main',
+  );
+  const latestMandatoryDocument = contract.documents.find(
+    (document) => document.kind === 'mandatory',
+  );
+  const publicLatestDocument = (
+    document: (typeof contract.documents)[number] | undefined,
+  ) =>
+    document
+      ? {
+          id: document.id,
+          revision: document.revision,
+          templateVersion: document.templateVersion,
+          generatedAt: document.generatedAt.toISOString(),
+        }
+      : null;
   return {
     id: contract.id,
     kind: contract.kind,
@@ -44,14 +62,9 @@ function publicContract(contract: StoredOrder['contracts'][number]) {
     requiredPrepayment: contract.requiredPrepayment.toFixed(2),
     paymentScheme: contract.paymentScheme,
     issuedAt: contract.issuedAt?.toISOString() ?? null,
-    latestDocument: contract.documents[0]
-      ? {
-          id: contract.documents[0].id,
-          revision: contract.documents[0].revision,
-          templateVersion: contract.documents[0].templateVersion,
-          generatedAt: contract.documents[0].generatedAt.toISOString(),
-        }
-      : null,
+    mandatoryIssuedAt: contract.mandatoryIssuedAt?.toISOString() ?? null,
+    latestDocument: publicLatestDocument(latestDocument),
+    latestMandatoryDocument: publicLatestDocument(latestMandatoryDocument),
     paidAmount: paidAmount.toFixed(2),
     balance: contract.totalAmount.minus(paidAmount).toFixed(2),
     mattressDetails: contract.mattressDetails

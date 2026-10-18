@@ -25,9 +25,10 @@ type Transaction = Parameters<Parameters<PrismaService['$transaction']>[0]>[0];
 
 function assertContractCanBeRemoved(contract: {
   issuedAt: Date | null;
+  mandatoryIssuedAt: Date | null;
   payments: Array<unknown>;
 }) {
-  if (contract.issuedAt) {
+  if (contract.issuedAt || contract.mandatoryIssuedAt) {
     throw new ConflictException('Issued contracts cannot be deleted.');
   }
   if (contract.payments.length > 0) {
@@ -334,7 +335,7 @@ export class OrdersService {
             totalAmount,
             requiredPrepayment,
             customerSnapshot: snapshot,
-            ...(match.issuedAt && changed ? { issuedAt: null } : {}),
+            ...(changed ? { issuedAt: null, mandatoryIssuedAt: null } : {}),
             version: { increment: 1 },
           },
         });
@@ -465,7 +466,8 @@ export class OrdersService {
               requiredPrepayment: prepayment,
               paymentScheme: hasInstallment ? 'installment' : 'regular',
               customerSnapshot: snapshot,
-              ...(existingFurniture?.issuedAt ? { issuedAt: null } : {}),
+              issuedAt: null,
+              mandatoryIssuedAt: null,
               version: { increment: 1 },
             },
         select: { id: true },
@@ -547,7 +549,8 @@ export class OrdersService {
             contractDate,
             totalAmount: serviceTotal,
             customerSnapshot: snapshot,
-            ...(existingServices?.issuedAt ? { issuedAt: null } : {}),
+            issuedAt: null,
+            mandatoryIssuedAt: null,
             version: { increment: 1 },
           },
       select: { id: true },

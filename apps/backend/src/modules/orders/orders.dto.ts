@@ -331,8 +331,12 @@ export class ContractDto {
   paymentScheme!: 'regular' | 'installment';
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   issuedAt!: string | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  mandatoryIssuedAt!: string | null;
   @ApiProperty({ type: LatestContractDocumentDto, nullable: true })
   latestDocument!: LatestContractDocumentDto | null;
+  @ApiProperty({ type: LatestContractDocumentDto, nullable: true })
+  latestMandatoryDocument!: LatestContractDocumentDto | null;
   @ApiProperty({ type: String }) paidAmount!: string;
   @ApiProperty({ type: String }) balance!: string;
   @ApiProperty({ type: MattressDetailsDto, nullable: true })

@@ -68,7 +68,9 @@ export const fixtureOrder: Order = {
       requiredPrepayment: '62500.25',
       paymentScheme: 'installment',
       issuedAt: null,
+      mandatoryIssuedAt: null,
       latestDocument: null,
+      latestMandatoryDocument: null,
       paidAmount: '0.00',
       balance: '125000.50',
       mattressDetails: null,
@@ -89,7 +91,9 @@ export const fixtureOrder: Order = {
       requiredPrepayment: '0.00',
       paymentScheme: 'regular',
       issuedAt: null,
+      mandatoryIssuedAt: null,
       latestDocument: null,
+      latestMandatoryDocument: null,
       paidAmount: '0.00',
       balance: '6251.24',
       mattressDetails: null,
@@ -345,6 +349,7 @@ export const test = base.extend<{ api: MockCrm }>({
             const document = {
               id: `document-${api.mutations.length + 1}`,
               contractId,
+              kind: 'main' as const,
               revision: 1,
               templateVersion: 'furniture-docx-v1-fixture',
               generatedAt: '2026-10-13T12:00:00.000Z',
@@ -365,8 +370,39 @@ export const test = base.extend<{ api: MockCrm }>({
             return route.fulfill({ status: 201, json: document });
           }
           if (
-            method === 'GET' &&
+            api.allowMutations &&
+            method === 'POST' &&
             /^\/api\/v1\/contracts\/[^/]+\/documents\/mandatory$/.test(path)
+          ) {
+            const contractId = path.split('/').at(-3)!;
+            const document = {
+              id: `mandatory-document-${api.mutations.length + 1}`,
+              contractId,
+              kind: 'mandatory' as const,
+              revision: 1,
+              templateVersion: 'mandatory-contract-docx-v1-fixture',
+              generatedAt: '2026-10-13T12:00:00.000Z',
+            };
+            api.mutations.push({ method, path, body: null });
+            api.orders = api.orders.map((order) => ({
+              ...order,
+              contracts: order.contracts.map((contract) =>
+                contract.id === contractId
+                  ? {
+                      ...contract,
+                      mandatoryIssuedAt: document.generatedAt,
+                      latestMandatoryDocument: document,
+                    }
+                  : contract,
+              ),
+            }));
+            return route.fulfill({ status: 201, json: document });
+          }
+          if (
+            method === 'GET' &&
+            /^\/api\/v1\/contracts\/[^/]+\/documents\/mandatory\/latest$/.test(
+              path,
+            )
           ) {
             return route.fulfill({
               status: 200,

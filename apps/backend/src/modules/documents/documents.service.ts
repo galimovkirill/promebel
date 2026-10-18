@@ -50,7 +50,6 @@ const CONTRACT_QUERY = {
   installmentPlan: true,
   mattressDetails: true,
   serviceLines: true,
-  documents: { orderBy: { revision: 'desc' as const }, take: 1 },
 } satisfies Prisma.ContractInclude;
 
 type StoredContract = Prisma.ContractGetPayload<{
@@ -122,14 +121,11 @@ function sellerSnapshot(contract: StoredContract): SellerSnapshot {
   ) as SellerSnapshot;
 }
 
-function publicDocument(
-  document:
-    | StoredContract['documents'][number]
-    | Prisma.ContractDocumentGetPayload<object>,
-) {
+function publicDocument(document: Prisma.ContractDocumentGetPayload<object>) {
   return {
     id: document.id,
     contractId: document.contractId,
+    kind: document.kind,
     revision: document.revision,
     templateVersion: document.templateVersion,
     generatedAt: document.generatedAt.toISOString(),
@@ -178,12 +174,34 @@ export class DocumentsService {
   }
 
   async generate(contractId: string, generatedById: string) {
+    return this.generateDocument(contractId, generatedById, 'main');
+  }
+
+  async generateMandatory(contractId: string, generatedById: string) {
+    return this.generateDocument(contractId, generatedById, 'mandatory');
+  }
+
+  private async generateDocument(
+    contractId: string,
+    generatedById: string,
+    documentKind: 'main' | 'mandatory',
+  ) {
     const contract = await this.getSupportedContract(contractId);
     const storedCustomer = persistedCustomerSnapshot(contract);
     const seller = sellerSnapshot(contract);
     const legal = objectValue(storedCustomer).type === 'legalEntity';
     let rendered: Awaited<ReturnType<typeof renderFurnitureContract>>;
-    if (contract.kind === 'services') {
+    if (documentKind === 'mandatory') {
+      const customerDisplayName = legal
+        ? legalCustomerForRendering(storedCustomer).legalName
+        : customerForRendering(storedCustomer).fullName;
+      rendered = await renderMandatoryContract({
+        number: contract.number,
+        contractDate: contract.contractDate,
+        totalAmount: contract.totalAmount.toFixed(2),
+        customerDisplayName,
+      });
+    } else if (contract.kind === 'services') {
       const amounts = new Map(
         contract.serviceLines.map((line) => [
           line.kind,
@@ -292,17 +310,21 @@ export class DocumentsService {
         this.prisma,
         async (transaction) => {
           const latest = await transaction.contractDocument.findFirst({
-            where: { contractId },
+            where: { contractId, kind: documentKind },
             orderBy: { revision: 'desc' },
             select: { revision: true },
           });
           const updated = await transaction.contract.updateMany({
             where: { id: contractId, version: contract.version },
             data: {
-              issuedAt: contract.issuedAt ?? new Date(),
+              ...(documentKind === 'main'
+                ? { issuedAt: contract.issuedAt ?? new Date() }
+                : {
+                    mandatoryIssuedAt: contract.mandatoryIssuedAt ?? new Date(),
+                  }),
               customerSnapshot: storedCustomer,
               sellerSnapshot: seller as unknown as Prisma.InputJsonValue,
-              templateVersion,
+              ...(documentKind === 'main' ? { templateVersion } : {}),
               version: { increment: 1 },
             },
           });
@@ -315,6 +337,7 @@ export class DocumentsService {
             data: {
               id: randomUUID(),
               contractId,
+              kind: documentKind,
               revision: (latest?.revision ?? 0) + 1,
               templateVersion,
               storageReference,
@@ -341,8 +364,22 @@ export class DocumentsService {
   }
 
   async downloadLatest(contractId: string) {
+    return this.downloadDocument(contractId, 'main');
+  }
+
+  async downloadMandatory(contractId: string) {
+    return this.downloadDocument(contractId, 'mandatory');
+  }
+
+  private async downloadDocument(
+    contractId: string,
+    documentKind: 'main' | 'mandatory',
+  ) {
     const contract = await this.getSupportedContract(contractId);
-    const document = contract.documents[0];
+    const document = await this.prisma.contractDocument.findFirst({
+      where: { contractId, kind: documentKind },
+      orderBy: { revision: 'desc' },
+    });
     if (!document) throw new NotFoundException('Contract document not found.');
     let pdf: Buffer;
     try {
@@ -364,26 +401,7 @@ export class DocumentsService {
     }
     return {
       pdf,
-      filename: `Договор_${contract.number.replace(/[^\p{L}\p{N}._-]+/gu, '_')}.pdf`,
-    };
-  }
-
-  async downloadMandatory(contractId: string) {
-    const contract = await this.getSupportedContract(contractId);
-    const storedCustomer = persistedCustomerSnapshot(contract);
-    const legal = objectValue(storedCustomer).type === 'legalEntity';
-    const customerDisplayName = legal
-      ? legalCustomerForRendering(storedCustomer).legalName
-      : customerForRendering(storedCustomer).fullName;
-    const { pdf } = await renderMandatoryContract({
-      number: contract.number,
-      contractDate: contract.contractDate,
-      totalAmount: contract.totalAmount.toFixed(2),
-      customerDisplayName,
-    });
-    return {
-      pdf,
-      filename: `Обязательно_к_договору_${contract.number.replace(/[^\p{L}\p{N}._-]+/gu, '_')}.pdf`,
+      filename: `${documentKind === 'mandatory' ? 'Обязательно_к_договору' : 'Договор'}_${contract.number.replace(/[^\p{L}\p{N}._-]+/gu, '_')}.pdf`,
     };
   }
 }

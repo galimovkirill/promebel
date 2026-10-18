@@ -378,17 +378,40 @@ export function OrdersPage() {
     }
   };
   const downloadMandatoryContract = async (contract: Contract) => {
-    setGeneratingContractId(`mandatory:${contract.id}`);
     try {
       await downloadApiFile(
-        `/contracts/${contract.id}/documents/mandatory`,
+        `/contracts/${contract.id}/documents/mandatory/latest`,
         `Обязательно_к_договору_${contract.number}.pdf`,
       );
+      return true;
     } catch (requestError) {
       void message.error(
         requestError instanceof Error
           ? requestError.message
           : 'Не удалось скачать обязательный договор.',
+      );
+      return false;
+    }
+  };
+  const downloadOrGenerateMandatoryContract = async (contract: Contract) => {
+    if (contract.mandatoryIssuedAt && contract.latestMandatoryDocument) {
+      await downloadMandatoryContract(contract);
+      return;
+    }
+    setGeneratingContractId(`mandatory:${contract.id}`);
+    try {
+      await api<ContractDocument>(
+        `/contracts/${contract.id}/documents/mandatory`,
+        { method: 'POST' },
+      );
+      await tableQuery.refetch();
+      void message.success('Обязательный договор сформирован.');
+      await downloadMandatoryContract(contract);
+    } catch (requestError) {
+      void message.error(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Не удалось сформировать обязательный договор.',
       );
     } finally {
       setGeneratingContractId(undefined);
@@ -534,7 +557,7 @@ export function OrdersPage() {
           void downloadOrGenerateContract(contract)
         }
         onDownloadMandatoryContract={(contract) =>
-          void downloadMandatoryContract(contract)
+          void downloadOrGenerateMandatoryContract(contract)
         }
         onDelete={(order) => {
           setDeleteError(undefined);
