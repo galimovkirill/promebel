@@ -766,10 +766,11 @@ export class OrdersService {
           if (
             installmentSum &&
             settings &&
-            installmentSum.lessThan(settings.installmentMaxValue)
+            settings.installmentMaxValue.greaterThan(0) &&
+            installmentSum.greaterThan(settings.installmentMaxValue)
           ) {
             throw new BadRequestException(
-              'Installment sum is below the configured minimum.',
+              'Installment sum exceeds the configured maximum.',
             );
           }
         }

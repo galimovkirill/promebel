@@ -132,10 +132,12 @@ export function OrdersPage() {
   const prepaymentPercent = hasInstallment
     ? prepaymentSettings.data?.installmentPrepaymentPercent
     : prepaymentSettings.data?.prepaymentPercent;
-  const installmentMinimum = prepaymentSettings.data?.installmentMaxValue;
-  const formattedInstallmentMinimum = installmentMinimum
-    ? rubleFormatter.format(Number(installmentMinimum))
-    : null;
+  const installmentMaximum = prepaymentSettings.data?.installmentMaxValue;
+  const installmentMaximumKopecks = moneyToKopecks(installmentMaximum);
+  const formattedInstallmentMaximum =
+    installmentMaximumKopecks != null && installmentMaximumKopecks > 0
+      ? rubleFormatter.format(Number(installmentMaximum))
+      : null;
   useEffect(() => {
     if (
       !open ||
@@ -1045,15 +1047,15 @@ export function OrdersPage() {
                                         const valueKopecks = moneyToKopecks(
                                           value == null ? null : String(value),
                                         );
-                                        const minimumKopecks =
-                                          moneyToKopecks(installmentMinimum);
                                         if (
                                           valueKopecks != null &&
-                                          minimumKopecks != null &&
-                                          valueKopecks < minimumKopecks
+                                          installmentMaximumKopecks != null &&
+                                          installmentMaximumKopecks > 0 &&
+                                          valueKopecks >
+                                            installmentMaximumKopecks
                                         ) {
                                           throw new Error(
-                                            `Сумма в рассрочку должна быть не меньше ${formattedInstallmentMinimum}.`,
+                                            `Сумма в рассрочку должна быть не больше ${formattedInstallmentMaximum}.`,
                                           );
                                         }
                                       },
@@ -1077,12 +1079,12 @@ export function OrdersPage() {
                                 </Form.Item>
                               </div>
                             )}
-                            {formattedInstallmentMinimum && (
+                            {formattedInstallmentMaximum && (
                               <Alert
                                 type="warning"
                                 showIcon
                                 role="note"
-                                message={`Рассрочка согласовывается с Елизаветой или Романом. Срок — от 2 до 8 месяцев. Сумма в рассрочку должна быть не меньше ${formattedInstallmentMinimum}.`}
+                                message={`Рассрочка согласовывается с Елизаветой или Романом. Срок — от 2 до 8 месяцев. Сумма в рассрочку должна быть не больше ${formattedInstallmentMaximum}.`}
                               />
                             )}
                           </div>

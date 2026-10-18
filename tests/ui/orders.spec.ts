@@ -617,7 +617,7 @@ test('prepayment uses the configured rate and remaining payment is read-only', a
   const installmentAlert = dialog.getByRole('note');
   await expect(installmentAlert).toBeVisible();
   await expect(installmentAlert).toContainText(
-    'Рассрочка согласовывается с Елизаветой или Романом. Срок — от 2 до 8 месяцев. Сумма в рассрочку должна быть не меньше 1 000,00 ₽.',
+    'Рассрочка согласовывается с Елизаветой или Романом. Срок — от 2 до 8 месяцев. Сумма в рассрочку должна быть не больше 1 000,00 ₽.',
   );
 
   await dialog
@@ -635,14 +635,11 @@ test('prepayment uses the configured rate and remaining payment is read-only', a
   await period.fill('3');
   await expect(monthly).toHaveValue('166,67');
   await expect(monthly).toHaveAttribute('readonly', '');
-  await dialog
-    .getByRole('button', { name: 'Создать заказ', exact: true })
-    .click();
   await expect(
-    dialog.getByText('Сумма в рассрочку должна быть не меньше 1 000,00 ₽.', {
+    dialog.getByText('Сумма в рассрочку должна быть не больше 1 000,00 ₽.', {
       exact: true,
     }),
-  ).toBeVisible();
+  ).toHaveCount(0);
 
   await prepayment.fill('499,99');
   await prepayment.blur();
@@ -653,6 +650,14 @@ test('prepayment uses the configured rate and remaining payment is read-only', a
   await product.fill('2000');
   await expect(prepayment).toHaveValue('600');
   await expect(sum).toHaveValue('1.400');
+  await dialog
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  await expect(
+    dialog.getByText('Сумма в рассрочку должна быть не больше 1 000,00 ₽.', {
+      exact: true,
+    }),
+  ).toBeVisible();
   await sum.evaluate((element) => element.scrollIntoView({ block: 'center' }));
   await page.screenshot({
     path: info.outputPath('order-prepayment.png'),

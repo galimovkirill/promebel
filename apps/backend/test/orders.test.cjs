@@ -801,14 +801,14 @@ test('employees manage orders; only administrators may delete', async (t) => {
       },
     );
     await t.test(
-      'new and changed payment terms enforce the configured prepayment minimum',
+      'new and changed payment terms enforce the configured prepayment minimum and installment maximum',
       async () => {
         await prisma.factorySettings.update({
           where: { id: 1 },
           data: {
             prepaymentPercent: '70',
             installmentPrepaymentPercent: '50',
-            installmentMaxValue: '70000',
+            installmentMaxValue: '60000',
           },
         });
         try {
@@ -831,14 +831,14 @@ test('employees manage orders; only administrators may delete', async (t) => {
           }).expect(400);
           await create('designer', {
             ...input,
-            contractNumber: `Малая сумма-Р-${suffix}`,
+            contractNumber: `Большая сумма-Р-${suffix}`,
             hasInstallment: true,
             installmentPeriod: 3,
             prepayment: '62500.25',
           }).expect(400);
           await prisma.factorySettings.update({
             where: { id: 1 },
-            data: { installmentMaxValue: '60000' },
+            data: { installmentMaxValue: '70000' },
           });
           const installment = await create('designer', {
             ...input,
@@ -851,6 +851,23 @@ test('employees manage orders; only administrators may delete', async (t) => {
           assert.equal(installment.body.installmentPeriod, 3);
           assert.equal(installment.body.installmentSum, '62500.25');
           assert.equal(installment.body.installmentMonthlyPayment, '20833.42');
+          await prisma.factorySettings.update({
+            where: { id: 1 },
+            data: { installmentMaxValue: '60000' },
+          });
+          await update('designer', installment.body.id, {
+            ...input,
+            contractNumber: installment.body.contractNumber,
+            productCost: '130000.50',
+            prepayment: '65000.25',
+            hasInstallment: true,
+            installmentPeriod: 3,
+            version: installment.body.version,
+          }).expect(400);
+          await prisma.factorySettings.update({
+            where: { id: 1 },
+            data: { installmentMaxValue: '70000' },
+          });
           const installmentContract = installment.body.contracts.find(
             (contract) => contract.kind === 'furniture',
           );
