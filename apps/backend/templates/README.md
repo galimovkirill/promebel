@@ -1,12 +1,24 @@
 # Contract templates
 
-`furniture-contract.docx` is the editable standard furniture-contract template
-derived from the `Договор` worksheet in `Копия HSSL 2109.xlsx`. The source XLSX
-is not required at application runtime. The backend reads this DOCX for every
-new document revision, replaces its placeholders, and converts the result to
-PDF with LibreOffice Writer. In the Docker development stack, saved template
-changes are therefore used by the next generation request without rebuilding
-the image. Already generated PDF revisions remain unchanged.
+The editable DOCX templates are derived from the corresponding worksheets in
+`Копия HSSL 2109.xlsx`. The source XLSX is not required at application runtime.
+The backend reads the selected DOCX for every new document revision, replaces
+its placeholders, and converts the result to PDF with LibreOffice Writer. In
+the Docker development stack, saved template changes are therefore used by the
+next generation request without rebuilding the image. Already generated PDF
+revisions remain unchanged.
+
+Available runtime templates:
+
+- `furniture-contract.docx` — `Договор`;
+- `installment-furniture-contract.docx` — `РАССРОЧКА`;
+- `legal-furniture-contract.docx` — `ЮР. договор`;
+- `mattress-contract.docx` — `Матрас`;
+- `services-contract.docx` — `Услуги`;
+- `legal-services-contract.docx` — `ЮР. услуги`.
+
+Every template also contains the instruction, room-preparation, acceptance and
+customer-information pages from `ОБЯЗАТЕЛЬНО К ЛЮБОМУ ДОГОВОРУ`.
 
 The template uses these placeholders, each stored as a single Word text run:
 
@@ -44,6 +56,21 @@ python3 scripts/generate-furniture-contract-docx.py SOURCE.xlsx \
 The generator requires `openpyxl`. It reads the workbook but does not modify it.
 Running it overwrites the DOCX output, so do not run it after making manual Word
 edits unless you intend to recreate the template from the spreadsheet.
+
+Regenerate the installment, mattress, or individual-services templates with:
+
+```sh
+python3 scripts/generate-additional-contract-docx.py SOURCE.xlsx OUTPUT.docx \
+  installment
+python3 scripts/generate-additional-contract-docx.py SOURCE.xlsx OUTPUT.docx \
+  mattress
+python3 scripts/generate-additional-contract-docx.py SOURCE.xlsx OUTPUT.docx \
+  services
+```
+
+The additional placeholders cover the installment period, amount, monthly
+payment and schedule; mattress series, size, cover, quantity and unit price;
+and delivery, assembly, lifting and floor values for services.
 
 `legal-furniture-contract.docx` and `legal-services-contract.docx` are the
 legal-entity templates derived from the `ЮР. договор` and `ЮР. услуги`

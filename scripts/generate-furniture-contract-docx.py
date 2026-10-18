@@ -144,12 +144,19 @@ SECTION_ROWS = {10, 35, 76, 107, 135, 215, 260, 267}
 PAGE_BREAK_ROWS = {76, 135, 215}
 
 
-def row_text(worksheet, row_number: int) -> str:
+def sheet_row_text(
+    worksheet,
+    row_number: int,
+    replacements: dict[str, str],
+    *,
+    start_column: int = 1,
+    end_column: int | None = None,
+) -> str:
     parts: list[str] = []
-    for column in range(2, 13):
+    for column in range(start_column, (end_column or worksheet.max_column) + 1):
         cell = worksheet.cell(row_number, column)
-        if cell.coordinate in FORMULA_PLACEHOLDERS:
-            value = FORMULA_PLACEHOLDERS[cell.coordinate]
+        if cell.coordinate in replacements:
+            value = replacements[cell.coordinate]
         else:
             value = cell.value
             if value is None or (isinstance(value, str) and value.startswith("=")):
@@ -161,7 +168,60 @@ def row_text(worksheet, row_number: int) -> str:
     return re.sub(r"\s+", " ", " ".join(part for part in parts if part)).strip()
 
 
-def document_xml(worksheet) -> bytes:
+def row_text(worksheet, row_number: int) -> str:
+    return sheet_row_text(
+        worksheet,
+        row_number,
+        FORMULA_PLACEHOLDERS,
+        start_column=2,
+        end_column=12,
+    )
+
+
+COMMON_ATTACHMENT_REPLACEMENTS = {
+    **{
+        coordinate: "{{ contract_number }}"
+        for coordinate in ("F55", "F114", "F172", "F230", "E235", "H292")
+    },
+    **{
+        coordinate: "{{ contract_date }}"
+        for coordinate in ("I55", "I114", "I172", "I230", "H235")
+    },
+    **{
+        coordinate: "{{ customer_display_name }}"
+        for coordinate in ("G56", "F115", "G173", "G231", "B239", "F294", "D312")
+    },
+    "F295": "{{ total_amount }}",
+}
+
+COMMON_ATTACHMENT_HEADINGS = {1, 3, 59, 61, 122, 133, 147, 159, 175, 233, 234, 263, 265, 292, 298, 350, 352}
+COMMON_ATTACHMENT_PAGE_BREAKS = {1, 59, 117, 175, 233, 263, 292, 350}
+
+
+def append_common_attachment(body: ET.Element, worksheet) -> None:
+    for row_number in range(1, 363):
+        text = sheet_row_text(
+            worksheet,
+            row_number,
+            COMMON_ATTACHMENT_REPLACEMENTS,
+        )
+        if not text:
+            continue
+        heading = row_number in COMMON_ATTACHMENT_HEADINGS
+        add_paragraph(
+            body,
+            text,
+            bold=heading,
+            align="center" if heading else "both",
+            size=16,
+            before=60 if heading else 0,
+            after=20 if heading else 0,
+            keep_next=heading,
+            page_break_before=row_number in COMMON_ATTACHMENT_PAGE_BREAKS,
+        )
+
+
+def document_xml(worksheet, attachment_worksheet=None) -> bytes:
     document = ET.Element(q(W, "document"))
     body = element(document, "body")
 
@@ -223,6 +283,9 @@ def document_xml(worksheet) -> bytes:
         keep_next=True,
     )
     add_signature_table(body)
+
+    if attachment_worksheet is not None:
+        append_common_attachment(body, attachment_worksheet)
 
     section = element(body, "sectPr")
     element(section, "footerReference", **{q(R, "id"): "rId1"})
@@ -301,12 +364,14 @@ def main() -> None:
         raise SystemExit("Usage: generate-furniture-contract-docx.py SOURCE.xlsx OUTPUT.docx")
     source = Path(sys.argv[1]).resolve()
     output = Path(sys.argv[2]).resolve()
-    worksheet = load_workbook(source, data_only=False, read_only=False)["Договор"]
+    workbook = load_workbook(source, data_only=False, read_only=False)
+    worksheet = workbook["Договор"]
+    attachment = workbook["ОБЯЗАТЕЛЬНО К ЛЮБОМУ ДОГОВОРУ "]
     output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(output, "w", ZIP_DEFLATED) as archive:
         archive.writestr("[Content_Types].xml", CONTENT_TYPES)
         archive.writestr("_rels/.rels", ROOT_RELS)
-        archive.writestr("word/document.xml", document_xml(worksheet))
+        archive.writestr("word/document.xml", document_xml(worksheet, attachment))
         archive.writestr("word/styles.xml", STYLES)
         archive.writestr("word/footer1.xml", footer_xml())
         archive.writestr("word/_rels/document.xml.rels", DOCUMENT_RELS)

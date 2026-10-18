@@ -17,13 +17,7 @@ const CONTRACT_KIND_LABELS: Record<Contract['kind'], string> = {
 };
 
 function documentContractsForOrder(order: Order) {
-  return order.contracts.filter(
-    (contract) =>
-      contract.paymentScheme === 'regular' &&
-      (contract.kind === 'furniture' ||
-        (order.customer?.type === 'legalEntity' &&
-          contract.kind === 'services')),
-  );
+  return order.contracts;
 }
 
 export function OrdersTable({

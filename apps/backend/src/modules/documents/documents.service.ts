@@ -17,6 +17,9 @@ import {
   type ContractPartySnapshot,
   type FurnitureContractRenderData,
   type LegalContractPartySnapshot,
+  renderInstallmentFurnitureContract,
+  renderMattressContract,
+  renderServicesContract,
   renderLegalFurnitureContract,
   renderLegalServicesContract,
   renderFurnitureContract,
@@ -38,7 +41,13 @@ const DEFAULT_SELLER: SellerSnapshot = {
 };
 
 const CONTRACT_QUERY = {
-  order: true,
+  order: {
+    include: {
+      contracts: { select: { kind: true, number: true } },
+    },
+  },
+  installmentPlan: true,
+  mattressDetails: true,
   serviceLines: true,
   documents: { orderBy: { revision: 'desc' as const }, take: 1 },
 } satisfies Prisma.ContractInclude;
@@ -126,6 +135,30 @@ function publicDocument(
   };
 }
 
+function addUtcMonths(value: Date, months: number) {
+  const year = value.getUTCFullYear();
+  const month = value.getUTCMonth() + months;
+  const day = value.getUTCDate();
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(day, lastDay)));
+}
+
+function installmentSchedule(
+  contractDate: Date,
+  period: number,
+  financedAmount: Prisma.Decimal,
+  monthlyPayment: Prisma.Decimal,
+) {
+  return Array.from({ length: period }, (_, index) => ({
+    paymentNumber: index + 1,
+    dueDate: addUtcMonths(contractDate, index + 1),
+    amount:
+      index === period - 1
+        ? financedAmount.minus(monthlyPayment.times(period - 1)).toFixed(2)
+        : monthlyPayment.toFixed(2),
+  }));
+}
+
 @Injectable()
 export class DocumentsService {
   constructor(
@@ -140,20 +173,6 @@ export class DocumentsService {
       include: CONTRACT_QUERY,
     });
     if (!contract) throw new NotFoundException('Contract not found.');
-    const legal = objectValue(contract.customerSnapshot).type === 'legalEntity';
-    if (
-      contract.kind !== 'furniture' &&
-      !(legal && contract.kind === 'services')
-    ) {
-      throw new BadRequestException(
-        'PDF generation is not available for this contract type.',
-      );
-    }
-    if (contract.paymentScheme !== 'regular') {
-      throw new BadRequestException(
-        'The installment contract template is not implemented yet.',
-      );
-    }
     return contract;
   }
 
@@ -163,22 +182,57 @@ export class DocumentsService {
     const seller = sellerSnapshot(contract);
     const legal = objectValue(storedCustomer).type === 'legalEntity';
     let rendered: Awaited<ReturnType<typeof renderFurnitureContract>>;
-    if (legal && contract.kind === 'services') {
+    if (contract.kind === 'services') {
       const amounts = new Map(
         contract.serviceLines.map((line) => [
           line.kind,
           line.lineTotal.toFixed(2),
         ]),
       );
-      rendered = await renderLegalServicesContract({
+      const serviceData = {
         number: contract.number,
-        furnitureContractNumber: `${contract.order.number}/ЮР`,
+        furnitureContractNumber:
+          contract.order.contracts.find(
+            (related) => related.kind === 'furniture',
+          )?.number ?? contract.order.number,
         contractDate: contract.contractDate,
         totalAmount: contract.totalAmount.toFixed(2),
         deliveryAmount: amounts.get('delivery') ?? '0.00',
         assemblyAmount: amounts.get('assembly') ?? '0.00',
         liftingAmount: amounts.get('lifting') ?? '0.00',
-        customer: legalCustomerForRendering(storedCustomer),
+        seller,
+      };
+      rendered = legal
+        ? await renderLegalServicesContract({
+            ...serviceData,
+            customer: legalCustomerForRendering(storedCustomer),
+          })
+        : await renderServicesContract({
+            ...serviceData,
+            floor: contract.order.floor,
+            customer: customerForRendering(storedCustomer),
+          });
+    } else if (contract.kind === 'mattress') {
+      if (!contract.mattressDetails) {
+        throw new BadRequestException(
+          'Не заполнены данные договора на матрас.',
+        );
+      }
+      rendered = await renderMattressContract({
+        number: contract.number,
+        contractDate: contract.contractDate,
+        totalAmount: contract.totalAmount.toFixed(2),
+        prepayment: contract.requiredPrepayment.toFixed(2),
+        balance: contract.totalAmount
+          .minus(contract.requiredPrepayment)
+          .toFixed(2),
+        series: contract.mattressDetails.series,
+        widthMm: contract.mattressDetails.widthMm,
+        lengthMm: contract.mattressDetails.lengthMm,
+        cover: contract.mattressDetails.cover,
+        quantity: contract.mattressDetails.quantity,
+        unitPrice: contract.mattressDetails.unitPrice.toFixed(2),
+        customer: customerForRendering(storedCustomer),
         seller,
       });
     } else {
@@ -192,20 +246,41 @@ export class DocumentsService {
           .toFixed(2),
         seller,
       };
-      rendered = legal
-        ? await renderLegalFurnitureContract({
-            ...base,
-            customer: legalCustomerForRendering(storedCustomer),
-            prepaymentPercent: contract.requiredPrepayment.equals(
-              contract.totalAmount,
-            )
-              ? '100'
-              : '50',
-          })
-        : await renderFurnitureContract({
-            ...base,
-            customer: customerForRendering(storedCustomer),
-          } satisfies FurnitureContractRenderData);
+      if (contract.paymentScheme === 'installment') {
+        if (!contract.installmentPlan) {
+          throw new BadRequestException('Не заполнен график рассрочки.');
+        }
+        rendered = await renderInstallmentFurnitureContract({
+          ...base,
+          baseNumber: contract.order.number,
+          customer: customerForRendering(storedCustomer),
+          installmentPeriod: contract.installmentPlan.period,
+          installmentAmount: contract.installmentPlan.financedAmount.toFixed(2),
+          installmentMonthlyPayment:
+            contract.installmentPlan.monthlyPayment.toFixed(2),
+          installmentSchedule: installmentSchedule(
+            contract.contractDate,
+            contract.installmentPlan.period,
+            contract.installmentPlan.financedAmount,
+            contract.installmentPlan.monthlyPayment,
+          ),
+        });
+      } else {
+        rendered = legal
+          ? await renderLegalFurnitureContract({
+              ...base,
+              customer: legalCustomerForRendering(storedCustomer),
+              prepaymentPercent: contract.requiredPrepayment.equals(
+                contract.totalAmount,
+              )
+                ? '100'
+                : '50',
+            })
+          : await renderFurnitureContract({
+              ...base,
+              customer: customerForRendering(storedCustomer),
+            } satisfies FurnitureContractRenderData);
+      }
     }
     const { pdf, templateVersion } = rendered;
     const contentHash = createHash('sha256').update(pdf).digest('hex');

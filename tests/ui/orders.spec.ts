@@ -182,6 +182,7 @@ test('admin generates and downloads a standard furniture contract from the downl
   await contractsDialog
     .getByRole('button', {
       name: `Скачать договор ${api.orders[0].number}`,
+      exact: true,
     })
     .click();
   await download;
@@ -224,6 +225,78 @@ test('admin generates and downloads a standard furniture contract from the downl
     method: 'POST',
     path: `/api/v1/contracts/${api.orders[0].contracts[0].id}/documents`,
   });
+});
+
+test('admin can generate every supported unissued contract from the download list', async ({
+  page,
+  api,
+}) => {
+  api.allowMutations = true;
+  api.orders[0] = {
+    ...api.orders[0],
+    contracts: [
+      ...api.orders[0].contracts,
+      {
+        id: 'fixture-mattress-contract',
+        kind: 'mattress',
+        sequence: 1,
+        number: `${api.orders[0].number}/М1`,
+        contractDate: '2026-10-09',
+        totalAmount: '60000.00',
+        requiredPrepayment: '20000.00',
+        paymentScheme: 'regular',
+        issuedAt: null,
+        latestDocument: null,
+        paidAmount: '0.00',
+        balance: '60000.00',
+        mattressDetails: {
+          series: 'Privilege Mustang',
+          widthMm: 1800,
+          lengthMm: 2000,
+          cover: 'Jersey',
+          quantity: 1,
+          unitPrice: '60000.00',
+        },
+        serviceLines: [],
+        installmentPlan: null,
+      },
+    ],
+  };
+
+  await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Открыть список договоров заказа ${api.orders[0].number}`,
+    })
+    .click();
+  const dialog = page.getByRole('dialog', {
+    name: `Договоры заказа ${api.orders[0].number}`,
+  });
+  await expect(dialog.getByText('Изделие', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Услуги', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Матрас', { exact: true })).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: /Скачать договор/ }),
+  ).toHaveCount(3);
+
+  for (const contract of api.orders[0].contracts) {
+    const download = page.waitForEvent('download');
+    await dialog
+      .getByRole('button', {
+        name: `Скачать договор ${contract.number}`,
+        exact: true,
+      })
+      .click();
+    await download;
+  }
+
+  expect(api.mutations.slice(-3)).toEqual(
+    api.orders[0].contracts.map((contract) => ({
+      method: 'POST',
+      path: `/api/v1/contracts/${contract.id}/documents`,
+      body: null,
+    })),
+  );
 });
 
 test('admin regenerates an edited furniture contract from the download list', async ({

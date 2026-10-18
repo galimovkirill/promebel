@@ -78,6 +78,41 @@ export type LegalServicesContractRenderData = {
   seller: SellerSnapshot;
 };
 
+export type InstallmentFurnitureContractRenderData =
+  FurnitureContractRenderData & {
+    baseNumber: string;
+    installmentPeriod: number;
+    installmentAmount: string;
+    installmentMonthlyPayment: string;
+    installmentSchedule: Array<{
+      paymentNumber: number;
+      dueDate: Date;
+      amount: string;
+    }>;
+  };
+
+export type MattressContractRenderData = FurnitureContractRenderData & {
+  series: string;
+  widthMm: number;
+  lengthMm: number;
+  cover: string;
+  quantity: number;
+  unitPrice: string;
+};
+
+export type ServicesContractRenderData = {
+  number: string;
+  furnitureContractNumber: string;
+  contractDate: Date;
+  totalAmount: string;
+  deliveryAmount: string;
+  assemblyAmount: string;
+  liftingAmount: string;
+  floor: number | null;
+  customer: ContractPartySnapshot;
+  seller: SellerSnapshot;
+};
+
 function templatePath(filename: string) {
   return resolve(
     process.env.DOCUMENT_TEMPLATE_DIR ?? resolve(process.cwd(), 'templates'),
@@ -99,6 +134,15 @@ function formatMoney(value: string) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(Number(value));
+}
+
+function formatShortDate(value: Date) {
+  return new Intl.DateTimeFormat('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(value);
 }
 
 function renderDocx(template: Buffer, values: Record<string, unknown>) {
@@ -165,6 +209,18 @@ function legalCustomerValues(customer: LegalContractPartySnapshot) {
   };
 }
 
+function individualCustomerValues(customer: ContractPartySnapshot) {
+  return {
+    customer_display_name: customer.fullName,
+    customer_full_name: customer.fullName,
+    customer_passport_number: customer.passportNumber,
+    customer_passport_issued_by: customer.passportIssuedBy,
+    customer_phone_number: customer.phoneNumber,
+    customer_email: customer.email,
+    customer_address: customer.address,
+  };
+}
+
 async function convertDocxToPdf(docx: Buffer) {
   const temporaryRoot = await mkdtemp(join(tmpdir(), 'promebel-contract-'));
   const profile = join(temporaryRoot, `profile-${randomUUID()}`);
@@ -210,18 +266,13 @@ export async function renderFurnitureContract(
     ...commonValues(data),
     prepayment: formatMoney(data.prepayment),
     balance: formatMoney(data.balance),
-    customer_full_name: data.customer.fullName,
-    customer_passport_number: data.customer.passportNumber,
-    customer_passport_issued_by: data.customer.passportIssuedBy,
-    customer_phone_number: data.customer.phoneNumber,
-    customer_email: data.customer.email,
-    customer_address: data.customer.address,
+    ...individualCustomerValues(data.customer),
   });
   const pdf = await convertDocxToPdf(docx);
   return { pdf, templateVersion };
 }
 
-async function renderLegalTemplate(
+async function renderTemplate(
   filename: string,
   prefix: string,
   values: Record<string, unknown>,
@@ -238,12 +289,13 @@ async function renderLegalTemplate(
 export function renderLegalFurnitureContract(
   data: LegalFurnitureContractRenderData,
 ) {
-  return renderLegalTemplate(
+  return renderTemplate(
     'legal-furniture-contract.docx',
     'legal-furniture-docx-v1',
     {
       ...commonValues(data),
       ...legalCustomerValues(data.customer),
+      customer_display_name: data.customer.legalName,
       prepayment: formatMoney(data.prepayment),
       prepayment_percent: data.prepaymentPercent,
       balance: formatMoney(data.balance),
@@ -254,16 +306,68 @@ export function renderLegalFurnitureContract(
 export function renderLegalServicesContract(
   data: LegalServicesContractRenderData,
 ) {
-  return renderLegalTemplate(
+  return renderTemplate(
     'legal-services-contract.docx',
     'legal-services-docx-v1',
     {
       ...commonValues(data),
       ...legalCustomerValues(data.customer),
+      customer_display_name: data.customer.legalName,
       furniture_contract_number: data.furnitureContractNumber,
       delivery_amount: formatMoney(data.deliveryAmount),
       assembly_amount: formatMoney(data.assemblyAmount),
       lifting_amount: formatMoney(data.liftingAmount),
     },
   );
+}
+
+export function renderInstallmentFurnitureContract(
+  data: InstallmentFurnitureContractRenderData,
+) {
+  return renderTemplate(
+    'installment-furniture-contract.docx',
+    'installment-furniture-docx-v1',
+    {
+      ...commonValues(data),
+      ...individualCustomerValues(data.customer),
+      base_contract_number: data.baseNumber,
+      prepayment: formatMoney(data.prepayment),
+      balance: formatMoney(data.balance),
+      installment_period: data.installmentPeriod,
+      installment_amount: formatMoney(data.installmentAmount),
+      installment_monthly_payment: formatMoney(data.installmentMonthlyPayment),
+      installment_schedule: data.installmentSchedule
+        .map(
+          (payment) =>
+            `${payment.paymentNumber} платёж: не позднее ${formatShortDate(payment.dueDate)} — ${formatMoney(payment.amount)} рублей.`,
+        )
+        .join('\n'),
+    },
+  );
+}
+
+export function renderMattressContract(data: MattressContractRenderData) {
+  return renderTemplate('mattress-contract.docx', 'mattress-docx-v1', {
+    ...commonValues(data),
+    ...individualCustomerValues(data.customer),
+    prepayment: formatMoney(data.prepayment),
+    balance: formatMoney(data.balance),
+    mattress_series: data.series,
+    mattress_size: `${data.widthMm} × ${data.lengthMm} мм`,
+    mattress_cover: data.cover,
+    mattress_quantity: data.quantity,
+    mattress_unit_price: formatMoney(data.unitPrice),
+  });
+}
+
+export function renderServicesContract(data: ServicesContractRenderData) {
+  return renderTemplate('services-contract.docx', 'services-docx-v1', {
+    ...commonValues(data),
+    ...individualCustomerValues(data.customer),
+    furniture_contract_number: data.furnitureContractNumber,
+    delivery_amount: formatMoney(data.deliveryAmount),
+    assembly_amount: formatMoney(data.assemblyAmount),
+    lifting_amount: formatMoney(data.liftingAmount),
+    floor: data.floor ?? '____',
+  });
 }

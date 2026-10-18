@@ -317,6 +317,22 @@ test('employees manage orders; only administrators may delete', async (t) => {
           document.body.templateVersion,
           /^furniture-docx-v1-[0-9a-f]{12}$/,
         );
+        const servicesDocument = await agents.designer
+          .post(`/api/v1/contracts/${services.id}/documents`)
+          .set('X-CSRF-Token', agents.designer.token)
+          .expect(201);
+        assert.match(
+          servicesDocument.body.templateVersion,
+          /^services-docx-v1-[0-9a-f]{12}$/,
+        );
+        const mattressDocument = await agents.admin
+          .post(`/api/v1/contracts/${mattress.id}/documents`)
+          .set('X-CSRF-Token', agents.admin.token)
+          .expect(201);
+        assert.match(
+          mattressDocument.body.templateVersion,
+          /^mattress-docx-v1-[0-9a-f]{12}$/,
+        );
         const download = await agents.claims_manager
           .get(`/api/v1/contracts/${furniture.id}/documents/latest`)
           .expect('Content-Type', /application\/pdf/)
@@ -602,35 +618,38 @@ test('employees manage orders; only administrators may delete', async (t) => {
         assert.equal(storedContract.documents.length, 0);
       },
     );
-    await t.test('order deletion removes generated document files', async () => {
-      const created = await create('admin', {
-        ...input,
-        contractNumber: `Document-cleanup-${suffix}`,
-      }).expect(201);
-      ids.push(created.body.id);
-      const furniture = created.body.contracts.find(
-        (contract) => contract.kind === 'furniture',
-      );
-      const generated = await agents.admin
-        .post(`/api/v1/contracts/${furniture.id}/documents`)
-        .set('X-CSRF-Token', agents.admin.token)
-        .expect(201);
-      const document = await prisma.contractDocument.findUniqueOrThrow({
-        where: { id: generated.body.id },
-      });
-      const storedPath = join(documentStorage, document.storageReference);
-      assert.equal(existsSync(storedPath), true);
-
-      await remove('admin', created.body.id).expect(204);
-
-      assert.equal(existsSync(storedPath), false);
-      assert.equal(
-        await prisma.contractDocument.findUnique({
+    await t.test(
+      'order deletion removes generated document files',
+      async () => {
+        const created = await create('admin', {
+          ...input,
+          contractNumber: `Document-cleanup-${suffix}`,
+        }).expect(201);
+        ids.push(created.body.id);
+        const furniture = created.body.contracts.find(
+          (contract) => contract.kind === 'furniture',
+        );
+        const generated = await agents.admin
+          .post(`/api/v1/contracts/${furniture.id}/documents`)
+          .set('X-CSRF-Token', agents.admin.token)
+          .expect(201);
+        const document = await prisma.contractDocument.findUniqueOrThrow({
           where: { id: generated.body.id },
-        }),
-        null,
-      );
-    });
+        });
+        const storedPath = join(documentStorage, document.storageReference);
+        assert.equal(existsSync(storedPath), true);
+
+        await remove('admin', created.body.id).expect(204);
+
+        assert.equal(existsSync(storedPath), false);
+        assert.equal(
+          await prisma.contractDocument.findUnique({
+            where: { id: generated.body.id },
+          }),
+          null,
+        );
+      },
+    );
     await t.test(
       'only admins and designers create orders, even with valid CSRF and order data',
       async () => {
@@ -781,6 +800,17 @@ test('employees manage orders; only administrators may delete', async (t) => {
           assert.equal(installment.body.installmentPeriod, 3);
           assert.equal(installment.body.installmentSum, '62500.25');
           assert.equal(installment.body.installmentMonthlyPayment, '20833.42');
+          const installmentContract = installment.body.contracts.find(
+            (contract) => contract.kind === 'furniture',
+          );
+          const installmentDocument = await agents.designer
+            .post(`/api/v1/contracts/${installmentContract.id}/documents`)
+            .set('X-CSRF-Token', agents.designer.token)
+            .expect(201);
+          assert.match(
+            installmentDocument.body.templateVersion,
+            /^installment-furniture-docx-v1-[0-9a-f]{12}$/,
+          );
           const historical = await prisma.order.create({
             data: {
               id: randomUUID(),
