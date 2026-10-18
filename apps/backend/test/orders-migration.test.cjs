@@ -780,6 +780,125 @@ test('order migration preserves historical data', async () => {
       )
     ).rows[0];
     assert.deepEqual(customerDefaults, { version: 0, has_updated_at: true });
+
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202610110003_order_contracts/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    assert.deepEqual(
+      (
+        await client.query(
+          `SELECT kind, count(*)::int AS count
+             FROM contracts
+            GROUP BY kind
+            ORDER BY kind`,
+        )
+      ).rows,
+      [
+        { kind: 'furniture', count: 2 },
+        { kind: 'services', count: 2 },
+      ],
+    );
+    assert.equal(
+      (await client.query('SELECT count(*)::int AS count FROM service_contract_lines'))
+        .rows[0].count,
+      6,
+    );
+    assert.deepEqual(
+      (
+        await client.query(
+          `SELECT period, financed_amount, monthly_payment
+             FROM installment_plans`,
+        )
+      ).rows,
+      [{ period: 4, financed_amount: '800.00', monthly_payment: '200.00' }],
+    );
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202610130001_customer_legal_entities/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+
+    const cleanupMigration = readFileSync(
+      resolve(
+        __dirname,
+        '../prisma/migrations/202610180001_order_contract_cleanup/migration.sql',
+      ),
+      'utf8',
+    );
+    await client.query(
+      'UPDATE orders SET delivery_cost=delivery_cost + 0.01 WHERE id=$1',
+      [regularId],
+    );
+    await assert.rejects(
+      client.query(cleanupMigration),
+      (err) =>
+        err.code === 'P0001' &&
+        /service contract data does not match/.test(err.message),
+    );
+    await client.query('ROLLBACK');
+    await client.query(
+      'UPDATE orders SET delivery_cost=delivery_cost - 0.01 WHERE id=$1',
+      [regularId],
+    );
+    await client.query(cleanupMigration);
+
+    const removedColumns = [
+      'contract_number',
+      'product_cost',
+      'prepayment',
+      'delivery_cost',
+      'assembly_cost',
+      'lifting_cost',
+      'has_installment',
+      'installment_period',
+      'installment_sum',
+      'installment_monthly_payment',
+    ];
+    assert.deepEqual(
+      (
+        await client.query(
+          `SELECT column_name
+             FROM information_schema.columns
+            WHERE table_schema=$1
+              AND table_name='orders'
+              AND column_name = ANY($2::text[])`,
+          [schema, removedColumns],
+        )
+      ).rows,
+      [],
+    );
+    assert.deepEqual(
+      (
+        await client.query(
+          `SELECT id, number, customer_id
+             FROM orders
+            ORDER BY id`,
+        )
+      ).rows,
+      [
+        { id: regularId, number: 'Обычный-1', customer_id: customerId },
+        {
+          id: installmentId,
+          number: 'Рассрочка-1',
+          customer_id: customerId,
+        },
+      ],
+    );
+    assert.equal(
+      (await client.query('SELECT count(*)::int AS count FROM contracts')).rows[0]
+        .count,
+      4,
+    );
   } finally {
     await client.query('ROLLBACK');
     await client.query('SET search_path TO public');

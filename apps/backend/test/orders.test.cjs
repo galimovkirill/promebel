@@ -167,6 +167,12 @@ test('employees manage orders; only administrators may delete', async (t) => {
         assert.equal(response.body.deliveryCost, '1250.99');
         const stored = await prisma.order.findUnique({
           where: { id: response.body.id },
+          include: {
+            contracts: {
+              where: { kind: 'furniture' },
+              include: { installmentPlan: true },
+            },
+          },
         });
         assert.equal(stored.customerId, null);
         for (const field of [
@@ -177,8 +183,11 @@ test('employees manage orders; only administrators may delete', async (t) => {
         ]) {
           assert.ok(!(field in response.body));
         }
-        assert.equal(stored.productCost.toFixed(2), '125000.50');
-        assert.equal(stored.prepayment.toFixed(2), '62500.25');
+        assert.equal(stored.contracts[0].totalAmount.toFixed(2), '125000.50');
+        assert.equal(
+          stored.contracts[0].requiredPrepayment.toFixed(2),
+          '62500.25',
+        );
         for (const role of roles) {
           const list = await agents[role]
             .get('/api/v1/orders?page=1&pageSize=100')
@@ -474,6 +483,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
           ...input,
           contractNumber: created.body.number,
           productCost: '49999.99',
+          prepayment: '0',
           mattresses: [
             {
               id: mattress.id,
@@ -775,16 +785,22 @@ test('employees manage orders; only administrators may delete', async (t) => {
             data: {
               id: randomUUID(),
               number: `Исторический-${suffix}`,
-              contractNumber: `Исторический-${suffix}`,
-              productCost: '100',
-              prepayment: '0',
-              deliveryCost: '0',
-              assemblyCost: '0',
+              contracts: {
+                create: {
+                  id: randomUUID(),
+                  kind: 'furniture',
+                  number: `Исторический-${suffix}`,
+                  contractDate: new Date(),
+                  totalAmount: '100',
+                  requiredPrepayment: '0',
+                },
+              },
             },
+            include: { contracts: true },
           });
           ids.push(historical.id);
           const preserved = await update('designer', historical.id, {
-            contractNumber: historical.contractNumber,
+            contractNumber: historical.contracts[0].number,
             productCost: '100',
             prepayment: '0',
             deliveryCost: '1',
@@ -793,7 +809,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
             version: 0,
           }).expect(200);
           await update('designer', historical.id, {
-            contractNumber: historical.contractNumber,
+            contractNumber: historical.contracts[0].number,
             productCost: '100',
             prepayment: '1',
             deliveryCost: '1',
@@ -866,8 +882,11 @@ test('employees manage orders; only administrators may delete', async (t) => {
           [201, 409],
         );
         assert.equal(
-          await prisma.order.count({
-            where: { contractNumber: `Уникальный-${suffix}` },
+          await prisma.contract.count({
+            where: {
+              number: `Уникальный-${suffix}`,
+              kind: 'furniture',
+            },
           }),
           1,
         );
@@ -946,10 +965,13 @@ test('employees manage orders; only administrators may delete', async (t) => {
           );
         const occupied = await prisma.order.findUnique({
           where: { id: ids[1] },
+          include: {
+            contracts: { where: { kind: 'furniture' } },
+          },
         });
         await update('technologist', current.id, {
           ...valid,
-          contractNumber: occupied.contractNumber,
+          contractNumber: occupied.contracts[0].number,
         }).expect(409);
         assert.deepEqual(
           (await agents.admin.get(`/api/v1/orders/${current.id}`)).body,
@@ -1008,18 +1030,24 @@ test('employees manage orders; only administrators may delete', async (t) => {
             data: {
               id: randomUUID(),
               number: `Старый-${suffix}`,
-              contractNumber: `Старый-${suffix}`,
-              productCost: '100',
-              deliveryCost: '0',
-              assemblyCost: '0',
-              prepayment: '0',
               customerId: customer.id,
+              contracts: {
+                create: {
+                  id: randomUUID(),
+                  kind: 'furniture',
+                  number: `Старый-${suffix}`,
+                  contractDate: new Date(),
+                  totalAmount: '100',
+                  requiredPrepayment: '0',
+                },
+              },
             },
+            include: { contracts: true },
           });
           ids.push(legacy.id);
           const response = await update('designer', legacy.id, {
             ...input,
-            contractNumber: legacy.contractNumber,
+            contractNumber: legacy.contracts[0].number,
             productCost: '100',
             prepayment: '0',
             version: 0,
@@ -1464,12 +1492,25 @@ test('employees manage orders; only administrators may delete', async (t) => {
           listed.body.data.find((row) => row.id === created.body.id),
           edited.body,
         );
-        const legacy = await prisma.order.findUnique({ where: { id: ids[0] } });
+        const legacy = await prisma.order.findUnique({
+          where: { id: ids[0] },
+          include: {
+            contracts: {
+              where: { kind: 'services' },
+              include: {
+                serviceLines: { where: { kind: 'lifting' } },
+              },
+            },
+          },
+        });
         const [{ today }] = await prisma.$queryRawUnsafe(
           "SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Moscow')::date::text AS today",
         );
         assert.equal(legacy.orderDate.toISOString().slice(0, 10), today);
-        assert.equal(legacy.liftingCost.toFixed(2), '0.00');
+        assert.equal(
+          legacy.contracts[0].serviceLines[0].lineTotal.toFixed(2),
+          '0.00',
+        );
         for (const invalid of [
           { orderDate: '2025-02-29' },
           { orderDate: '2026-04-31' },

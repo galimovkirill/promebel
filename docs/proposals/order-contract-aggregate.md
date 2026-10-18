@@ -28,11 +28,11 @@ The migration deliberately fails before changing data if removing `/Р` would cr
 
 Customer data is copied into a JSON snapshot for document stability. Seller snapshots remain empty until the authoritative seller-details source and templates are implemented.
 
-## Compatibility period
+## Compatibility cleanup
 
-The backend writes both the legacy order fields and the new furniture/services contract records. Reads expose the new contract list and calculated order totals while retaining legacy response fields for the existing client. Mattress contracts and contract payments are written only to the new tables.
+The compatibility period is complete. The backend writes contractual data only to furniture, services and mattress contracts. Reads retain the established flat response fields for the existing client, but derive every one of them from the contract aggregate.
 
-The legacy order cost, prepayment, installment, and contract-number columns must not be removed until production data has been reconciled and every client reads the contract aggregate. Their removal requires a separate reviewed migration and approval.
+Approved migration `202610180001_order_contract_cleanup` first checks every legacy furniture amount, contract number, installment calculation and service line against the corresponding aggregate. It aborts without dropping columns if any discrepancy exists. After successful reconciliation it removes the ten duplicated order columns; operational order identity, customer, delivery details, dates and optimistic-lock version remain on `orders`.
 
 ## Payments
 

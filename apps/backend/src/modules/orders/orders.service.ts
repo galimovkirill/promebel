@@ -603,13 +603,22 @@ export class OrdersService {
                 version: true,
                 customerId: true,
                 orderDate: true,
-                liftingCost: true,
-                productCost: true,
-                prepayment: true,
-                hasInstallment: true,
-                installmentPeriod: true,
                 number: true,
                 address: true,
+                contracts: {
+                  where: { kind: { in: ['furniture', 'services'] } },
+                  select: {
+                    kind: true,
+                    totalAmount: true,
+                    requiredPrepayment: true,
+                    paymentScheme: true,
+                    installmentPlan: { select: { period: true } },
+                    serviceLines: {
+                      where: { kind: 'lifting' },
+                      select: { lineTotal: true },
+                    },
+                  },
+                },
               },
             })
           : null;
@@ -667,8 +676,16 @@ export class OrdersService {
         );
         const deliveryCost = new Prisma.Decimal(input.deliveryCost);
         const assemblyCost = new Prisma.Decimal(input.assemblyCost);
+        const existingFurniture = existing?.contracts.find(
+          (contract) => contract.kind === 'furniture',
+        );
+        const existingServices = existing?.contracts.find(
+          (contract) => contract.kind === 'services',
+        );
         const liftingCost = new Prisma.Decimal(
-          input.liftingCost ?? existing?.liftingCost ?? 0,
+          input.liftingCost ??
+            existingServices?.serviceLines[0]?.lineTotal ??
+            0,
         );
         if (prepayment.greaterThan(productCost)) {
           throw new BadRequestException(
@@ -713,11 +730,13 @@ export class OrdersService {
                 .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP)
             : null;
         const paymentTermsChanged =
-          !existing ||
-          !prepayment.equals(existing.prepayment) ||
-          !productCost.equals(existing.productCost) ||
-          input.hasInstallment !== existing.hasInstallment ||
-          installmentPeriod !== existing.installmentPeriod;
+          !existingFurniture ||
+          !prepayment.equals(existingFurniture.requiredPrepayment) ||
+          !productCost.equals(existingFurniture.totalAmount) ||
+          (input.hasInstallment ? 'installment' : 'regular') !==
+            existingFurniture.paymentScheme ||
+          installmentPeriod !==
+            (existingFurniture.installmentPlan?.period ?? null);
         if (input.hasFurniture && paymentTermsChanged && !isLegalEntity) {
           const settings = await tx.factorySettings.findUnique({
             where: { id: 1 },
@@ -764,16 +783,6 @@ export class OrdersService {
           ...(input.floor !== undefined ? { floor: input.floor } : {}),
           ...(input.elevator !== undefined ? { elevator: input.elevator } : {}),
           ...(input.customerId !== undefined ? { customerId } : {}),
-          contractNumber,
-          hasInstallment: input.hasInstallment,
-          installmentPeriod,
-          installmentSum,
-          installmentMonthlyPayment,
-          productCost,
-          prepayment,
-          deliveryCost,
-          assemblyCost,
-          liftingCost,
           orderDate,
         };
         let orderId = id;

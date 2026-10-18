@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/v1/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HealthController_health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/csrf": {
         parameters: {
             query?: never;
@@ -84,38 +100,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/orders": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["OrdersController_list"];
-        put?: never;
-        post: operations["OrdersController_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/orders/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["OrdersController_get"];
-        put?: never;
-        post?: never;
-        delete: operations["OrdersController_delete"];
-        options?: never;
-        head?: never;
-        patch: operations["OrdersController_update"];
-        trace?: never;
-    };
     "/api/v1/customers": {
         parameters: {
             query?: never;
@@ -164,6 +148,102 @@ export interface paths {
         patch: operations["CustomersController_update"];
         trace?: never;
     };
+    "/api/v1/contracts/{contractId}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DocumentsController_generate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{contractId}/documents/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DocumentsController_downloadLatest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OrdersController_list"];
+        put?: never;
+        post: operations["OrdersController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OrdersController_get"];
+        put?: never;
+        post?: never;
+        delete: operations["OrdersController_delete"];
+        options?: never;
+        head?: never;
+        patch: operations["OrdersController_update"];
+        trace?: never;
+    };
+    "/api/v1/contracts/{contractId}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PaymentsController_list"];
+        put?: never;
+        post: operations["PaymentsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/{paymentId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PaymentsController_reverse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/factory-settings": {
         parameters: {
             query?: never;
@@ -204,86 +284,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["SettingsController_getLiftingPercent"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/contracts/{contractId}/payments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["PaymentsController_list"];
-        put?: never;
-        post: operations["PaymentsController_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/payments/{paymentId}/reverse": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["PaymentsController_reverse"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/contracts/{contractId}/documents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["DocumentsController_generate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/contracts/{contractId}/documents/latest": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["DocumentsController_downloadLatest"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["HealthController_health"];
         put?: never;
         post?: never;
         delete?: never;
@@ -355,6 +355,70 @@ export interface components {
             version: number;
             /** Format: date-time */
             updatedAt: string;
+        };
+        CustomerListDto: {
+            data: components["schemas"]["CustomerDto"][];
+        };
+        CustomerPageDto: {
+            data: components["schemas"]["CustomerDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        CreateCustomerDto: {
+            /**
+             * @default individual
+             * @enum {string}
+             */
+            type: "individual" | "legalEntity";
+            firstName?: string | null;
+            lastName?: string | null;
+            middleName?: string | null;
+            phoneNumber?: string | null;
+            email?: string | null;
+            passportNumber?: string | null;
+            passportIssuedBy?: string | null;
+            legalName?: string | null;
+            inn?: string | null;
+            kpp?: string | null;
+            ogrn?: string | null;
+            bik?: string | null;
+            settlementAccount?: string | null;
+            bankName?: string | null;
+            directorName?: string | null;
+        };
+        UpdateCustomerDto: {
+            /**
+             * @default individual
+             * @enum {string}
+             */
+            type: "individual" | "legalEntity";
+            firstName?: string | null;
+            lastName?: string | null;
+            middleName?: string | null;
+            phoneNumber?: string | null;
+            email?: string | null;
+            passportNumber?: string | null;
+            passportIssuedBy?: string | null;
+            legalName?: string | null;
+            inn?: string | null;
+            kpp?: string | null;
+            ogrn?: string | null;
+            bik?: string | null;
+            settlementAccount?: string | null;
+            bankName?: string | null;
+            directorName?: string | null;
+            version: number;
+        };
+        ContractDocumentDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            contractId: string;
+            revision: number;
+            templateVersion: string;
+            /** Format: date-time */
+            generatedAt: string;
         };
         LatestContractDocumentDto: {
             /** Format: uuid */
@@ -520,59 +584,38 @@ export interface components {
             liftingCost?: string;
             version: number;
         };
-        CustomerListDto: {
-            data: components["schemas"]["CustomerDto"][];
+        ContractPaymentDto: {
+            id: string;
+            contractId: string;
+            amount: string;
+            /** @enum {string} */
+            direction: "receipt" | "refund";
+            /** Format: date-time */
+            receivedAt: string;
+            method: string | null;
+            purpose: string | null;
+            note: string | null;
+            reversesId: string | null;
+            recordedById: string;
+            /** Format: date-time */
+            createdAt: string;
         };
-        CustomerPageDto: {
-            data: components["schemas"]["CustomerDto"][];
-            total: number;
-            page: number;
-            pageSize: number;
+        ContractPaymentListDto: {
+            data: components["schemas"]["ContractPaymentDto"][];
+            paidAmount: string;
         };
-        CreateCustomerDto: {
-            /**
-             * @default individual
-             * @enum {string}
-             */
-            type: "individual" | "legalEntity";
-            firstName?: string | null;
-            lastName?: string | null;
-            middleName?: string | null;
-            phoneNumber?: string | null;
-            email?: string | null;
-            passportNumber?: string | null;
-            passportIssuedBy?: string | null;
-            legalName?: string | null;
-            inn?: string | null;
-            kpp?: string | null;
-            ogrn?: string | null;
-            bik?: string | null;
-            settlementAccount?: string | null;
-            bankName?: string | null;
-            directorName?: string | null;
+        CreateContractPaymentDto: {
+            amount: string;
+            /** Format: date-time */
+            receivedAt: string;
+            method?: string;
+            purpose?: string;
+            note?: string;
         };
-        UpdateCustomerDto: {
-            /**
-             * @default individual
-             * @enum {string}
-             */
-            type: "individual" | "legalEntity";
-            firstName?: string | null;
-            lastName?: string | null;
-            middleName?: string | null;
-            phoneNumber?: string | null;
-            email?: string | null;
-            passportNumber?: string | null;
-            passportIssuedBy?: string | null;
-            legalName?: string | null;
-            inn?: string | null;
-            kpp?: string | null;
-            ogrn?: string | null;
-            bik?: string | null;
-            settlementAccount?: string | null;
-            bankName?: string | null;
-            directorName?: string | null;
-            version: number;
+        ReverseContractPaymentDto: {
+            /** Format: date-time */
+            receivedAt: string;
+            note?: string;
         };
         FactorySettingsDto: {
             prepaymentPercent: string | null;
@@ -618,49 +661,6 @@ export interface components {
             installmentMaxValue: string;
             version: number;
         };
-        ContractPaymentDto: {
-            id: string;
-            contractId: string;
-            amount: string;
-            /** @enum {string} */
-            direction: "receipt" | "refund";
-            /** Format: date-time */
-            receivedAt: string;
-            method: string | null;
-            purpose: string | null;
-            note: string | null;
-            reversesId: string | null;
-            recordedById: string;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        ContractPaymentListDto: {
-            data: components["schemas"]["ContractPaymentDto"][];
-            paidAmount: string;
-        };
-        CreateContractPaymentDto: {
-            amount: string;
-            /** Format: date-time */
-            receivedAt: string;
-            method?: string;
-            purpose?: string;
-            note?: string;
-        };
-        ReverseContractPaymentDto: {
-            /** Format: date-time */
-            receivedAt: string;
-            note?: string;
-        };
-        ContractDocumentDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            contractId: string;
-            revision: number;
-            templateVersion: string;
-            /** Format: date-time */
-            generatedAt: string;
-        };
     };
     responses: never;
     parameters: never;
@@ -670,6 +670,23 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    HealthController_health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AuthController_csrf: {
         parameters: {
             query?: never;
@@ -789,123 +806,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserDto"];
-                };
-            };
-        };
-    };
-    OrdersController_list: {
-        parameters: {
-            query?: {
-                page?: number;
-                pageSize?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OrderListDto"];
-                };
-            };
-        };
-    };
-    OrdersController_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateOrderDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OrderDto"];
-                };
-            };
-            /** @description Order creation is available only to administrators and designers. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    OrdersController_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OrderDto"];
-                };
-            };
-        };
-    };
-    OrdersController_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    OrdersController_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateOrderDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OrderDto"];
                 };
             };
         };
@@ -1041,6 +941,237 @@ export interface operations {
             };
         };
     };
+    DocumentsController_generate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractDocumentDto"];
+                };
+            };
+        };
+    };
+    DocumentsController_downloadLatest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest generated contract PDF. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    OrdersController_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderListDto"];
+                };
+            };
+        };
+    };
+    OrdersController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderDto"];
+                };
+            };
+            /** @description Order creation is available only to administrators and designers. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrdersController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderDto"];
+                };
+            };
+        };
+    };
+    OrdersController_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrdersController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOrderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderDto"];
+                };
+            };
+        };
+    };
+    PaymentsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractPaymentListDto"];
+                };
+            };
+        };
+    };
+    PaymentsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateContractPaymentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractPaymentDto"];
+                };
+            };
+        };
+    };
+    PaymentsController_reverse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseContractPaymentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractPaymentDto"];
+                };
+            };
+        };
+    };
     SettingsController_get: {
         parameters: {
             query?: never;
@@ -1118,137 +1249,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LiftingSettingsDto"];
                 };
-            };
-        };
-    };
-    PaymentsController_list: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                contractId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractPaymentListDto"];
-                };
-            };
-        };
-    };
-    PaymentsController_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                contractId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateContractPaymentDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractPaymentDto"];
-                };
-            };
-        };
-    };
-    PaymentsController_reverse: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                paymentId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReverseContractPaymentDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractPaymentDto"];
-                };
-            };
-        };
-    };
-    DocumentsController_generate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                contractId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractDocumentDto"];
-                };
-            };
-        };
-    };
-    DocumentsController_downloadLatest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                contractId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The latest generated contract PDF. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-        };
-    };
-    HealthController_health: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
