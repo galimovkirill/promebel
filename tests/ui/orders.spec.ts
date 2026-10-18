@@ -142,7 +142,7 @@ test('legal-entity orders disable mattresses and installments and use a prepayme
   });
 });
 
-test('admin generates and downloads a standard furniture contract in Russian', async ({
+test('admin generates and downloads a standard furniture contract from the download list', async ({
   page,
   api,
 }, testInfo) => {
@@ -168,21 +168,26 @@ test('admin generates and downloads a standard furniture contract in Russian', a
   await page.goto('/orders');
   await page
     .getByRole('button', {
-      name: `Сформировать договор ${api.orders[0].number}`,
+      name: `Открыть список договоров заказа ${api.orders[0].number}`,
     })
     .click();
-  const confirmation = page.getByRole('dialog', {
-    name: 'Сформировать договор?',
+  const contractsDialog = page.getByRole('dialog', {
+    name: `Договоры заказа ${api.orders[0].number}`,
   });
-  await expect(confirmation).toContainText(
-    'После изменений договор можно сформировать заново',
-  );
+  await expect(contractsDialog).toContainText(api.orders[0].number);
+  await expect(
+    page.getByRole('dialog', { name: 'Сформировать договор?' }),
+  ).toHaveCount(0);
   const download = page.waitForEvent('download');
-  await confirmation.getByRole('button', { name: 'Сформировать' }).click();
+  await contractsDialog
+    .getByRole('button', {
+      name: `Скачать договор ${api.orders[0].number}`,
+    })
+    .click();
   await download;
   await expect(
     page.getByRole('button', {
-      name: `Скачать договор ${api.orders[0].number}`,
+      name: `Открыть список договоров заказа ${api.orders[0].number}`,
     }),
   ).toBeVisible();
   const row = page.getByRole('row').filter({
@@ -211,7 +216,6 @@ test('admin generates and downloads a standard furniture contract in Russian', a
   expect(actionBounds.lastButtonRight).toBeLessThanOrEqual(
     actionBounds.cellRight,
   );
-  await expect(confirmation).not.toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('contract-download-action.png'),
     fullPage: true,
@@ -222,7 +226,7 @@ test('admin generates and downloads a standard furniture contract in Russian', a
   });
 });
 
-test('admin regenerates an edited furniture contract in Russian', async ({
+test('admin regenerates an edited furniture contract from the download list', async ({
   page,
   api,
 }) => {
@@ -255,25 +259,104 @@ test('admin regenerates an edited furniture contract in Russian', async ({
   await page.goto('/orders');
   await page
     .getByRole('button', {
-      name: `Сформировать договор заново ${api.orders[0].number}`,
+      name: `Открыть список договоров заказа ${api.orders[0].number}`,
     })
     .click();
-  const confirmation = page.getByRole('dialog', {
-    name: 'Сформировать новую версию договора?',
+  const contractsDialog = page.getByRole('dialog', {
+    name: `Договоры заказа ${api.orders[0].number}`,
   });
-  await expect(confirmation).toContainText(
-    'Предыдущая версия сохранится в истории',
-  );
+  await expect(
+    page.getByRole('dialog', {
+      name: 'Сформировать новую версию договора?',
+    }),
+  ).toHaveCount(0);
   const download = page.waitForEvent('download');
-  await confirmation
-    .getByRole('button', { name: 'Сформировать заново' })
+  await contractsDialog
+    .getByRole('button', {
+      name: `Скачать договор ${api.orders[0].number}`,
+    })
     .click();
   await download;
   await expect(
     page.getByRole('button', {
-      name: `Скачать договор ${api.orders[0].number}`,
+      name: `Открыть список договоров заказа ${api.orders[0].number}`,
     }),
   ).toBeVisible();
+});
+
+test('download action lists every generated contract separately', async ({
+  page,
+  api,
+}, testInfo) => {
+  api.orders[0] = {
+    ...api.orders[0],
+    customer: {
+      ...fixtureCustomer,
+      type: 'legalEntity',
+      firstName: null,
+      lastName: null,
+      middleName: null,
+      phoneNumber: null,
+      legalName: 'ООО «Тест»',
+      inn: '7801234567',
+      kpp: '780101001',
+      ogrn: '1234567890123',
+      bik: '044030653',
+      settlementAccount: '40702810100000000001',
+      bankName: 'Тестовый банк',
+      directorName: 'Иванов Иван Иванович',
+    },
+    contracts: api.orders[0].contracts.map((contract, index) => ({
+      ...contract,
+      number:
+        contract.kind === 'furniture'
+          ? `${api.orders[0].number}/ЮР`
+          : `${api.orders[0].number}/ЮР/У`,
+      paymentScheme: 'regular',
+      issuedAt: '2026-10-13T12:00:00.000Z',
+      latestDocument: {
+        id: `legal-document-${index + 1}`,
+        revision: 1,
+        templateVersion: 'legal-docx-v1-fixture',
+        generatedAt: '2026-10-13T12:00:00.000Z',
+      },
+    })),
+  };
+  await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Открыть список договоров заказа ${api.orders[0].number}`,
+    })
+    .click();
+  const dialog = page.getByRole('dialog', {
+    name: `Договоры заказа ${api.orders[0].number}`,
+  });
+  await expect(dialog.getByText('Изделие', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Услуги', { exact: true })).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: /Скачать договор/ }),
+  ).toHaveCount(2);
+  await dialog.screenshot({
+    path: testInfo.outputPath('contract-download-list.png'),
+    animations: 'disabled',
+  });
+
+  for (const contract of api.orders[0].contracts) {
+    const request = page.waitForRequest(
+      (candidate) =>
+        new URL(candidate.url()).pathname ===
+        `/api/v1/contracts/${contract.id}/documents/latest`,
+    );
+    const download = page.waitForEvent('download');
+    await dialog
+      .getByRole('button', {
+        name: `Скачать договор ${contract.number}`,
+        exact: true,
+      })
+      .click();
+    await request;
+    await download;
+  }
 });
 
 test('auto-calculated prepayment does not retain a stale minimum error', async ({

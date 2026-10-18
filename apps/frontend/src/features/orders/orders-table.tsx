@@ -1,4 +1,5 @@
-import { Button, Space, Table, Tooltip, Typography } from 'antd';
+import { Button, List, Modal, Space, Table, Tooltip, Typography } from 'antd';
+import { useState } from 'react';
 import type { Contract, Order } from '../../api/types';
 import { ActionIcon } from '../../components/action-icon';
 import {
@@ -15,6 +16,16 @@ const CONTRACT_KIND_LABELS: Record<Contract['kind'], string> = {
   services: 'Услуги',
 };
 
+function documentContractsForOrder(order: Order) {
+  return order.contracts.filter(
+    (contract) =>
+      contract.paymentScheme === 'regular' &&
+      (contract.kind === 'furniture' ||
+        (order.customer?.type === 'legalEntity' &&
+          contract.kind === 'services')),
+  );
+}
+
 export function OrdersTable({
   orders,
   total,
@@ -29,7 +40,6 @@ export function OrdersTable({
   onEdit,
   onOpenPayments,
   onDownloadContract,
-  onGenerateContract,
   onDelete,
 }: {
   orders: Order[];
@@ -45,9 +55,17 @@ export function OrdersTable({
   onEdit: (order: Order) => void;
   onOpenPayments: (order: Order) => void;
   onDownloadContract: (contract: Contract) => void;
-  onGenerateContract: (contract: Contract) => void;
   onDelete: (order: Order) => void;
 }) {
+  const [downloadOrderId, setDownloadOrderId] = useState<string>();
+  const downloadOrder = orders.find((order) => order.id === downloadOrderId);
+  const downloadableContracts = downloadOrder
+    ? documentContractsForOrder(downloadOrder).filter(
+        (contract) =>
+          canCreate || Boolean(contract.issuedAt && contract.latestDocument),
+      )
+    : [];
+
   return (
     <div className="table-card">
       <div className="table-caption">
@@ -132,12 +150,10 @@ export function OrdersTable({
           width={140}
           fixed="right"
           render={(_, order) => {
-            const documentContracts = order.contracts.filter(
+            const documentContracts = documentContractsForOrder(order).filter(
               (contract) =>
-                contract.paymentScheme === 'regular' &&
-                (contract.kind === 'furniture' ||
-                  (order.customer?.type === 'legalEntity' &&
-                    contract.kind === 'services')),
+                canCreate ||
+                Boolean(contract.issuedAt && contract.latestDocument),
             );
             return (
               <Space size={4}>
@@ -149,48 +165,16 @@ export function OrdersTable({
                     onClick={() => onEdit(order)}
                   />
                 </Tooltip>
-                {documentContracts.map((contract) => {
-                  const hasCurrentDocument = Boolean(
-                    contract.issuedAt && contract.latestDocument,
-                  );
-                  const isRegeneration = Boolean(
-                    contract.latestDocument && !contract.issuedAt,
-                  );
-                  return hasCurrentDocument ? (
-                    <Tooltip
-                      key={contract.id}
-                      title={`Скачать ${CONTRACT_KIND_LABELS[contract.kind].toLowerCase()}`}
-                    >
-                      <Button
-                        size="small"
-                        icon={<ActionIcon action="download" />}
-                        aria-label={`Скачать договор ${contract.number}`}
-                        onClick={() => onDownloadContract(contract)}
-                      />
-                    </Tooltip>
-                  ) : canCreate ? (
-                    <Tooltip
-                      key={contract.id}
-                      title={
-                        isRegeneration
-                          ? 'Сформировать договор заново'
-                          : 'Сформировать договор'
-                      }
-                    >
-                      <Button
-                        size="small"
-                        icon={<ActionIcon action="generate-document" />}
-                        aria-label={`${
-                          isRegeneration
-                            ? 'Сформировать договор заново'
-                            : 'Сформировать договор'
-                        } ${contract.number}`}
-                        loading={generatingContractId === contract.id}
-                        onClick={() => onGenerateContract(contract)}
-                      />
-                    </Tooltip>
-                  ) : null;
-                })}
+                {documentContracts.length > 0 && (
+                  <Tooltip title="Скачать договоры">
+                    <Button
+                      size="small"
+                      icon={<ActionIcon action="download" />}
+                      aria-label={`Открыть список договоров заказа ${order.number}`}
+                      onClick={() => setDownloadOrderId(order.id)}
+                    />
+                  </Tooltip>
+                )}
                 {canDelete && (
                   <Tooltip title="Удалить заказ">
                     <Button
@@ -207,6 +191,38 @@ export function OrdersTable({
           }}
         />
       </Table>
+      <Modal
+        title={`Договоры заказа ${downloadOrder?.number ?? ''}`}
+        open={Boolean(downloadOrder)}
+        onCancel={() => setDownloadOrderId(undefined)}
+        footer={null}
+        width={560}
+        closeIcon={<span aria-label="Закрыть">×</span>}
+      >
+        <List
+          dataSource={downloadableContracts}
+          renderItem={(contract) => (
+            <List.Item
+              actions={[
+                <Button
+                  key="download"
+                  icon={<ActionIcon action="download" />}
+                  aria-label={`Скачать договор ${contract.number}`}
+                  loading={generatingContractId === contract.id}
+                  onClick={() => onDownloadContract(contract)}
+                >
+                  Скачать
+                </Button>,
+              ]}
+            >
+              <List.Item.Meta
+                title={CONTRACT_KIND_LABELS[contract.kind]}
+                description={contract.number}
+              />
+            </List.Item>
+          )}
+        />
+      </Modal>
     </div>
   );
 }

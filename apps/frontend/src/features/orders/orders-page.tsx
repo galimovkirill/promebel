@@ -80,7 +80,7 @@ export function OrdersPage() {
     HttpError,
     CreateOrder
   >();
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const { data: user } = useGetIdentity<User>();
   const canCreate = canCreateOrder(user?.role);
   const { mutate: update, mutation: updateMutation } = useUpdate<
@@ -344,47 +344,38 @@ export function OrdersPage() {
         `/contracts/${contract.id}/documents/latest`,
         `Договор_${contract.number}.pdf`,
       );
+      return true;
     } catch (requestError) {
       void message.error(
         requestError instanceof Error
           ? requestError.message
           : 'Не удалось скачать договор.',
       );
-      throw requestError;
+      return false;
     }
   };
-  const confirmGenerateContract = (contract: Contract) => {
-    const isNewRevision = Boolean(contract.latestDocument);
-    modal.confirm({
-      title: isNewRevision
-        ? 'Сформировать новую версию договора?'
-        : 'Сформировать договор?',
-      content: isNewRevision
-        ? 'Будет создана новая версия PDF с актуальными данными заказа. Предыдущая версия сохранится в истории.'
-        : 'Будет создан PDF с текущими данными заказа. После изменений договор можно сформировать заново.',
-      okText: isNewRevision ? 'Сформировать заново' : 'Сформировать',
-      cancelText: 'Отмена',
-      async onOk() {
-        setGeneratingContractId(contract.id);
-        try {
-          await api<ContractDocument>(`/contracts/${contract.id}/documents`, {
-            method: 'POST',
-          });
-          await tableQuery.refetch();
-          void message.success('Договор сформирован.');
-          await downloadContract(contract);
-        } catch (requestError) {
-          void message.error(
-            requestError instanceof Error
-              ? requestError.message
-              : 'Не удалось сформировать договор.',
-          );
-          throw requestError;
-        } finally {
-          setGeneratingContractId(undefined);
-        }
-      },
-    });
+  const downloadOrGenerateContract = async (contract: Contract) => {
+    if (contract.issuedAt && contract.latestDocument) {
+      await downloadContract(contract);
+      return;
+    }
+    setGeneratingContractId(contract.id);
+    try {
+      await api<ContractDocument>(`/contracts/${contract.id}/documents`, {
+        method: 'POST',
+      });
+      await tableQuery.refetch();
+      void message.success('Договор сформирован.');
+      await downloadContract(contract);
+    } catch (requestError) {
+      void message.error(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Не удалось сформировать договор.',
+      );
+    } finally {
+      setGeneratingContractId(undefined);
+    }
   };
   const submit = (values: OrderForm) => {
     if (pending) return;
@@ -522,8 +513,9 @@ export function OrdersPage() {
         }}
         onEdit={openEdit}
         onOpenPayments={setPaymentOrder}
-        onDownloadContract={(contract) => void downloadContract(contract)}
-        onGenerateContract={confirmGenerateContract}
+        onDownloadContract={(contract) =>
+          void downloadOrGenerateContract(contract)
+        }
         onDelete={(order) => {
           setDeleteError(undefined);
           setDeleteTarget(order);
