@@ -5,7 +5,7 @@ const { join } = require('node:path');
 const { test } = require('node:test');
 const { appConfig, secretValue } = require('../dist/config');
 
-test('production cookies require HTTPS except explicit local Docker HTTP', () => {
+test('production cookies require HTTPS unless HTTP is explicitly allowed', () => {
   const original = { ...process.env };
   try {
     process.env.DATABASE_URL = 'postgresql://test:test@localhost/test';
@@ -13,6 +13,7 @@ test('production cookies require HTTPS except explicit local Docker HTTP', () =>
     delete process.env.SESSION_SECRET_FILE;
     process.env.SESSION_SECRET = 'x'.repeat(64);
     process.env.NODE_ENV = 'production';
+    delete process.env.ALLOW_INSECURE_HTTP;
     process.env.APP_ORIGIN = 'http://localhost:8080';
     delete process.env.COOKIE_SECURE;
     assert.throws(appConfig, /Production requires HTTPS/);
@@ -20,6 +21,11 @@ test('production cookies require HTTPS except explicit local Docker HTTP', () =>
     assert.equal(appConfig().secureCookies, false);
     process.env.APP_ORIGIN = 'http://crm.example.com';
     assert.throws(appConfig, /Production requires HTTPS/);
+    process.env.ALLOW_INSECURE_HTTP = 'true';
+    assert.equal(appConfig().secureCookies, false);
+    process.env.ALLOW_INSECURE_HTTP = 'invalid';
+    assert.throws(appConfig, /ALLOW_INSECURE_HTTP must/);
+    process.env.ALLOW_INSECURE_HTTP = 'false';
     process.env.APP_ORIGIN = 'https://crm.example.com';
     assert.throws(appConfig, /Production requires HTTPS/);
     process.env.COOKIE_SECURE = 'true';

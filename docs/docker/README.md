@@ -56,17 +56,39 @@ The PostgreSQL network is internal. `promebel_owner` owns the schema and applies
 
 The setup helper never overwrites existing credentials. If configuration is partially missing, it stops and asks you to restore the files. Keep a protected copy of the configuration together with your database backups. The parent directories use mode `0700`; secret files use `0444` because local Compose bind-mounts source permissions and the non-root processes must read them. Compose file secrets are host files, not an encrypted secret-management service; restrict host access and use a managed secret store for deployments that need one.
 
-| Setting              | Default                 | Meaning                                                           |
-| -------------------- | ----------------------- | ----------------------------------------------------------------- |
-| `WEB_PORT`           | `8080`                  | Published frontend port                                           |
-| `BIND_ADDRESS`       | `127.0.0.1`             | Host interface; keep loopback when using a host TLS proxy         |
-| `APP_ORIGIN`         | `http://localhost:8080` | Exact browser origin, including port; used for request validation |
-| `PUBLIC_SCHEME`      | `http`                  | Scheme Nginx sends to the API in `X-Forwarded-Proto`              |
-| `COOKIE_SECURE`      | `false`                 | Explicit local HTTP exception; use `true` with HTTPS              |
-| `TRUST_PROXY`        | `1`                     | Number of trusted proxies before the API                          |
-| `DOCKER_SECRETS_DIR` | `./.docker/secrets`     | Optional alternative directory containing the six files           |
+| Setting               | Default                 | Meaning                                                           |
+| --------------------- | ----------------------- | ----------------------------------------------------------------- |
+| `WEB_PORT`            | `8080`                  | Published frontend port                                           |
+| `BIND_ADDRESS`        | `127.0.0.1`             | Host interface; keep loopback when using a host TLS proxy         |
+| `APP_ORIGIN`          | `http://localhost:8080` | Exact browser origin, including port; used for request validation |
+| `PUBLIC_SCHEME`       | `http`                  | Scheme Nginx sends to the API in `X-Forwarded-Proto`              |
+| `COOKIE_SECURE`       | `false`                 | Explicit local HTTP exception; use `true` with HTTPS              |
+| `ALLOW_INSECURE_HTTP` | `false`                 | Explicit opt-in to non-loopback HTTP; sends credentials in clear  |
+| `TRUST_PROXY`         | `1`                     | Number of trusted proxies before the API                          |
+| `DOCKER_SECRETS_DIR`  | `./.docker/secrets`     | Optional alternative directory containing the six files           |
 
 Changing `WEB_PORT` requires changing `APP_ORIGIN` as well. For example, use `WEB_PORT=8085` with `APP_ORIGIN=http://localhost:8085`. The URL you open in the browser must match `APP_ORIGIN`; `localhost` and `127.0.0.1` are different origins.
+
+### Direct HTTP deployment by IP
+
+Direct HTTP is available only as an explicit opt-in for an isolated, trusted
+network. It sends passwords, session cookies and business data without transport
+encryption. For `http://128.56.233.12:8000`, set:
+
+```dotenv
+BIND_ADDRESS=0.0.0.0
+WEB_PORT=8000
+APP_ORIGIN=http://128.56.233.12:8000
+PUBLIC_SCHEME=http
+COOKIE_SECURE=false
+ALLOW_INSECURE_HTTP=true
+TRUST_PROXY=1
+```
+
+Replace the example address with the server's actual IP and allow TCP port 8000
+in both the host and provider firewalls. Do not publish the backend or PostgreSQL
+ports. Recreate the application containers after changing these values. Prefer
+the HTTPS deployment below for any untrusted network, including the Internet.
 
 Database role creation runs only when the PostgreSQL volume is empty. Editing password files after initialization does not update database passwords. Rotate credentials through a controlled database operation, update both password files and connection URLs consistently, then recreate affected containers. Changing the session secret invalidates existing logins.
 
@@ -80,6 +102,7 @@ WEB_PORT=8080
 APP_ORIGIN=https://crm.example.com
 PUBLIC_SCHEME=https
 COOKIE_SECURE=true
+ALLOW_INSECURE_HTTP=false
 TRUST_PROXY=2
 ```
 

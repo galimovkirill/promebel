@@ -46,18 +46,23 @@ export function appConfig() {
   if (cookieSecure && !['true', 'false'].includes(cookieSecure)) {
     throw new Error('COOKIE_SECURE must be true or false.');
   }
+  const insecureHttp = process.env.ALLOW_INSECURE_HTTP;
+  if (insecureHttp && !['true', 'false'].includes(insecureHttp)) {
+    throw new Error('ALLOW_INSECURE_HTTP must be true or false.');
+  }
+  const allowInsecureHttp = insecureHttp === 'true';
   const secureCookies = cookieSecure ? cookieSecure === 'true' : production;
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(
     origin.hostname,
   );
   if (production && (!secureCookies || origin.protocol !== 'https:')) {
-    if (!(
-      loopback &&
+    const explicitHttp =
       cookieSecure === 'false' &&
-      origin.protocol === 'http:'
-    )) {
+      origin.protocol === 'http:' &&
+      (loopback || allowInsecureHttp);
+    if (!explicitHttp) {
       throw new Error(
-        'Production requires HTTPS and secure cookies. Local Docker HTTP requires a loopback APP_ORIGIN and COOKIE_SECURE=false.',
+        'Production requires HTTPS and secure cookies. HTTP requires COOKIE_SECURE=false and either a loopback APP_ORIGIN or ALLOW_INSECURE_HTTP=true.',
       );
     }
   }

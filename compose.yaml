@@ -10,6 +10,7 @@ x-backend-environment: &backend-environment
   PORT: '3000'
   APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
   COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  ALLOW_INSECURE_HTTP: ${ALLOW_INSECURE_HTTP:-false}
   TRUST_PROXY: ${TRUST_PROXY:-1}
   DATABASE_URL_FILE: /run/secrets/app_database_url
   SESSION_SECRET_FILE: /run/secrets/session_secret

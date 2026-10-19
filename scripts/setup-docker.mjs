@@ -66,6 +66,7 @@ writeFileSync(
     'BIND_ADDRESS=127.0.0.1',
     'APP_ORIGIN=http://localhost:8080',
     'COOKIE_SECURE=false',
+    'ALLOW_INSECURE_HTTP=false',
     'PUBLIC_SCHEME=http',
     'TRUST_PROXY=1',
     '',
