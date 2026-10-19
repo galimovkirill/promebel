@@ -1,0 +1,177 @@
+import { expect, test, type Page } from '@playwright/test';
+
+type EmployeeRole =
+  'designer' | 'technologist' | 'senior_technologist' | 'claims_manager';
+
+const roleLabels: Record<'admin' | EmployeeRole, string> = {
+  admin: 'Администратор',
+  designer: 'Дизайнер',
+  technologist: 'Технолог',
+  senior_technologist: 'Старший технолог',
+  claims_manager: 'Менеджер по рекламациям',
+};
+
+const employeeRoles = Object.keys(roleLabels).filter(
+  (role): role is EmployeeRole => role !== 'admin',
+);
+
+async function login(page: Page, email: string, password: string) {
+  await page.goto('/login');
+  await page.getByLabel('Электронная почта', { exact: true }).fill(email);
+  await page.getByLabel('Пароль', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Войти', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Выйти' })).toBeVisible();
+}
+
+async function csrfToken(page: Page) {
+  const response = await page.request.get('/api/v1/auth/csrf');
+  expect(response.ok()).toBe(true);
+  return ((await response.json()) as { csrfToken: string }).csrfToken;
+}
+
+async function post(page: Page, path: string, token: string, data: unknown) {
+  const response = await page.request.post(path, {
+    headers: { 'X-CSRF-Token': token },
+    data,
+  });
+  if (response.status() !== 201)
+    throw new Error(
+      `POST ${path} returned ${response.status()}: ${await response.text()}`,
+    );
+  return response.json() as Promise<Record<string, unknown>>;
+}
+
+async function assertOrderPermissions(
+  page: Page,
+  role: 'admin' | EmployeeRole,
+  orderNumber: string,
+  contractNumber: string,
+) {
+  await page.goto('/orders');
+  await expect(page.locator('.role-tag')).toHaveText(roleLabels[role]);
+  await expect(
+    page.getByRole('cell', { name: orderNumber, exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', {
+      name: `Редактировать заказ ${contractNumber}`,
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Создать заказ', exact: true }),
+  ).toHaveCount(['admin', 'designer'].includes(role) ? 1 : 0);
+  await expect(
+    page.getByRole('button', {
+      name: `Удалить заказ ${contractNumber}`,
+      exact: true,
+    }),
+  ).toHaveCount(role === 'admin' ? 1 : 0);
+
+  await page.goto('/clients');
+  await expect(
+    page.getByRole('button', { name: 'Добавить клиента', exact: true }),
+  ).toBeVisible();
+
+  if (role === 'admin') {
+    await page.goto('/admin/users');
+    await expect(
+      page.getByRole('heading', { name: 'Пользователи', exact: true }),
+    ).toBeVisible();
+  } else {
+    await page.goto('/admin/users');
+    await expect(page).toHaveURL(/\/workspace$/);
+  }
+}
+
+test.use({ locale: 'en-US' });
+
+test('current order workflow and all five employee roles', async ({ page }) => {
+  test.setTimeout(120_000);
+  const adminEmail = process.env.E2E_ADMIN_EMAIL;
+  const adminPassword = process.env.E2E_ADMIN_PASSWORD;
+  if (!adminEmail || !adminPassword)
+    throw new Error(
+      'Provide E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD for a dedicated test database.',
+    );
+
+  await page.goto('/orders');
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+
+  await login(page, adminEmail, adminPassword);
+  const token = await csrfToken(page);
+  const suffix = Date.now();
+  const employeePassword = 'Browser-test-password-42';
+  const accounts = new Map<EmployeeRole, string>();
+
+  for (const role of employeeRoles) {
+    const email = `${role}-${suffix}@example.test`;
+    accounts.set(role, email);
+    await post(page, '/api/v1/users', token, {
+      name: `Тестовый сотрудник ${roleLabels[role]}`,
+      email,
+      password: employeePassword,
+      role,
+    });
+  }
+
+  const customer = await post(page, '/api/v1/customers', token, {
+    type: 'individual',
+    firstName: 'Анна',
+    lastName: 'Тестовая',
+    middleName: null,
+    phoneNumber: '+7 900 000-00-00',
+    email: `customer-${suffix}@example.test`,
+    passportNumber: null,
+    passportIssuedBy: null,
+  });
+  const orderNumber = `E2E-${suffix}`;
+  const contractNumber = `${orderNumber}/Р`;
+  const order = await post(page, '/api/v1/orders', token, {
+    hasFurniture: true,
+    customerId: customer.id,
+    contractNumber: orderNumber,
+    productionDays: 25,
+    productCost: '125000.50',
+    prepayment: '62500.25',
+    deliveryCost: '1250.99',
+    assemblyCost: '5000.25',
+    liftingCost: '1250.00',
+    hasInstallment: true,
+    installmentPeriod: 4,
+    mattresses: [],
+  });
+  expect(order.number).toBe(orderNumber);
+  expect(order.contractNumber).toBe(contractNumber);
+
+  await page.goto('/orders');
+  for (const column of [
+    'Номер заказа',
+    'Дата оформления',
+    'Стоимость',
+    'Оплачено',
+    'Действия',
+  ])
+    await expect(
+      page.getByRole('columnheader', { name: column, exact: true }),
+    ).toBeVisible();
+  for (const removedColumn of [
+    'Статус',
+    'Технолог',
+    'Дизайнер',
+    'Дата и время установки',
+  ])
+    await expect(
+      page.getByRole('columnheader', { name: removedColumn, exact: true }),
+    ).toHaveCount(0);
+
+  await assertOrderPermissions(page, 'admin', orderNumber, contractNumber);
+
+  for (const role of employeeRoles) {
+    await page.getByRole('button', { name: 'Выйти', exact: true }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await login(page, accounts.get(role)!, employeePassword);
+    await assertOrderPermissions(page, role, orderNumber, contractNumber);
+  }
+});

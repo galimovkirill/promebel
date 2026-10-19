@@ -115,7 +115,7 @@ To add further roles, first obtain explicit approval for the database change, th
 
 ## Verification
 
-Use the [scoped verification and deployment workflow](docs/workflow.md). Implementation progress is tracked in the [workflow optimization checklist](docs/workflow-optimization.md).
+Use the [scoped verification and deployment workflow](docs/workflow.md).
 
 For UI-only work, run `pnpm verify:ui`, inspect the screenshots, then use `pnpm deploy:ui` to build and update only the frontend. UI checks use in-memory API fixtures and require no database or backend. API/database verification and maintenance commands require explicit user approval before execution; acknowledge prior approval with `--allow-database-changes`. The flag itself does not grant permission.
 
@@ -136,11 +136,11 @@ pnpm exec playwright install chromium
 pnpm verify:local --allow-database-changes
 ```
 
-After explicit approval, the full verifier creates temporary PostgreSQL databases, applies both the standalone document and Prisma migration separately, builds each application once and runs API tests, bootstraps an admin, and exercises both roles in a fresh browser profile. It removes the temporary database cluster when finished. Use `pnpm verify:api --allow-database-changes` for backend/API checks or `pnpm verify:db --allow-database-changes` for migration/data-preservation checks. Set `PG_BIN` if PostgreSQL tools are outside `PATH`; the macOS PostgreSQL 17 installer directory is also detected. Python 3 is required only for this verification helper.
+After explicit approval, the full verifier creates temporary PostgreSQL databases, applies the standalone baseline and committed Prisma migrations separately, builds each application once, runs API tests, bootstraps an admin, and exercises the current role and order workflows in a fresh browser profile. It removes the temporary database cluster when finished. Use `pnpm verify:api --allow-database-changes` for backend/API checks or `pnpm verify:db --allow-database-changes` for migration/data-preservation checks. Set `PG_BIN` if PostgreSQL tools are outside `PATH`; the macOS PostgreSQL 17 installer directory is also detected. Python 3 is required only for this verification helper.
 
 On macOS with installed Google Chrome, the verifier automatically uses Chrome. To select an installed Chrome explicitly, use `PLAYWRIGHT_CHANNEL=chrome pnpm verify:local --allow-database-changes`; a bundled Chromium download is then unnecessary. `python3 scripts/verify-local.py --api-only --allow-database-changes` skips browser checks.
 
-The API and browser suites cover historical order migration, all six statuses, order persistence, role-specific assignments, unique contract numbers, installment suffixes, date/time and grouped price input, exact decimal validation, Russian labels and error states, as well as credentials, sessions, role restrictions, user creation, duplicate email, validation, request tokens, rate limiting and password exclusion. Browser coverage checks admin creation of both roles, immediate login, designer layout, protected navigation, session persistence on reload and logout. To run API tests independently, supply `TEST_DATABASE_URL` pointing to an already-migrated dedicated database whose name ends in `_test`.
+The API and browser suites cover the current five-role permission matrix, customer and order persistence, the contract aggregate, unique contract numbers, installments, payments, delivery details, Russian labels and error states, as well as credentials, sessions, user creation, validation, request tokens, rate limiting and password exclusion. The real-backend browser smoke test verifies the current order table and role-specific actions. To run API tests independently, supply `TEST_DATABASE_URL` pointing to an already-migrated dedicated database whose name ends in `_test`.
 
 `pnpm verify:docker --allow-database-changes` builds and exercises the complete Docker stack in an isolated Compose project. It verifies health, proxying, static assets, non-root execution, database permissions, persistent sessions after container recreation, and the same browser workflows against the production frontend. Its temporary database volume and secrets are removed afterward. Use `node scripts/verify-docker.mjs --api-only --allow-database-changes` to skip browser checks.
 

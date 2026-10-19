@@ -1,0 +1,29 @@
+# Migration history
+
+This document preserves the operational record that remains useful after the
+completed migration proposals were removed from the active documentation. The
+committed SQL files under `apps/backend/prisma/migrations` remain the
+authoritative migration definitions.
+
+The running working database was inspected read-only on 19 October 2026. Its
+Prisma ledger contained every committed migration through
+`202610190002_factory_settings_seller_details`, with no recorded rollback.
+
+| Migration                                           | Applied                    | Effect and recovery record                                                                                                                                                           |
+| --------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `202610090004_employee_roles`                       | 9 October 2026             | Added `senior_technologist` and `claims_manager`. Existing users were preserved. Backup: `backups/employee-roles-777d7h2a/database.dump`.                                            |
+| `202610100001_order_fields_removal`                 | 10 October 2026            | Removed order status, employee assignments and installation scheduling. Remaining data was verified. Backup and exported removed values: `backups/order-fields-removal-mzu98s2s/`.   |
+| `202610100002_customer_delivery_details`            | 10 October 2026            | Added nullable customer delivery fields as an intermediate model. Backup: `backups/customer-delivery-details-6m5n7465/`.                                                             |
+| `202610100003_order_date_lifting_customer_passport` | 10 October 2026            | Added the Moscow order date, lifting cost and optional customer passport fields. Backup and manifest: `backups/order-date-lifting-passport-rs992we4/`.                               |
+| `202610100004_factory_settings`                     | 10 October 2026            | Added the singleton factory-settings record and optimistic versioning. Existing users, customers and orders were verified unchanged.                                                 |
+| `202610100005_order_delivery_details`               | Applied by 19 October 2026 | Copied delivery fields from linked customers into orders and removed them from customers. The code, disposable verification and working database now agree on the order-owned model. |
+
+Later migrations add customer email, lifting and prepayment settings,
+installment limits and calculations, UUID hardening, the order/contract
+aggregate, legal entities, contract cleanup and documents, production duration,
+and seller details. See the migration SQL, [orders](../orders.md),
+[settings](../settings.md), and the current
+[contract aggregate design](../proposals/order-contract-aggregate.md).
+
+Backups are intentionally gitignored and must not be treated as disposable
+build artifacts. Their presence in a particular checkout is not guaranteed.

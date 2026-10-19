@@ -4,7 +4,7 @@
 
 Document generation supports seven independent templates: mandatory, standard furniture, installment furniture, mattress, individual services, legal-entity furniture and legal-entity services. `ОБЯЗАТЕЛЬНО К ЛЮБОМУ ДОГОВОРУ` is a separate versioned document and is never embedded in another contract. It uses the furniture contract as its base when one exists, otherwise the order's services contract. Administrators and designers can generate a document by choosing it from the order's download list; every authenticated employee can download a current stored PDF. Main and mandatory documents have independent revision sequences. Editable sources are stored in `apps/backend/templates`: the backend reads the selected DOCX, replaces `{{ placeholder }}` values, and converts the populated document to PDF with LibreOffice Writer. Template changes affect only PDFs generated afterwards; previous immutable revisions remain unchanged. Material order edits make both document variants current only after an administrator or designer generates new revisions.
 
-Статус, назначения сотрудников и дата/время установки удалены из интерфейса, API и рабочей БД согласованной миграцией 10.10.2026. Точный SQL, проверки и сведения о резервной копии — в [описании миграции](proposals/order-fields-removal.md).
+Статус, назначения сотрудников и дата/время установки удалены из интерфейса, API и рабочей БД согласованной миграцией 10.10.2026. Точный SQL хранится в файле миграции, а сведения о применении и резервной копии — в [журнале миграций](history/migrations.md).
 
 ## Интерфейс и права
 
@@ -56,8 +56,8 @@ Document generation supports seven independent templates: mandatory, standard fu
 `202610100005_order_delivery_details` копирует текущие сведения клиента в каждый
 связанный заказ, затем удаляет эти поля клиента. У заказов без клиента остаются
 NULL. PATCH без полей доставки сохраняет их; явный NULL очищает. Реализация и
-проверки во временных базах согласованы, применение к рабочей БД и развёртывание
-не выполнялись. См. [описание переноса](proposals/order-delivery-details.md).
+проверки во временных базах были согласованы и выполнены. Миграция применена к
+рабочей БД; её журнал проверен чтением 19.10.2026. См. [описание переноса](proposals/order-delivery-details.md) и [журнал миграций](history/migrations.md).
 
 ## Редактирование и удаление
 
@@ -85,7 +85,7 @@ NULL. PATCH без полей доставки сохраняет их; явны
 
 Installment orders require `installmentPeriod` from 2 through 8 months. The server calculates and stores `installmentSum = productCost - prepayment` and `installmentMonthlyPayment = installmentSum / installmentPeriod` in the furniture contract's installment plan, rounding the monthly payment half-up to kopecks. The installment sum must not exceed `factory_settings.installment_max_value`; a zero setting disables this upper limit. Database constraints verify both calculations. Regular furniture contracts have no installment plan.
 
-POST без новых полей получает текущую московскую дату, срок изготовления 25 рабочих дней и подъём 0. PATCH без `orderDate`/`productionDays`/`liftingCost` сохраняет их. Невозможные даты, дата со временем, NULL и срок изготовления вне диапазона 1–365 отклоняются. Согласованная миграция `202610100003_order_date_lifting_customer_passport` старым заказам устанавливает дату из `created_at` по Москве и подъём 0, клиентам добавляет nullable паспортные поля. См. [предложение и результаты](proposals/order-date-lifting-customer-passport.md).
+POST без новых полей получает текущую московскую дату, срок изготовления 25 рабочих дней и подъём 0. PATCH без `orderDate`/`productionDays`/`liftingCost` сохраняет их. Невозможные даты, дата со временем, NULL и срок изготовления вне диапазона 1–365 отклоняются. Миграция `202610100003_order_date_lifting_customer_passport` старым заказам устанавливает дату из `created_at` по Москве и подъём 0, клиентам добавляет nullable паспортные поля. См. [журнал миграций](history/migrations.md).
 
 Связь `orders.customer_id` необязательна. API возвращает `customer` или NULL; `customerId` назначает заказчика, явный NULL снимает выбор, отсутствие поля при редактировании сохраняет связь. Сервер проверяет существование заказчика. Идентификаторы заказов и заказчиков хранятся как нативные UUID PostgreSQL. Мебельный договор необязателен; если он выбран, его номер и стоимость изделия обязательны. Договор услуг создаётся для каждого заказа.
 

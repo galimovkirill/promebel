@@ -442,6 +442,7 @@ test('admin regenerates an edited furniture contract from the download list', as
   await contractsDialog
     .getByRole('button', {
       name: `Скачать договор ${api.orders[0].number}`,
+      exact: true,
     })
     .click();
   await download;
