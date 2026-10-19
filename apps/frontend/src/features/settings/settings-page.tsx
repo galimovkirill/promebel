@@ -16,6 +16,18 @@ const fields = [
   { name: 'assemblyPercent', label: 'Процент стоимости сборки' },
   { name: 'liftingPercent', label: 'Процент стоимости подъёма' },
 ] as const;
+const sellerFields = [
+  {
+    name: 'sellerLegalName',
+    label: 'Юридическое наименование продавца',
+    message: 'Укажите юридическое наименование продавца.',
+  },
+  {
+    name: 'sellerDirectorName',
+    label: 'ФИО генерального директора',
+    message: 'Укажите ФИО генерального директора.',
+  },
+] as const;
 const installmentMaxValueName = 'installmentMaxValue';
 
 function SettingsForm({
@@ -44,6 +56,9 @@ function SettingsForm({
               name,
               values[name].trim().replace(',', '.'),
             ]),
+          ),
+          ...Object.fromEntries(
+            sellerFields.map(({ name }) => [name, values[name].trim()]),
           ),
           installmentMaxValue: values.installmentMaxValue,
           version: settings.version,
@@ -94,6 +109,7 @@ function SettingsForm({
         form={form}
         layout="vertical"
         initialValues={Object.fromEntries([
+          ...sellerFields.map(({ name }) => [name, settings[name]]),
           ...fields.map(({ name }) => [
             name,
             settings[name]?.replace('.', ',') ?? '',
@@ -104,6 +120,22 @@ function SettingsForm({
         disabled={saving || reloading}
         requiredMark={false}
       >
+        {sellerFields.map(({ name, label, message }) => (
+          <Form.Item
+            key={name}
+            name={name}
+            label={label}
+            rules={[
+              { required: true, whitespace: true, message },
+              {
+                max: 255,
+                message: 'Введите не более 255 символов.',
+              },
+            ]}
+          >
+            <Input maxLength={255} autoComplete="off" />
+          </Form.Item>
+        ))}
         {fields.map(({ name, label }) => (
           <Form.Item
             key={name}
@@ -187,8 +219,8 @@ export function SettingsPage() {
           <span className="eyebrow">УПРАВЛЕНИЕ ФАБРИКОЙ</span>
           <Typography.Title level={1}>Настройки фабрики</Typography.Title>
           <Typography.Paragraph type="secondary">
-            Общие проценты предоплаты, сборки и подъёма, а также максимальная
-            сумма рассрочки.
+            Реквизиты продавца для договоров, общие проценты предоплаты, сборки
+            и подъёма, а также максимальная сумма рассрочки.
           </Typography.Paragraph>
         </div>
       </div>

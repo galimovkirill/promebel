@@ -31,6 +31,8 @@ test('factory settings: singleton, admin permissions, precise percentages and co
     where: { id: 1 },
   });
   const input = {
+    sellerLegalName: 'ООО «Новая мебель»',
+    sellerDirectorName: 'Иванов Иван Иванович',
     prepaymentPercent: '70.25',
     installmentPrepaymentPercent: '50.10',
     assemblyPercent: '8.75',
@@ -73,6 +75,8 @@ test('factory settings: singleton, admin permissions, precise percentages and co
       async () => {
         assert.equal(await prisma.factorySettings.count(), 1);
         assert.equal(original.prepaymentPercent, null);
+        assert.equal(original.sellerLegalName, 'ООО «НАИМЕНОВАНИЕ ПРОДАВЦА»');
+        assert.equal(original.sellerDirectorName, 'ФИО РУКОВОДИТЕЛЯ');
         assert.equal(original.installmentPrepaymentPercent, null);
         assert.equal(original.assemblyPercent, null);
         assert.equal(original.liftingPercent.toFixed(2), '1.00');
@@ -80,6 +84,8 @@ test('factory settings: singleton, admin permissions, precise percentages and co
         assert.equal(original.version, 0);
         const read = (await agents.admin.get(path).expect(200)).body;
         assert.deepEqual(read, {
+          sellerLegalName: 'ООО «НАИМЕНОВАНИЕ ПРОДАВЦА»',
+          sellerDirectorName: 'ФИО РУКОВОДИТЕЛЯ',
           prepaymentPercent: null,
           installmentPrepaymentPercent: null,
           assemblyPercent: null,
@@ -135,6 +141,10 @@ test('factory settings: singleton, admin permissions, precise percentages and co
     await t.test(
       'invalid percentages and incomplete payloads leave every value unchanged',
       async () => {
+        for (const field of ['sellerLegalName', 'sellerDirectorName']) {
+          for (const invalid of [null, undefined, 10, '', ' ', 'x'.repeat(256)])
+            await update('admin', { ...input, [field]: invalid }).expect(400);
+        }
         for (const field of [
           'prepaymentPercent',
           'installmentPrepaymentPercent',
@@ -193,6 +203,8 @@ test('factory settings: singleton, admin permissions, precise percentages and co
       'decimal strings persist exactly, with 0 and 100 allowed',
       async () => {
         const updated = (await update('admin', input).expect(200)).body;
+        assert.equal(updated.sellerLegalName, 'ООО «Новая мебель»');
+        assert.equal(updated.sellerDirectorName, 'Иванов Иван Иванович');
         assert.equal(updated.prepaymentPercent, '70.25');
         assert.equal(updated.installmentPrepaymentPercent, '50.10');
         assert.equal(updated.assemblyPercent, '8.75');
@@ -288,6 +300,8 @@ test('factory settings: singleton, admin permissions, precise percentages and co
     await prisma.factorySettings.update({
       where: { id: 1 },
       data: {
+        sellerLegalName: original.sellerLegalName,
+        sellerDirectorName: original.sellerDirectorName,
         prepaymentPercent: original.prepaymentPercent,
         installmentPrepaymentPercent: original.installmentPrepaymentPercent,
         assemblyPercent: original.assemblyPercent,

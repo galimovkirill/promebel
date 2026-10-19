@@ -805,8 +805,11 @@ test('order migration preserves historical data', async () => {
       ],
     );
     assert.equal(
-      (await client.query('SELECT count(*)::int AS count FROM service_contract_lines'))
-        .rows[0].count,
+      (
+        await client.query(
+          'SELECT count(*)::int AS count FROM service_contract_lines',
+        )
+      ).rows[0].count,
       6,
     );
     assert.deepEqual(
@@ -895,10 +898,51 @@ test('order migration preserves historical data', async () => {
       ],
     );
     assert.equal(
-      (await client.query('SELECT count(*)::int AS count FROM contracts')).rows[0]
-        .count,
+      (await client.query('SELECT count(*)::int AS count FROM contracts'))
+        .rows[0].count,
       4,
     );
+
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202610190001_order_production_days/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    const migratedProductionDays = (
+      await client.query('SELECT id, production_days FROM orders')
+    ).rows;
+    assert.equal(migratedProductionDays.length, 2);
+    assert.deepEqual(
+      new Set(migratedProductionDays.map((row) => row.id)),
+      new Set([regularId, installmentId]),
+    );
+    assert.ok(
+      migratedProductionDays.every((row) => row.production_days === 25),
+    );
+    assert.equal(
+      (
+        await client.query(
+          `INSERT INTO orders (id, number)
+           VALUES ($1, $2)
+           RETURNING production_days`,
+          ['00000000-0000-4000-8000-000000000099', 'Срок-по-умолчанию'],
+        )
+      ).rows[0].production_days,
+      25,
+    );
+    for (const invalid of [0, 366]) {
+      await assert.rejects(
+        client.query('UPDATE orders SET production_days=$1 WHERE id=$2', [
+          invalid,
+          regularId,
+        ]),
+        (err) => err.code === '23514',
+      );
+    }
   } finally {
     await client.query('ROLLBACK');
     await client.query('SET search_path TO public');

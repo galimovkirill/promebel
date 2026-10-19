@@ -27,6 +27,8 @@ test('all employees read factory settings; only admins edit them', async () => {
     'claims_manager',
   ];
   let settings = {
+    sellerLegalName: 'ООО «Новая мебель»',
+    sellerDirectorName: 'Иванов Иван Иванович',
     prepaymentPercent: new Prisma.Decimal('70.25'),
     installmentPrepaymentPercent: new Prisma.Decimal('50.00'),
     assemblyPercent: new Prisma.Decimal('8.75'),
@@ -38,6 +40,8 @@ test('all employees read factory settings; only admins edit them', async () => {
   let reads = 0;
   let writes = 0;
   const publicSettings = () => ({
+    sellerLegalName: settings.sellerLegalName,
+    sellerDirectorName: settings.sellerDirectorName,
     prepaymentPercent: settings.prepaymentPercent?.toFixed(2) ?? null,
     installmentPrepaymentPercent:
       settings.installmentPrepaymentPercent?.toFixed(2) ?? null,
@@ -76,6 +80,8 @@ test('all employees read factory settings; only admins edit them', async () => {
         assert.deepEqual(where, { id: 1, version: settings.version });
         writes++;
         settings = {
+          sellerLegalName: data.sellerLegalName,
+          sellerDirectorName: data.sellerDirectorName,
           prepaymentPercent: new Prisma.Decimal(data.prepaymentPercent),
           installmentPrepaymentPercent: new Prisma.Decimal(
             data.installmentPrepaymentPercent,
@@ -113,6 +119,8 @@ test('all employees read factory settings; only admins edit them', async () => {
     const fullPath = '/api/v1/factory-settings';
     const liftingPath = '/api/v1/factory-settings/lifting-percent';
     const input = {
+      sellerLegalName: 'ООО «Мебель для дома»',
+      sellerDirectorName: 'Петров Пётр Петрович',
       prepaymentPercent: '75.00',
       installmentPrepaymentPercent: '55.00',
       assemblyPercent: '9.25',

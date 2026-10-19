@@ -187,8 +187,17 @@ export class DocumentsService {
     documentKind: 'main' | 'mandatory',
   ) {
     const contract = await this.getSupportedContract(contractId);
+    const settings = await this.prisma.factorySettings.findUnique({
+      where: { id: 1 },
+      select: { sellerLegalName: true, sellerDirectorName: true },
+    });
+    if (!settings) throw new NotFoundException('Настройки фабрики не найдены.');
     const storedCustomer = persistedCustomerSnapshot(contract);
-    const seller = sellerSnapshot(contract);
+    const seller = {
+      ...sellerSnapshot(contract),
+      legalName: settings.sellerLegalName,
+      directorName: settings.sellerDirectorName,
+    };
     const legal = objectValue(storedCustomer).type === 'legalEntity';
     let rendered: Awaited<ReturnType<typeof renderFurnitureContract>>;
     if (documentKind === 'mandatory') {
@@ -240,6 +249,7 @@ export class DocumentsService {
       rendered = await renderMattressContract({
         number: contract.number,
         contractDate: contract.contractDate,
+        productionDays: contract.order.productionDays,
         totalAmount: contract.totalAmount.toFixed(2),
         prepayment: contract.requiredPrepayment.toFixed(2),
         balance: contract.totalAmount
@@ -258,6 +268,7 @@ export class DocumentsService {
       const base = {
         number: contract.number,
         contractDate: contract.contractDate,
+        productionDays: contract.order.productionDays,
         totalAmount: contract.totalAmount.toFixed(2),
         prepayment: contract.requiredPrepayment.toFixed(2),
         balance: contract.totalAmount

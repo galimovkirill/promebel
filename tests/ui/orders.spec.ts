@@ -1283,7 +1283,7 @@ test('list failures show Russian recovery actions', async ({ page, api }) => {
   ).toBeVisible();
 });
 
-test('order date uses Moscow today, remains editable and lifting is separate from services', async ({
+test('order date and production days remain editable and lifting is separate from services', async ({
   page,
   api,
 }, info) => {
@@ -1297,12 +1297,20 @@ test('order date uses Moscow today, remains editable and lifting is separate fro
   const form = page.getByRole('dialog', { name: 'Создать заказ', exact: true });
   await selectOrderTab(form);
   const date = form.getByLabel('Дата оформления', { exact: true });
+  const productionDays = form.getByLabel('Срок изготовления, рабочих дней', {
+    exact: true,
+  });
   await expect(date).toHaveValue('10.10.2026');
+  await expect(productionDays).toHaveValue('25');
+  await productionDays.fill('0');
+  await productionDays.press('Tab');
+  await expect(productionDays).toHaveValue('1');
   await expect(
     form.getByLabel('Стоимость подъёма', { exact: true }),
   ).toHaveValue('');
   await date.fill('01.09.2026');
   await date.press('Enter');
+  await productionDays.fill('35');
   await form.getByLabel('Номер договора', { exact: true }).fill('НШ3001');
   await form.getByLabel('Стоимость изделия', { exact: true }).fill('500000');
   await form.getByLabel('Стоимость доставки', { exact: true }).fill('1000');
@@ -1328,6 +1336,7 @@ test('order date uses Moscow today, remains editable and lifting is separate fro
   await expect(form).not.toBeVisible();
   expect(api.mutations[0].body).toMatchObject({
     orderDate: '2026-09-01',
+    productionDays: 35,
     liftingCost: '5000.25',
   });
   expect(api.orders[0].servicesCost).toBe('3000.00');
@@ -1353,10 +1362,16 @@ test('order date uses Moscow today, remains editable and lifting is separate fro
     '01.09.2026',
   );
   await expect(
+    edit.getByLabel('Срок изготовления, рабочих дней', { exact: true }),
+  ).toHaveValue('35');
+  await expect(
     edit.getByLabel('Стоимость подъёма', { exact: true }),
   ).toHaveValue('5.000,25');
   await edit.getByLabel('Дата оформления', { exact: true }).fill('02.09.2026');
   await edit.getByLabel('Дата оформления', { exact: true }).press('Enter');
+  await edit
+    .getByLabel('Срок изготовления, рабочих дней', { exact: true })
+    .fill('40');
   await edit.getByLabel('Стоимость подъёма', { exact: true }).fill('0,20');
   await edit
     .getByRole('button', { name: 'Сохранить изменения', exact: true })
@@ -1364,6 +1379,7 @@ test('order date uses Moscow today, remains editable and lifting is separate fro
   await expect(edit).not.toBeVisible();
   expect(api.orders[0]).toMatchObject({
     orderDate: '2026-09-02',
+    productionDays: 40,
     liftingCost: '0.20',
     servicesCost: '3000.00',
   });
@@ -1372,4 +1388,5 @@ test('order date uses Moscow today, remains editable and lifting is separate fro
     .click();
   await selectOrderTab(form);
   await expect(date).toHaveValue('10.10.2026');
+  await expect(productionDays).toHaveValue('25');
 });

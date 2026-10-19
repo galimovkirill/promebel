@@ -72,6 +72,12 @@ test('employees manage orders; only administrators may delete', async (t) => {
   const users = {};
   const ids = [];
   const customerIds = [];
+  const originalSellerSettings = await prisma.factorySettings.findUniqueOrThrow(
+    {
+      where: { id: 1 },
+      select: { sellerLegalName: true, sellerDirectorName: true },
+    },
+  );
   const roles = [
     'admin',
     'designer',
@@ -165,6 +171,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
         assert.equal(response.body.servicesCost, '6251.24');
         assert.equal(response.body.version, 0);
         assert.equal(response.body.deliveryCost, '1250.99');
+        assert.equal(response.body.productionDays, 25);
         const stored = await prisma.order.findUnique({
           where: { id: response.body.id },
           include: {
@@ -304,6 +311,13 @@ test('employees manage orders; only administrators may delete', async (t) => {
           '0.00',
         );
 
+        await prisma.factorySettings.update({
+          where: { id: 1 },
+          data: {
+            sellerLegalName: 'ООО «Продавец из настроек»',
+            sellerDirectorName: 'Сидоров Сидор Сидорович',
+          },
+        });
         await agents.technologist
           .post(`/api/v1/contracts/${furniture.id}/documents`)
           .set('X-CSRF-Token', agents.technologist.token)
@@ -317,6 +331,18 @@ test('employees manage orders; only administrators may delete', async (t) => {
         assert.match(
           document.body.templateVersion,
           /^furniture-docx-v1-[0-9a-f]{12}$/,
+        );
+        const generatedContract = await prisma.contract.findUniqueOrThrow({
+          where: { id: furniture.id },
+          select: { sellerSnapshot: true },
+        });
+        assert.equal(
+          generatedContract.sellerSnapshot.legalName,
+          'ООО «Продавец из настроек»',
+        );
+        assert.equal(
+          generatedContract.sellerSnapshot.directorName,
+          'Сидоров Сидор Сидорович',
         );
         const servicesDocument = await agents.designer
           .post(`/api/v1/contracts/${services.id}/documents`)
@@ -426,10 +452,10 @@ test('employees manage orders; only administrators may delete', async (t) => {
         const edited = await update('admin', response.body.id, {
           ...input,
           contractNumber: response.body.number,
-          productCost: '125001.00',
+          productionDays: 35,
           version: mattressAdded.body.version,
         }).expect(200);
-        assert.equal(edited.body.productCost, '125001.00');
+        assert.equal(edited.body.productionDays, 35);
         const editedFurniture = edited.body.contracts.find(
           (contract) => contract.id === furniture.id,
         );
@@ -1538,16 +1564,18 @@ test('employees manage orders; only administrators may delete', async (t) => {
       },
     );
     await t.test(
-      'order dates and lifting prices persist independently and old PATCH preserves them',
+      'order dates, production days and lifting prices persist independently and old PATCH preserves them',
       async () => {
         const created = await create('designer', {
           ...input,
           contractNumber: `Дата-${suffix}`,
           orderDate: '2024-02-29',
+          productionDays: 35,
           liftingCost: '5000.10',
         }).expect(201);
         ids.push(created.body.id);
         assert.equal(created.body.orderDate, '2024-02-29');
+        assert.equal(created.body.productionDays, 35);
         assert.equal(created.body.liftingCost, '5000.10');
         assert.equal(created.body.servicesCost, '6251.24');
         const stored = await prisma.order.findUnique({
@@ -1563,15 +1591,18 @@ test('employees manage orders; only administrators may delete', async (t) => {
           version: 0,
         }).expect(200);
         assert.equal(preserved.body.orderDate, '2024-02-29');
+        assert.equal(preserved.body.productionDays, 35);
         assert.equal(preserved.body.liftingCost, '5000.10');
         const edited = await update('admin', created.body.id, {
           ...input,
           contractNumber: created.body.contractNumber,
           version: 1,
           orderDate: '2026-10-01',
+          productionDays: 40,
           liftingCost: '0.20',
         }).expect(200);
         assert.equal(edited.body.orderDate, '2026-10-01');
+        assert.equal(edited.body.productionDays, 40);
         assert.equal(edited.body.liftingCost, '0.20');
         assert.equal(edited.body.servicesCost, '6251.24');
         assert.equal(edited.body.createdAt, created.body.createdAt);
@@ -1617,6 +1648,10 @@ test('employees manage orders; only administrators may delete', async (t) => {
           { orderDate: '01.10.2026' },
           { orderDate: '0000-01-01' },
           { orderDate: null },
+          { productionDays: null },
+          { productionDays: 0 },
+          { productionDays: 1.5 },
+          { productionDays: 366 },
           { liftingCost: null },
           { liftingCost: -1 },
           { liftingCost: '-1' },
@@ -1824,6 +1859,10 @@ test('employees manage orders; only administrators may delete', async (t) => {
       },
     );
   } finally {
+    await prisma.factorySettings.update({
+      where: { id: 1 },
+      data: originalSellerSettings,
+    });
     await prisma.order.deleteMany({ where: { id: { in: ids } } });
     await prisma.customer.deleteMany({ where: { id: { in: customerIds } } });
     await prisma.user.deleteMany({

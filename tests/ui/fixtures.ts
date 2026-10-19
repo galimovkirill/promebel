@@ -53,6 +53,7 @@ export const fixtureOrder: Order = {
   createdAt: '2026-10-09T00:00:00.000Z',
   updatedAt: '2026-10-09T00:00:00.000Z',
   orderDate: '2026-10-09',
+  productionDays: 25,
   liftingCost: '0.00',
   totalCost: '131251.74',
   paidAmount: '0.00',
@@ -131,6 +132,8 @@ export const fixtureOrder: Order = {
 export class MockCrm {
   role: Role = 'admin';
   settings: FactorySettings = {
+    sellerLegalName: 'ООО «НАИМЕНОВАНИЕ ПРОДАВЦА»',
+    sellerDirectorName: 'ФИО РУКОВОДИТЕЛЯ',
     prepaymentPercent: '70.00',
     installmentPrepaymentPercent: '50.00',
     assemblyPercent: null,
@@ -328,6 +331,8 @@ export const test = base.extend<{ api: MockCrm }>({
               });
             api.mutations.push({ method, path, body });
             api.settings = {
+              sellerLegalName: body.sellerLegalName,
+              sellerDirectorName: body.sellerDirectorName,
               prepaymentPercent: Number(body.prepaymentPercent).toFixed(2),
               installmentPrepaymentPercent: Number(
                 body.installmentPrepaymentPercent,

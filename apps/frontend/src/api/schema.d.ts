@@ -516,6 +516,7 @@ export interface components {
             liftingCost: string;
             /** Format: date */
             orderDate: string;
+            productionDays: number;
             customer: components["schemas"]["CustomerDto"] | null;
             id: string;
             number: string;
@@ -570,6 +571,11 @@ export interface components {
              * @description Order date, defaults to the current calendar date in Europe/Moscow.
              */
             orderDate?: string;
+            /**
+             * @description Production period in working days.
+             * @default 25
+             */
+            productionDays: number;
             customerId?: string | null;
             contractNumber: string;
             /** @example 125000.50 */
@@ -619,6 +625,8 @@ export interface components {
             /** @default [] */
             mattresses: components["schemas"]["MattressInputDto"][];
             liftingCost?: string;
+            /** @description Production period in working days. */
+            productionDays?: number;
             version: number;
         };
         ContractPaymentDto: {
@@ -655,6 +663,8 @@ export interface components {
             note?: string;
         };
         FactorySettingsDto: {
+            sellerLegalName: string;
+            sellerDirectorName: string;
             prepaymentPercent: string | null;
             installmentPrepaymentPercent: string | null;
             assemblyPercent: string | null;
@@ -671,6 +681,10 @@ export interface components {
             liftingPercent: string;
         };
         UpdateFactorySettingsDto: {
+            /** @example ООО «Мебельная фабрика» */
+            sellerLegalName: string;
+            /** @example Иванов Иван Иванович */
+            sellerDirectorName: string;
             /**
              * @description Процент от 0 до 100 включительно.
              * @example 70.00

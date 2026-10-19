@@ -1741,6 +1741,11 @@
             "type": "string",
             "format": "date"
           },
+          "productionDays": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 365
+          },
           "customer": {
             "nullable": true,
             "type": "object",
@@ -1826,6 +1831,7 @@
           "elevator",
           "liftingCost",
           "orderDate",
+          "productionDays",
           "customer",
           "id",
           "number",
@@ -1955,6 +1961,13 @@
             "type": "string",
             "format": "date",
             "description": "Order date, defaults to the current calendar date in Europe/Moscow."
+          },
+          "productionDays": {
+            "type": "number",
+            "default": 25,
+            "minimum": 1,
+            "maximum": 365,
+            "description": "Production period in working days."
           },
           "customerId": {
             "type": "string",
@@ -2097,6 +2110,12 @@
             "type": "string",
             "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
           },
+          "productionDays": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "Production period in working days."
+          },
           "version": {
             "type": "number",
             "minimum": 0,
@@ -2237,6 +2256,12 @@
       "FactorySettingsDto": {
         "type": "object",
         "properties": {
+          "sellerLegalName": {
+            "type": "string"
+          },
+          "sellerDirectorName": {
+            "type": "string"
+          },
           "prepaymentPercent": {
             "type": "string",
             "nullable": true
@@ -2264,6 +2289,8 @@
           }
         },
         "required": [
+          "sellerLegalName",
+          "sellerDirectorName",
           "prepaymentPercent",
           "installmentPrepaymentPercent",
           "assemblyPercent",
@@ -2299,6 +2326,16 @@
       "UpdateFactorySettingsDto": {
         "type": "object",
         "properties": {
+          "sellerLegalName": {
+            "type": "string",
+            "maxLength": 255,
+            "example": "ООО «Мебельная фабрика»"
+          },
+          "sellerDirectorName": {
+            "type": "string",
+            "maxLength": 255,
+            "example": "Иванов Иван Иванович"
+          },
           "prepaymentPercent": {
             "type": "string",
             "pattern": "^\\d{1,3}(\\.\\d{1,2})?$",
@@ -2336,6 +2373,8 @@
           }
         },
         "required": [
+          "sellerLegalName",
+          "sellerDirectorName",
           "prepaymentPercent",
           "installmentPrepaymentPercent",
           "assemblyPercent",

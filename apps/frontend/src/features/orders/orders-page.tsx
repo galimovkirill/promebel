@@ -291,6 +291,7 @@ export function OrdersPage() {
       assemblyCost: order.assemblyCost,
       liftingCost: order.liftingCost,
       orderDate: dayjs(order.orderDate),
+      productionDays: order.productionDays,
       address: order.address,
       floor: order.floor,
       elevator: order.elevator,
@@ -515,6 +516,7 @@ export function OrdersPage() {
               form.resetFields();
               form.setFieldsValue({
                 orderDate: currentOrderDate(),
+                productionDays: 25,
                 hasFurniture: true,
                 liftingCost: '0',
               });
@@ -674,6 +676,7 @@ export function OrdersPage() {
             hasFurniture: true,
             liftingCost: '0',
             orderDate: currentOrderDate(),
+            productionDays: 25,
           }}
           disabled={pending}
         >
@@ -852,6 +855,34 @@ export function OrdersPage() {
                         }
                       />
                     </Form.Item>
+                    {hasFurniture && (
+                      <Form.Item
+                        name="productionDays"
+                        label="Срок изготовления, рабочих дней"
+                        rules={[
+                          {
+                            required: true,
+                            message: 'Укажите срок изготовления.',
+                          },
+                          {
+                            type: 'integer',
+                            min: 1,
+                            max: 365,
+                            message:
+                              'Срок изготовления должен быть от 1 до 365 рабочих дней.',
+                          },
+                        ]}
+                      >
+                        <InputNumber
+                          min={1}
+                          max={365}
+                          controls={false}
+                          decimalSeparator=","
+                          placeholder="Например, 25"
+                          style={{ width: '100%' }}
+                        />
+                      </Form.Item>
+                    )}
                     {hasFurniture && (
                       <Form.Item
                         name="productCost"

@@ -15,6 +15,8 @@ import type {
 
 function publicSettings(settings: FactorySettings): FactorySettingsDto {
   return {
+    sellerLegalName: settings.sellerLegalName,
+    sellerDirectorName: settings.sellerDirectorName,
     prepaymentPercent: settings.prepaymentPercent?.toFixed(2) ?? null,
     installmentPrepaymentPercent:
       settings.installmentPrepaymentPercent?.toFixed(2) ?? null,
@@ -70,6 +72,8 @@ export class SettingsService {
       const settings = await this.prisma.factorySettings.update({
         where: { id: 1, version: input.version },
         data: {
+          sellerLegalName: input.sellerLegalName,
+          sellerDirectorName: input.sellerDirectorName,
           prepaymentPercent: input.prepaymentPercent,
           installmentPrepaymentPercent: input.installmentPrepaymentPercent,
           assemblyPercent: input.assemblyPercent,

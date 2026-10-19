@@ -1,6 +1,14 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsInt, IsString, Matches, Max, Min } from 'class-validator';
+import {
+  IsInt,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 
 const percentPattern = '^\\d{1,3}(\\.\\d{1,2})?$';
 const moneyPattern = '^\\d{1,10}(\\.\\d{1,2})?$';
@@ -8,6 +16,28 @@ const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
 export class UpdateFactorySettingsDto {
+  @ApiProperty({
+    type: String,
+    maxLength: 255,
+    example: 'ООО «Мебельная фабрика»',
+  })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(255)
+  sellerLegalName!: string;
+
+  @ApiProperty({
+    type: String,
+    maxLength: 255,
+    example: 'Иванов Иван Иванович',
+  })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(255)
+  sellerDirectorName!: string;
+
   @ApiProperty({
     type: String,
     pattern: percentPattern,
@@ -71,6 +101,8 @@ export class UpdateFactorySettingsDto {
 }
 
 export class FactorySettingsDto {
+  @ApiProperty({ type: String }) sellerLegalName!: string;
+  @ApiProperty({ type: String }) sellerDirectorName!: string;
   @ApiProperty({ type: String, nullable: true }) prepaymentPercent!:
     string | null;
   @ApiProperty({ type: String, nullable: true }) installmentPrepaymentPercent!:

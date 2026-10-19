@@ -45,6 +45,7 @@ export type LegalContractPartySnapshot = {
 export type FurnitureContractRenderData = {
   number: string;
   contractDate: Date;
+  productionDays: number;
   totalAmount: string;
   prepayment: string;
   balance: string;
@@ -187,7 +188,6 @@ function commonValues(data: {
   return {
     contract_number: data.number,
     contract_date: formatDate(data.contractDate),
-    production_days: '25',
     total_amount: formatMoney(data.totalAmount),
     seller_legal_name: data.seller.legalName,
     seller_director_name: data.seller.directorName,
@@ -200,6 +200,19 @@ function commonValues(data: {
     seller_bank_name: data.seller.bankName,
     seller_legal_address: data.seller.legalAddress,
     seller_phone_numbers: data.seller.phoneNumbers,
+  };
+}
+
+function furnitureValues(data: {
+  number: string;
+  contractDate: Date;
+  productionDays: number;
+  totalAmount: string;
+  seller: SellerSnapshot;
+}) {
+  return {
+    ...commonValues(data),
+    production_days: String(data.productionDays),
   };
 }
 
@@ -270,7 +283,7 @@ export async function renderFurnitureContract(
   const templateHash = createHash('sha256').update(template).digest('hex');
   const templateVersion = `furniture-docx-v1-${templateHash.slice(0, 12)}`;
   const docx = renderDocx(template, {
-    ...commonValues(data),
+    ...furnitureValues(data),
     prepayment: formatMoney(data.prepayment),
     balance: formatMoney(data.balance),
     ...individualCustomerValues(data.customer),
@@ -300,7 +313,7 @@ export function renderLegalFurnitureContract(
     'legal-furniture-contract.docx',
     'legal-furniture-docx-v1',
     {
-      ...commonValues(data),
+      ...furnitureValues(data),
       ...legalCustomerValues(data.customer),
       customer_display_name: data.customer.legalName,
       prepayment: formatMoney(data.prepayment),
@@ -335,7 +348,7 @@ export function renderInstallmentFurnitureContract(
     'installment-furniture-contract.docx',
     'installment-furniture-docx-v1',
     {
-      ...commonValues(data),
+      ...furnitureValues(data),
       ...individualCustomerValues(data.customer),
       base_contract_number: data.baseNumber,
       prepayment: formatMoney(data.prepayment),

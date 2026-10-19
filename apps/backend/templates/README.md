@@ -8,6 +8,10 @@ the Docker development stack, saved template changes are therefore used by the
 next generation request without rebuilding the image. Already generated PDF
 revisions remain unchanged.
 
+`production_days` is stored on the order and defaults to 25 working days. The
+standard, installment, and legal-entity furniture templates use that saved
+value when a new PDF revision is generated.
+
 Available runtime templates:
 
 - `furniture-contract.docx` — `Договор`;

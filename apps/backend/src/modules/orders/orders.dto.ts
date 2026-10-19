@@ -129,6 +129,19 @@ export class CreateOrderDto {
   orderDate?: string;
 
   @ApiProperty({
+    type: Number,
+    required: false,
+    default: 25,
+    minimum: 1,
+    maximum: 365,
+    description: 'Production period in working days.',
+  })
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  productionDays = 25;
+
+  @ApiProperty({
     type: String,
     required: false,
     nullable: true,
@@ -232,6 +245,7 @@ export class ListOrdersDto extends ListUsersDto {}
 
 export class UpdateOrderDto extends OmitType(CreateOrderDto, [
   'liftingCost',
+  'productionDays',
 ] as const) {
   @ApiProperty({
     type: String,
@@ -242,6 +256,20 @@ export class UpdateOrderDto extends OmitType(CreateOrderDto, [
   @IsString()
   @Matches(/^\d{1,10}(\.\d{1,2})?$/)
   liftingCost?: string;
+
+  @ApiProperty({
+    type: Number,
+    required: false,
+    minimum: 1,
+    maximum: 365,
+    description: 'Production period in working days.',
+  })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  productionDays?: number;
+
   @ApiProperty({ type: Number, minimum: 0, maximum: 2147483646 })
   @IsInt()
   @Min(0)
@@ -256,6 +284,8 @@ export class OrderDto {
   elevator!: (typeof ELEVATOR_TYPES)[number] | null;
   @ApiProperty({ type: String }) liftingCost!: string;
   @ApiProperty({ type: String, format: 'date' }) orderDate!: string;
+  @ApiProperty({ type: Number, minimum: 1, maximum: 365 })
+  productionDays!: number;
   @ApiProperty({ type: CustomerDto, nullable: true })
   customer!: CustomerDto | null;
   @ApiProperty({ type: String }) id!: string;

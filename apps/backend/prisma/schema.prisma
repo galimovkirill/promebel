@@ -58,18 +58,19 @@ enum CustomerType {
 }
 
 model Order {
-  id         String     @id @db.Uuid
-  number     String     @unique(map: "orders_number_key") @db.VarChar(255)
-  address    String?
-  floor      Int?
-  elevator   String?    @db.VarChar(20)
-  version    Int        @default(0)
-  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt  DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
-  orderDate  DateTime   @default(dbgenerated("((CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Moscow'::text))::date")) @map("order_date") @db.Date
-  customerId String?    @map("customer_id") @db.Uuid
-  customer   Customer?  @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "orders_customer_id_foreign")
-  contracts  Contract[]
+  id             String     @id @db.Uuid
+  number         String     @unique(map: "orders_number_key") @db.VarChar(255)
+  address        String?
+  floor          Int?
+  elevator       String?    @db.VarChar(20)
+  version        Int        @default(0)
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  orderDate      DateTime   @default(dbgenerated("((CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Moscow'::text))::date")) @map("order_date") @db.Date
+  productionDays Int        @default(25) @map("production_days")
+  customerId     String?    @map("customer_id") @db.Uuid
+  customer       Customer?  @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "orders_customer_id_foreign")
+  contracts      Contract[]
 
   @@index([customerId], map: "orders_customer_id_idx")
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "orders_created_at_id_idx")
@@ -244,6 +245,8 @@ model Session {
 
 model FactorySettings {
   id                           Int      @id @default(1)
+  sellerLegalName              String   @default("ООО «НАИМЕНОВАНИЕ ПРОДАВЦА»") @map("seller_legal_name") @db.VarChar(255)
+  sellerDirectorName           String   @default("ФИО РУКОВОДИТЕЛЯ") @map("seller_director_name") @db.VarChar(255)
   prepaymentPercent            Decimal? @map("prepayment_percent") @db.Decimal(5, 2)
   installmentPrepaymentPercent Decimal? @map("installment_prepayment_percent") @db.Decimal(5, 2)
   assemblyPercent              Decimal? @map("assembly_percent") @db.Decimal(5, 2)

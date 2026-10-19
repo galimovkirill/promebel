@@ -405,6 +405,7 @@ export class OrdersService {
     deliveryCost: Prisma.Decimal,
     assemblyCost: Prisma.Decimal,
     liftingCost: Prisma.Decimal,
+    productionDaysChanged: boolean,
   ) {
     const existingFurniture = await tx.contract.findFirst({
       where: { orderId, kind: 'furniture' },
@@ -438,7 +439,7 @@ export class OrdersService {
                 plan?.period === installmentPeriod &&
                 plan.financedAmount.equals(installmentSum!) &&
                 plan.monthlyPayment.equals(installmentMonthlyPayment!)))
-          )
+          ) || productionDaysChanged
         : true;
       const furniture = await tx.contract.upsert({
         where: {
@@ -606,6 +607,7 @@ export class OrdersService {
                 version: true,
                 customerId: true,
                 orderDate: true,
+                productionDays: true,
                 number: true,
                 address: true,
                 contracts: {
@@ -777,6 +779,8 @@ export class OrdersService {
         const orderDate = input.orderDate
           ? new Date(`${input.orderDate}T00:00:00.000Z`)
           : (existing?.orderDate ?? currentMoscowDate());
+        const productionDays =
+          input.productionDays ?? existing?.productionDays ?? 25;
         const address =
           input.address !== undefined
             ? input.address?.trim() || null
@@ -788,6 +792,7 @@ export class OrdersService {
           ...(input.elevator !== undefined ? { elevator: input.elevator } : {}),
           ...(input.customerId !== undefined ? { customerId } : {}),
           orderDate,
+          productionDays,
         };
         let orderId = id;
         if (id && 'version' in input) {
@@ -822,6 +827,7 @@ export class OrdersService {
           deliveryCost,
           assemblyCost,
           liftingCost,
+          existing ? productionDays !== existing.productionDays : true,
         );
         if (!isLegalEntity) {
           await this.syncMattresses(
