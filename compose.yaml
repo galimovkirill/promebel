@@ -80,7 +80,7 @@ services:
         condition: service_completed_successfully
     networks: [web, database]
     volumes:
-      - crm_contract_documents:/app/storage/contracts
+      - ./storage/contracts:/app/storage/contracts
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
@@ -142,7 +142,6 @@ services:
 
 volumes:
   crm_postgres_data:
-  crm_contract_documents:
 
 networks:
   web:

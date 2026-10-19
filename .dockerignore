@@ -6,6 +6,7 @@
 !**/.env.example
 .docker
 backups
+storage/contracts
 .git
 .agents
 .codex
