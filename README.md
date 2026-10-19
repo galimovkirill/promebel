@@ -34,6 +34,20 @@ Open **http://localhost:8080** and sign in with the initial admin credentials yo
 
 See the [Docker guide](docs/docker/README.md) for architecture, configuration, development, backups, upgrades and HTTPS deployment. Stop with `pnpm docker:down --allow-database-changes` or `docker compose --env-file .docker/compose.env down`; data is retained.
 
+For routine server updates, the root `Makefile` provides short commands:
+
+```sh
+make update   # Git pull, rebuild and recreate backend/frontend only
+make status
+make logs
+make backup
+```
+
+`make update` uses `--no-deps`, so it does not start PostgreSQL or run
+migrations. For a reviewed release with approved migrations, back up first and
+run `make update-migrations DATABASE_CHANGES_APPROVED=yes`. Run `make help` for
+the complete list.
+
 ## Develop entirely in Docker
 
 On an already initialized local Docker stack with PostgreSQL running:
