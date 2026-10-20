@@ -30,7 +30,6 @@ import {
 const DEFAULT_SELLER: SellerSnapshot = {
   legalName: 'ООО «НАИМЕНОВАНИЕ ПРОДАВЦА»',
   directorName: 'ФИО РУКОВОДИТЕЛЯ',
-  authority: 'Устава',
   innKpp: 'ИНН ________ / КПП ________',
   ogrn: '________',
   bik: '________',

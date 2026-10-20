@@ -86,7 +86,7 @@ def document_xml(sheet, kind: str) -> bytes:
     buyer_role = "Заказчик" if services else "Покупатель"
     base.add_paragraph(
         body,
-        "{{ seller_legal_name }}, именуемое в дальнейшем «%s», в лице генерального директора {{ seller_director_name }}, действующего на основании {{ seller_authority }}, и {{ customer_legal_name }}, в лице генерального директора {{ customer_director_name }}, действующего на основании Устава, именуемое в дальнейшем «%s», заключили настоящий Договор о нижеследующем:" % (seller_role, buyer_role),
+        "{{ seller_legal_name }}, именуемое в дальнейшем «%s», в лице генерального директора {{ seller_director_name }}, и {{ customer_legal_name }}, в лице генерального директора {{ customer_director_name }}, действующего на основании Устава, именуемое в дальнейшем «%s», заключили настоящий Договор о нижеследующем:" % (seller_role, buyer_role),
         align="both", size=16, after=40,
     )
 

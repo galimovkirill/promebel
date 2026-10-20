@@ -43,7 +43,6 @@ The template uses these placeholders, each stored as a single Word text run:
 - `{{ customer_address }}`
 - `{{ seller_legal_name }}`
 - `{{ seller_director_name }}`
-- `{{ seller_authority }}`
 - `{{ seller_inn_kpp }}`
 - `{{ seller_ogrn }}`
 - `{{ seller_bik }}`

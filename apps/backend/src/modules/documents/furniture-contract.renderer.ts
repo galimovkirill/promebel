@@ -20,7 +20,6 @@ export type ContractPartySnapshot = {
 export type SellerSnapshot = {
   legalName: string;
   directorName: string;
-  authority: string;
   innKpp: string;
   ogrn: string;
   bik: string;
@@ -191,7 +190,6 @@ function commonValues(data: {
     total_amount: formatMoney(data.totalAmount),
     seller_legal_name: data.seller.legalName,
     seller_director_name: data.seller.directorName,
-    seller_authority: data.seller.authority,
     seller_inn_kpp: data.seller.innKpp,
     seller_ogrn: data.seller.ogrn,
     seller_bik: data.seller.bik,
