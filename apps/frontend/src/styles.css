@@ -295,9 +295,6 @@ a {
   display: grid;
   place-items: center;
 }
-.designer-workspace {
-  min-height: calc(100dvh - 172px);
-}
 @media (max-width: 720px) {
   .header-main {
     flex-wrap: wrap;

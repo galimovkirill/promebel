@@ -7,7 +7,7 @@ for (const role of ['senior_technologist', 'claims_manager'] as const) {
     api,
   }, info) => {
     api.allowMutations = true;
-    await page.goto('/admin/users');
+    await page.goto('/users');
     await page
       .getByRole('button', { name: 'Создать пользователя', exact: true })
       .click();

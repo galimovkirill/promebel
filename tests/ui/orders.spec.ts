@@ -1130,8 +1130,8 @@ for (const role of [
       await expect(
         page.getByRole('link', { name: 'Пользователи', exact: true }),
       ).toHaveCount(0);
-      await page.goto('/admin/users');
-      await expect(page).toHaveURL(/\/workspace$/);
+      await page.goto('/users');
+      await expect(page).toHaveURL(/\/orders$/);
       await page.goto('/orders');
     }
     await page.getByRole('heading', { name: 'Заказы', exact: true }).hover();

@@ -35,10 +35,10 @@ export function AppLayout() {
             </NavLink>
             {canAdminister(user?.role) && (
               <>
-                <NavLink className="nav-link" to="/admin/users">
+                <NavLink className="nav-link" to="/users">
                   Пользователи
                 </NavLink>
-                <NavLink className="nav-link" to="/admin/settings">
+                <NavLink className="nav-link" to="/app-settings">
                   Настройки фабрики
                 </NavLink>
               </>

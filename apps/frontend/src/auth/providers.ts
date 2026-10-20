@@ -7,7 +7,7 @@ import {
   getCurrentUser,
 } from '../api/query-client';
 import type { LoginInput, LoginResponse, User } from '../api/types';
-import { canAccess, canAdminister, type PermissionAction } from './permissions';
+import { canAccess, type PermissionAction } from './permissions';
 
 export const authProvider: AuthProvider = {
   login: async (input: LoginInput) => {
@@ -20,9 +20,7 @@ export const authProvider: AuthProvider = {
       await clearSessionCache();
       return {
         success: true,
-        redirectTo: canAdminister(result.user.role)
-          ? '/admin/users'
-          : '/workspace',
+        redirectTo: '/orders',
       };
     } catch (error) {
       return { success: false, error: error as Error };

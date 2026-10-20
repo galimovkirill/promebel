@@ -4,8 +4,12 @@ import { ROLE_LABELS } from '../../apps/frontend/src/api/types';
 for (const role of Object.keys(ROLE_LABELS) as (keyof typeof ROLE_LABELS)[]) {
   test(`clients are available to ${role}`, async ({ page, api }) => {
     api.role = role;
-    await page.goto('/workspace');
-    await page.getByRole('link', { name: 'Клиенты', exact: true }).click();
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/orders(?:\?|$)/);
+    await expect(
+      page.getByRole('heading', { name: 'Заказы', exact: true }),
+    ).toBeVisible();
+    await page.goto('/clients');
     await expect(page).toHaveURL(/\/clients$/);
     await expect(
       page.getByRole('heading', { name: 'Клиенты', exact: true }),

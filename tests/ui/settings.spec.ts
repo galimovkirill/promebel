@@ -18,7 +18,7 @@ test('factory settings save decimal percentages and persist after reload', async
   api.settings.prepaymentPercent = null;
   api.settings.installmentPrepaymentPercent = null;
   api.settings.assemblyPercent = null;
-  await page.goto('/admin/settings');
+  await page.goto('/app-settings');
   await expect(
     page.getByRole('heading', { name: 'Настройки фабрики' }),
   ).toBeVisible();
@@ -107,8 +107,8 @@ for (const role of [
     api.settings.assemblyPercent = '8.75';
     api.settings.liftingPercent = '1.00';
     api.settings.installmentMaxValue = '300000.00';
-    await page.goto('/admin/settings');
-    await expect(page).toHaveURL(/\/workspace$/);
+    await page.goto('/app-settings');
+    await expect(page).toHaveURL(/\/orders$/);
     await expect(
       page.getByRole('link', { name: 'Настройки фабрики' }),
     ).toHaveCount(0);
@@ -144,7 +144,7 @@ test('factory settings translate load/save errors and preserve draft for retry',
     status: 500,
     message: 'Database unavailable.',
   });
-  await page.goto('/admin/settings');
+  await page.goto('/app-settings');
   await expect(page.getByRole('alert')).toContainText(
     'Не удалось выполнить запрос.',
   );
@@ -184,7 +184,7 @@ test('factory settings require reload after another admin changes them', async (
   api,
 }, info) => {
   api.allowMutations = true;
-  await page.goto('/admin/settings');
+  await page.goto('/app-settings');
   for (const [index, value] of ['70', '50', '8', '1'].entries())
     await page.getByLabel(labels[index + 2], { exact: true }).fill(value);
   await page.getByLabel(labels[6], { exact: true }).fill('300000');

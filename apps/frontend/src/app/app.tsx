@@ -52,14 +52,7 @@ function Loading() {
 }
 
 function HomeRedirect() {
-  const { data: user, isLoading } = useGetIdentity<User>();
-  if (isLoading || !user) return <Loading />;
-  return (
-    <Navigate
-      to={canAdminister(user.role) ? '/admin/users' : '/workspace'}
-      replace
-    />
-  );
+  return <Navigate to="/orders" replace />;
 }
 
 function LoginRoute() {
@@ -87,7 +80,7 @@ function AdminOnly({ children }: { children: ReactNode }) {
   return canAdminister(user.role) ? (
     children
   ) : (
-    <Navigate to="/workspace" replace />
+    <Navigate to="/orders" replace />
   );
 }
 
@@ -105,12 +98,12 @@ function RefineApp() {
         { name: 'customers', list: '/clients', meta: { label: 'Клиенты' } },
         {
           name: 'users',
-          list: '/admin/users',
+          list: '/users',
           meta: { label: 'Пользователи' },
         },
         {
           name: 'factory-settings',
-          list: '/admin/settings',
+          list: '/app-settings',
           meta: { label: 'Настройки фабрики' },
         },
       ]}
@@ -129,7 +122,7 @@ function RefineApp() {
             <Route path="/orders" element={<OrdersPage />} />
             <Route path="/clients" element={<ClientsPage />} />
             <Route
-              path="/admin/users"
+              path="/users"
               element={
                 <AdminOnly>
                   <UsersPage />
@@ -137,20 +130,11 @@ function RefineApp() {
               }
             />
             <Route
-              path="/admin/settings"
+              path="/app-settings"
               element={
                 <AdminOnly>
                   <SettingsPage />
                 </AdminOnly>
-              }
-            />
-            <Route
-              path="/workspace"
-              element={
-                <div
-                  className="designer-workspace"
-                  aria-label="Рабочая область сотрудника"
-                />
               }
             />
             <Route path="*" element={<HomeRedirect />} />

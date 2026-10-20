@@ -124,7 +124,7 @@ try {
   assert.deepEqual(await health.json(), { status: 'ok' });
   assert.equal((await request('/api/docs')).status, 404);
   assert.equal((await request('/api/v1/users')).status, 401);
-  const html = await request('/admin/users');
+  const html = await request('/users');
   assert.equal(html.status, 200);
   assert.match(html.headers.get('cache-control'), /no-cache/);
   const asset = (await html.text()).match(/src="(\/assets\/[^"]+\.js)"/)[1];
