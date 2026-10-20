@@ -253,7 +253,56 @@ export class CreateOrderDto {
   mattresses?: MattressInputDto[];
 }
 
-export class ListOrdersDto extends ListUsersDto {}
+export class ListOrdersDto extends ListUsersDto {
+  @ApiProperty({ type: String, required: false, maxLength: 255 })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(255)
+  number?: string;
+
+  @ApiProperty({ type: String, required: false, format: 'uuid' })
+  @IsOptional()
+  @IsUUID('4')
+  showroomId?: string;
+
+  @ApiProperty({ type: String, required: false, pattern: '^\\d+$' })
+  @IsOptional()
+  @Matches(/^\d+$/)
+  createdById?: string;
+
+  @ApiProperty({ type: String, required: false, format: 'date' })
+  @IsOptional()
+  @Matches(/^(?!0000)\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  orderDateFrom?: string;
+
+  @ApiProperty({ type: String, required: false, format: 'date' })
+  @IsOptional()
+  @Matches(/^(?!0000)\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  orderDateTo?: string;
+}
+
+export class OrderFilterCreatorDto {
+  @ApiProperty({ type: String }) id!: string;
+  @ApiProperty({ type: String }) name!: string;
+}
+
+export class OrderFilterShowroomDto {
+  @ApiProperty({ type: String, format: 'uuid' }) id!: string;
+  @ApiProperty({ type: String }) code!: string;
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ type: Boolean }) isActive!: boolean;
+}
+
+export class OrderFilterOptionsDto {
+  @ApiProperty({ type: () => [OrderFilterShowroomDto] })
+  showrooms!: OrderFilterShowroomDto[];
+
+  @ApiProperty({ type: () => [OrderFilterCreatorDto] })
+  creators!: OrderFilterCreatorDto[];
+}
 
 export class UpdateOrderDto extends OmitType(CreateOrderDto, [
   'liftingCost',

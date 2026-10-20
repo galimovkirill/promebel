@@ -19,6 +19,80 @@ test('orders page loads identity and orders once', async ({ page, api }) => {
   expect(api.orderReads).toBe(1);
 });
 
+test('orders can be filtered by number, showroom, creator and date range', async ({
+  page,
+  api,
+}, testInfo) => {
+  const secondOrder = structuredClone(fixtureOrder);
+  secondOrder.id = 'second-order';
+  secondOrder.number = 'СПБ4102';
+  secondOrder.contractNumber = 'СПБ4102';
+  secondOrder.orderDate = '2026-09-20';
+  secondOrder.showroom = {
+    ...fixtureOrder.showroom!,
+    id: '10000000-0000-4000-8000-000000000002',
+    code: 'SPB-02',
+    name: 'Салон на Невском',
+  };
+  secondOrder.createdBy = {
+    id: '2',
+    name: 'Дизайнер Анна Смирнова',
+    role: 'designer',
+  };
+  api.orders = [structuredClone(fixtureOrder), secondOrder];
+
+  await page.goto('/orders');
+  const filters = page.getByRole('region', { name: 'Фильтры' });
+  await expect(filters.getByLabel('Номер заказа')).toBeVisible();
+  await expect(filters.getByLabel('Салон')).toBeVisible();
+  await expect(filters.getByLabel('Создатель')).toBeVisible();
+  await expect(
+    filters.getByText('Дата оформления', { exact: true }),
+  ).toBeVisible();
+
+  await filters.getByLabel('Номер заказа').fill('2801');
+  await filters.getByLabel('Салон').click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: 'Салон на Ленинском (MSK-01)' })
+    .click();
+  await filters.getByLabel('Создатель').click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: fixtureOrder.createdBy.name })
+    .click();
+  await filters.getByPlaceholder('С').fill('01.10.2026');
+  await filters.getByPlaceholder('По').fill('10.10.2026');
+  await filters.getByPlaceholder('По').press('Enter');
+  await filters.getByRole('button', { name: 'Применить' }).click();
+
+  await expect(page.getByText('Заказов: 1', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(fixtureOrder.number, { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(secondOrder.number, { exact: true })).toHaveCount(
+    0,
+  );
+  expect(api.orderQueries.at(-1)).toContain('number=2801');
+  expect(api.orderQueries.at(-1)).toContain(
+    `showroomId=${encodeURIComponent(fixtureOrder.showroom!.id)}`,
+  );
+  expect(api.orderQueries.at(-1)).toContain('createdById=1');
+  expect(api.orderQueries.at(-1)).toContain('orderDateFrom=2026-10-01');
+  expect(api.orderQueries.at(-1)).toContain('orderDateTo=2026-10-10');
+  await page.screenshot({
+    path: testInfo.outputPath('orders-filters.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+
+  await filters.getByRole('button', { name: 'Сбросить' }).click();
+  await expect(page.getByText('Заказов: 2', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(secondOrder.number, { exact: true }),
+  ).toBeVisible();
+});
+
 test('order totals expose contract breakdown and record contract payments', async ({
   page,
   api,

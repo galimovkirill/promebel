@@ -23,12 +23,27 @@ export const dataProvider: DataProvider = {
   getList: async <T extends BaseRecord>({
     resource,
     pagination,
+    filters,
   }: Parameters<DataProvider['getList']>[0]) => {
     supportedResource(resource);
     const query = new URLSearchParams({
       page: String(pagination?.currentPage ?? 1),
       pageSize: String(pagination?.pageSize ?? 25),
     });
+    if (resource === 'orders') {
+      for (const filter of filters ?? []) {
+        if (!('field' in filter) || filter.value == null || filter.value === '')
+          continue;
+        const parameter = {
+          number: 'number',
+          showroomId: 'showroomId',
+          createdById: 'createdById',
+          orderDateFrom: 'orderDateFrom',
+          orderDateTo: 'orderDateTo',
+        }[filter.field];
+        if (parameter) query.set(parameter, String(filter.value));
+      }
+    }
     const result = await api<UserList | OrderList | ShowroomList>(
       `/${resource}?${query}`,
     );

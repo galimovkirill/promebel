@@ -1,4 +1,5 @@
 export const queryKeys = {
+  orderFilterOptions: ['orders', 'filter-options'] as const,
   showrooms: {
     all: ['showrooms'] as const,
   },

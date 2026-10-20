@@ -27,6 +27,7 @@ import { Roles } from '../../common/roles';
 import {
   CreateOrderDto,
   ListOrdersDto,
+  OrderFilterOptionsDto,
   OrderDto,
   OrderListDto,
   UpdateOrderDto,
@@ -45,6 +46,12 @@ export class OrdersController {
   @ApiOkResponse({ type: OrderListDto })
   list(@Query() query: ListOrdersDto) {
     return this.orders.list(query);
+  }
+
+  @Get('filter-options')
+  @ApiOkResponse({ type: OrderFilterOptionsDto })
+  filterOptions() {
+    return this.orders.filterOptions();
   }
 
   @Post()

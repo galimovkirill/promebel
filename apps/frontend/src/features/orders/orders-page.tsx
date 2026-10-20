@@ -56,6 +56,7 @@ import {
 } from './money';
 import { PaymentHistoryModal } from './payment-history-modal';
 import { OrdersTable } from './orders-table';
+import { OrdersFilters } from './orders-filters';
 
 type OrderForm = Omit<CreateOrder, 'orderDate'> & {
   orderDate: Dayjs;
@@ -70,6 +71,8 @@ export function OrdersPage() {
     pageSize,
     setCurrentPage,
     setPageSize,
+    filters,
+    setFilters,
   } = useTable<Order>({
     resource: 'orders',
     pagination: { pageSize: 25 },
@@ -552,6 +555,14 @@ export function OrdersPage() {
           }
         />
       )}
+      <OrdersFilters
+        filters={filters}
+        loading={tableQuery.isFetching}
+        onChange={(nextFilters) => {
+          setCurrentPage(1);
+          setFilters(nextFilters, 'replace');
+        }}
+      />
       <OrdersTable
         orders={result.data}
         total={result.total ?? 0}

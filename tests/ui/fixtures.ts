@@ -163,6 +163,7 @@ export class MockCrm {
   settingsReads = 0;
   identityReads = 0;
   orderReads = 0;
+  orderQueries: string[] = [];
   users: User[] = [];
   orders: Order[] = [structuredClone(fixtureOrder)];
   customers: Customer[] = [structuredClone(fixtureCustomer)];
@@ -324,17 +325,56 @@ export const test = base.extend<{ api: MockCrm }>({
             }
             if (path === '/api/v1/auth/csrf')
               return route.fulfill({ json: { csrfToken: 'fixture-token' } });
-            if (path === '/api/v1/orders') {
-              api.orderReads++;
-              const page = Number(searchParams.get('page') ?? 1);
-              const pageSize = Number(searchParams.get('pageSize') ?? 25);
+            if (path === '/api/v1/orders/filter-options') {
+              const showroomMap = new Map(
+                api.orders
+                  .filter((order) => order.showroom)
+                  .map((order) => [order.showroom!.id, order.showroom!]),
+              );
+              const creatorMap = new Map(
+                api.orders.map((order) => [
+                  order.createdBy.id,
+                  order.createdBy,
+                ]),
+              );
               return route.fulfill({
                 json: {
-                  data: api.orders.slice(
-                    (page - 1) * pageSize,
-                    page * pageSize,
-                  ),
-                  total: api.orders.length,
+                  showrooms: [...showroomMap.values()].map((showroom) => ({
+                    id: showroom.id,
+                    code: showroom.code,
+                    name: showroom.name,
+                    isActive: showroom.isActive,
+                  })),
+                  creators: [...creatorMap.values()].map((creator) => ({
+                    id: creator.id,
+                    name: creator.name,
+                  })),
+                },
+              });
+            }
+            if (path === '/api/v1/orders') {
+              api.orderReads++;
+              api.orderQueries.push(searchParams.toString());
+              const page = Number(searchParams.get('page') ?? 1);
+              const pageSize = Number(searchParams.get('pageSize') ?? 25);
+              const number = searchParams.get('number')?.toLocaleLowerCase();
+              const showroomId = searchParams.get('showroomId');
+              const createdById = searchParams.get('createdById');
+              const orderDateFrom = searchParams.get('orderDateFrom');
+              const orderDateTo = searchParams.get('orderDateTo');
+              const orders = api.orders.filter(
+                (order) =>
+                  (!number ||
+                    order.number.toLocaleLowerCase().includes(number)) &&
+                  (!showroomId || order.showroom?.id === showroomId) &&
+                  (!createdById || order.createdBy.id === createdById) &&
+                  (!orderDateFrom || order.orderDate >= orderDateFrom) &&
+                  (!orderDateTo || order.orderDate <= orderDateTo),
+              );
+              return route.fulfill({
+                json: {
+                  data: orders.slice((page - 1) * pageSize, page * pageSize),
+                  total: orders.length,
                   page,
                   pageSize,
                 },

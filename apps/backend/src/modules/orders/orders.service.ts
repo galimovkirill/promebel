@@ -155,20 +155,71 @@ export class OrdersService {
   ) {}
 
   async list(query: ListOrdersDto) {
+    if (
+      query.orderDateFrom &&
+      query.orderDateTo &&
+      query.orderDateFrom > query.orderDateTo
+    ) {
+      throw new BadRequestException(
+        'Order date range start cannot be later than its end.',
+      );
+    }
+    const where: Prisma.OrderWhereInput = {
+      ...(query.number
+        ? { number: { contains: query.number, mode: 'insensitive' } }
+        : {}),
+      ...(query.showroomId ? { showroomId: query.showroomId } : {}),
+      ...(query.createdById ? { createdById: BigInt(query.createdById) } : {}),
+      ...(query.orderDateFrom || query.orderDateTo
+        ? {
+            orderDate: {
+              ...(query.orderDateFrom
+                ? { gte: new Date(`${query.orderDateFrom}T00:00:00.000Z`) }
+                : {}),
+              ...(query.orderDateTo
+                ? { lte: new Date(`${query.orderDateTo}T00:00:00.000Z`) }
+                : {}),
+            },
+          }
+        : {}),
+    };
     const [orders, total] = await this.prisma.$transaction([
       this.prisma.order.findMany({
+        where,
         include: ORDER_INCLUDE,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
       }),
-      this.prisma.order.count(),
+      this.prisma.order.count({ where }),
     ]);
     return {
       data: orders.map(publicOrder),
       total,
       page: query.page,
       pageSize: query.pageSize,
+    };
+  }
+
+  async filterOptions() {
+    const [showrooms, creators] = await this.prisma.$transaction([
+      this.prisma.showroom.findMany({
+        where: { orders: { some: {} } },
+        select: { id: true, code: true, name: true, isActive: true },
+        orderBy: [{ isActive: 'desc' }, { name: 'asc' }, { id: 'asc' }],
+      }),
+      this.prisma.user.findMany({
+        where: { createdOrders: { some: {} } },
+        select: { id: true, name: true },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      }),
+    ]);
+    return {
+      showrooms,
+      creators: creators.map((creator) => ({
+        id: creator.id.toString(),
+        name: creator.name,
+      })),
     };
   }
 

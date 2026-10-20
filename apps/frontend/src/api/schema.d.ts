@@ -228,6 +228,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/filter-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OrdersController_filterOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orders/{id}": {
         parameters: {
             query?: never;
@@ -611,6 +627,21 @@ export interface components {
             total: number;
             page: number;
             pageSize: number;
+        };
+        OrderFilterShowroomDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            isActive: boolean;
+        };
+        OrderFilterCreatorDto: {
+            id: string;
+            name: string;
+        };
+        OrderFilterOptionsDto: {
+            showrooms: components["schemas"]["OrderFilterShowroomDto"][];
+            creators: components["schemas"]["OrderFilterCreatorDto"][];
         };
         MattressInputDto: {
             /** Format: uuid */
@@ -1200,6 +1231,11 @@ export interface operations {
             query?: {
                 page?: number;
                 pageSize?: number;
+                number?: string;
+                showroomId?: string;
+                createdById?: string;
+                orderDateFrom?: string;
+                orderDateTo?: string;
             };
             header?: never;
             path?: never;
@@ -1244,6 +1280,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    OrdersController_filterOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFilterOptionsDto"];
+                };
             };
         };
     };

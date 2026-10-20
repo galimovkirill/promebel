@@ -276,6 +276,38 @@ a {
   border-radius: 12px;
   overflow: hidden;
 }
+.filter-panel {
+  margin-bottom: 20px;
+  padding: 20px 24px;
+  background: white;
+  border: 1px solid #e3e7df;
+  border-radius: 12px;
+}
+.filter-panel-heading {
+  margin-bottom: 16px;
+}
+.filter-panel-content {
+  min-width: 0;
+}
+.filter-panel-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 16px;
+}
+.filter-panel-grid .ant-form-item {
+  margin-bottom: 16px;
+}
+.filter-panel-grid .ant-picker {
+  width: 100%;
+}
+.filter-panel-alert {
+  margin-bottom: 16px;
+}
+.filter-panel-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
 .table-caption {
   display: flex;
   align-items: center;
@@ -332,6 +364,16 @@ a {
   .page-heading {
     align-items: flex-start;
     flex-direction: column;
+  }
+  .filter-panel {
+    padding: 18px 16px;
+  }
+  .filter-panel-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .filter-panel-actions .ant-btn {
+    flex: 1;
   }
   .login-card {
     padding: 28px;

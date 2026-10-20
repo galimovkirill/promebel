@@ -1,0 +1,188 @@
+import type { CrudFilter } from '@refinedev/core';
+import { useQuery } from '@tanstack/react-query';
+import { Alert, Button, DatePicker, Form, Input, Select } from 'antd';
+import dayjs from 'dayjs';
+import type { Dayjs } from 'dayjs';
+import { useEffect } from 'react';
+import { api } from '../../api/client';
+import { queryKeys } from '../../api/query-keys';
+import type { OrderFilterOptions } from '../../api/types';
+import { FilterPanel } from '../../components/filter-panel';
+
+type OrderFilterForm = {
+  number?: string;
+  showroomId?: string;
+  createdById?: string;
+  orderDate?: [Dayjs, Dayjs];
+};
+
+function filterValue(filters: CrudFilter[], field: string) {
+  const filter = filters.find(
+    (candidate) => 'field' in candidate && candidate.field === field,
+  );
+  return filter && 'field' in filter ? String(filter.value) : undefined;
+}
+
+function formValues(filters: CrudFilter[]): OrderFilterForm {
+  const orderDateFrom = filterValue(filters, 'orderDateFrom');
+  const orderDateTo = filterValue(filters, 'orderDateTo');
+  return {
+    number: filterValue(filters, 'number'),
+    showroomId: filterValue(filters, 'showroomId'),
+    createdById: filterValue(filters, 'createdById'),
+    orderDate:
+      orderDateFrom && orderDateTo
+        ? [dayjs(orderDateFrom), dayjs(orderDateTo)]
+        : undefined,
+  };
+}
+
+function activeFilterCount(filters: CrudFilter[]) {
+  const fields = new Set(
+    filters.flatMap((filter) => ('field' in filter ? [filter.field] : [])),
+  );
+  return (
+    ['number', 'showroomId', 'createdById'].filter((field) => fields.has(field))
+      .length +
+    (fields.has('orderDateFrom') || fields.has('orderDateTo') ? 1 : 0)
+  );
+}
+
+export function OrdersFilters({
+  filters,
+  loading,
+  onChange,
+}: {
+  filters: CrudFilter[];
+  loading: boolean;
+  onChange: (filters: CrudFilter[]) => void;
+}) {
+  const [form] = Form.useForm<OrderFilterForm>();
+  const options = useQuery({
+    queryKey: queryKeys.orderFilterOptions,
+    queryFn: () => api<OrderFilterOptions>('/orders/filter-options'),
+    staleTime: 30_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+  useEffect(() => {
+    form.setFieldsValue(formValues(filters));
+  }, [filters, form]);
+
+  const submit = (values: OrderFilterForm) => {
+    const next: CrudFilter[] = [];
+    const number = values.number?.trim();
+    if (number)
+      next.push({ field: 'number', operator: 'contains', value: number });
+    if (values.showroomId)
+      next.push({
+        field: 'showroomId',
+        operator: 'eq',
+        value: values.showroomId,
+      });
+    if (values.createdById)
+      next.push({
+        field: 'createdById',
+        operator: 'eq',
+        value: values.createdById,
+      });
+    if (values.orderDate) {
+      next.push({
+        field: 'orderDateFrom',
+        operator: 'gte',
+        value: values.orderDate[0].format('YYYY-MM-DD'),
+      });
+      next.push({
+        field: 'orderDateTo',
+        operator: 'lte',
+        value: values.orderDate[1].format('YYYY-MM-DD'),
+      });
+    }
+    onChange(next);
+  };
+
+  const reset = () => {
+    form.setFieldsValue({
+      number: undefined,
+      showroomId: undefined,
+      createdById: undefined,
+      orderDate: undefined,
+    });
+    onChange([]);
+  };
+
+  return (
+    <Form<OrderFilterForm>
+      form={form}
+      layout="vertical"
+      initialValues={formValues(filters)}
+      onFinish={submit}
+      requiredMark={false}
+    >
+      <FilterPanel
+        activeCount={activeFilterCount(filters)}
+        onReset={reset}
+        loading={loading}
+      >
+        {options.isError && (
+          <Alert
+            className="filter-panel-alert"
+            type="warning"
+            showIcon
+            message="Не удалось загрузить варианты салонов и создателей. Поиск по номеру и дате доступен."
+            action={
+              <Button onClick={() => void options.refetch()}>Повторить</Button>
+            }
+          />
+        )}
+        <div className="filter-panel-grid">
+          <Form.Item label="Номер заказа" name="number">
+            <Input
+              allowClear
+              maxLength={255}
+              placeholder="Введите номер"
+              autoComplete="off"
+            />
+          </Form.Item>
+          <Form.Item label="Салон" name="showroomId">
+            <Select
+              allowClear
+              showSearch
+              loading={options.isLoading}
+              disabled={options.isError}
+              placeholder="Все салоны"
+              optionFilterProp="label"
+              options={(options.data?.showrooms ?? []).map((showroom) => ({
+                value: showroom.id,
+                label: `${showroom.name} (${showroom.code})${showroom.isActive ? '' : ' — в архиве'}`,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item label="Создатель" name="createdById">
+            <Select
+              allowClear
+              showSearch
+              loading={options.isLoading}
+              disabled={options.isError}
+              placeholder="Все сотрудники"
+              optionFilterProp="label"
+              options={(options.data?.creators ?? []).map((creator) => ({
+                value: creator.id,
+                label: creator.name,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item label="Дата оформления" name="orderDate">
+            <DatePicker.RangePicker
+              allowClear
+              format="DD.MM.YYYY"
+              placeholder={['С', 'По']}
+              aria-label="Диапазон дат оформления"
+            />
+          </Form.Item>
+        </div>
+      </FilterPanel>
+    </Form>
+  );
+}
