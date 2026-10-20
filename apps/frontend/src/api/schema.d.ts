@@ -340,6 +340,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/showrooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ShowroomsController_list"];
+        put?: never;
+        post: operations["ShowroomsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/showrooms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["ShowroomsController_update"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -470,6 +502,14 @@ export interface components {
             /** Format: date-time */
             generatedAt: string;
         };
+        OrderShowroomDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            address: string | null;
+            isActive: boolean;
+        };
         OrderCreatorDto: {
             id: string;
             name: string;
@@ -540,6 +580,7 @@ export interface components {
             orderDate: string;
             productionDays: number;
             customer: components["schemas"]["CustomerDto"] | null;
+            showroom: components["schemas"]["OrderShowroomDto"] | null;
             createdBy: components["schemas"]["OrderCreatorDto"];
             id: string;
             number: string;
@@ -600,6 +641,8 @@ export interface components {
              */
             productionDays: number;
             customerId?: string | null;
+            /** Format: uuid */
+            showroomId?: string | null;
             contractNumber: string;
             /** @example 125000.50 */
             productCost?: string;
@@ -633,6 +676,8 @@ export interface components {
              */
             orderDate?: string;
             customerId?: string | null;
+            /** Format: uuid */
+            showroomId?: string | null;
             contractNumber: string;
             /** @example 125000.50 */
             productCost?: string;
@@ -746,6 +791,42 @@ export interface components {
              * @example 300000.00
              */
             installmentMaxValue: string;
+            version: number;
+        };
+        ShowroomDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            address: string | null;
+            phoneNumber: string | null;
+            isActive: boolean;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ShowroomListDto: {
+            data: components["schemas"]["ShowroomDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        CreateShowroomDto: {
+            /** @example MSK-01 */
+            code: string;
+            name: string;
+            address?: string | null;
+            phoneNumber?: string | null;
+        };
+        UpdateShowroomDto: {
+            /** @example MSK-01 */
+            code?: string;
+            name?: string;
+            address?: string | null;
+            phoneNumber?: string | null;
+            isActive?: boolean;
             version: number;
         };
     };
@@ -1397,6 +1478,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiftingSettingsDto"];
+                };
+            };
+        };
+    };
+    ShowroomsController_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowroomListDto"];
+                };
+            };
+        };
+    };
+    ShowroomsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateShowroomDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowroomDto"];
+                };
+            };
+        };
+    };
+    ShowroomsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateShowroomDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowroomDto"];
                 };
             };
         };

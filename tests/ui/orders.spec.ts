@@ -303,7 +303,7 @@ test('admin generates and downloads a standard furniture contract from the downl
     }),
   });
   const actionsCell = row.locator('td').last();
-  await expect(actionsCell.getByRole('button')).toHaveCount(3);
+  await expect(actionsCell.getByRole('button')).toHaveCount(4);
   const actionBounds = await actionsCell.evaluate((element) => {
     const cell = element.getBoundingClientRect();
     const buttons = Array.from(element.querySelectorAll('button')).map(
@@ -1061,7 +1061,10 @@ for (const role of [
         page.getByRole('columnheader', { name: label, exact: true }),
       ).toHaveCount(0);
     }
-    await expect(page.getByRole('columnheader')).toHaveCount(6);
+    await expect(page.getByRole('columnheader')).toHaveCount(7);
+    await expect(
+      page.getByRole('columnheader', { name: 'Салон', exact: true }),
+    ).toBeVisible();
     await expect(row).toContainText(
       new Intl.NumberFormat('ru-RU', {
         style: 'currency',

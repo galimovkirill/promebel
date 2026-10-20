@@ -80,7 +80,8 @@ try:
         run(['pnpm', '--filter', '@promebel/backend', 'typecheck'])
         run(['pnpm', 'exec', 'eslint', 'apps/backend'])
         run(['pnpm', '--filter', '@promebel/backend', 'exec', 'node', '--test', '--test-concurrency=1',
-             'test/auth-users.test.cjs', 'test/config.test.cjs', 'test/orders.test.cjs', 'test/settings.test.cjs'])
+             'test/auth-users.test.cjs', 'test/config.test.cjs', 'test/orders.test.cjs',
+             'test/settings.test.cjs', 'test/showrooms.test.cjs'])
     if scope == 'full':
         run(['pnpm', '--filter', '@promebel/frontend', 'build'], overrides={'NODE_ENV': 'production'})
         run(['pnpm', 'admin:create'])

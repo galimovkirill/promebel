@@ -112,7 +112,7 @@ export function OrdersTable({
         rowKey="id"
         dataSource={orders}
         loading={loading}
-        scroll={{ x: 1120 }}
+        scroll={{ x: 1260 }}
         locale={{
           emptyText: loadFailed
             ? 'Заказы недоступны'
@@ -142,6 +142,27 @@ export function OrdersTable({
           dataIndex="orderDate"
           width={156}
           render={(value: string) => formatOrderDate(value)}
+        />
+        <Table.Column<Order>
+          title="Салон"
+          dataIndex="showroom"
+          width={120}
+          render={(showroom: Order['showroom']) =>
+            showroom ? (
+              <Tooltip
+                title={
+                  <div>
+                    <div>{showroom.name}</div>
+                    <div>{showroom.address ?? 'Адрес не указан'}</div>
+                  </div>
+                }
+              >
+                <Typography.Text>{showroom.code}</Typography.Text>
+              </Tooltip>
+            ) : (
+              '—'
+            )
+          }
         />
         <Table.Column<Order>
           title="Создал"

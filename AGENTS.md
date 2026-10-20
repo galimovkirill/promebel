@@ -24,6 +24,7 @@ Before changing code, tests or documentation, read the applicable guide below. F
 | Frontend/UI and browser checks                                    | [apps/frontend/AGENTS.md](apps/frontend/AGENTS.md)               |
 | Orders, order API/forms/date/costs and related tests              | [docs/agent-guides/orders.md](docs/agent-guides/orders.md)       |
 | Clients/customers, lookup, shared customer form and related tests | [docs/agent-guides/customers.md](docs/agent-guides/customers.md) |
+| Showrooms, showroom API/forms and related tests                   | [docs/showrooms.md](docs/showrooms.md)                           |
 | Factory settings                                                  | [docs/settings.md](docs/settings.md)                             |
 | Verification, scripts and deployment                              | [docs/workflow.md](docs/workflow.md)                             |
 

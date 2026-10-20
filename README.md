@@ -85,7 +85,7 @@ Open **http://localhost:5173** and sign in. The backend listens on `127.0.0.1:30
 
 ## Database
 
-The source model is [schema.prisma](apps/backend/prisma/schema.prisma). The committed initial migration includes the reviewed `customers` and `orders` tables plus authentication fields on `users` and a session table. Later migrations add the current order fields, employee roles, factory settings and optimistic version checks. Migration `202610110002_database_hardening` converts customer/order identifiers to native UUIDs, requires contract/product values, enforces installment calculations, adds customer concurrency metadata and creates indexes for pagination and trigram customer search.
+The source model is [schema.prisma](apps/backend/prisma/schema.prisma). The committed initial migration includes the reviewed `customers` and `orders` tables plus authentication fields on `users` and a session table. Later migrations add the current order fields, employee roles, factory settings, showrooms and optimistic version checks. Migration `202610110002_database_hardening` converts customer/order identifiers to native UUIDs, requires contract/product values, enforces installment calculations, adds customer concurrency metadata and creates indexes for pagination and trigram customer search.
 
 [schema.sql](docs/database/schema.sql) is the initial baseline creation document; the orders migration upgrades it to the current model. Use Prisma migrations for the application; the [database guide](docs/database/README.md) explains the standalone alternative and its assumptions. Never apply both the SQL creation document and the initial migration to the same database without recording the appropriate migration baseline.
 

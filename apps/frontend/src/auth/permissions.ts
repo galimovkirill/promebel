@@ -26,6 +26,12 @@ export function canAccess(
   if (resource === 'factory-settings') {
     return ['list', 'edit'].includes(action) && role === 'admin';
   }
+  if (resource === 'showrooms') {
+    return (
+      action === 'list' ||
+      (['create', 'edit'].includes(action) && role === 'admin')
+    );
+  }
   return false;
 }
 

@@ -35,6 +35,7 @@ import type {
   Contract,
   ContractDocument,
   Customer,
+  ShowroomList,
   User,
 } from '../../api/types';
 import dayjs from 'dayjs';
@@ -124,6 +125,14 @@ export function OrdersPage() {
   const prepaymentSettings = useQuery({
     queryKey: queryKeys.factorySettings.all,
     queryFn: () => api<FactorySettings>('/factory-settings'),
+    enabled: open,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const showrooms = useQuery({
+    queryKey: queryKeys.showrooms.all,
+    queryFn: () => api<ShowroomList>('/showrooms?page=1&pageSize=100'),
     enabled: open,
     retry: false,
     refetchOnWindowFocus: false,
@@ -285,6 +294,7 @@ export function OrdersPage() {
       installmentSum: order.installmentSum,
       installmentMonthlyPayment: order.installmentMonthlyPayment,
       customerId: order.customer?.id ?? null,
+      showroomId: order.showroom?.id ?? null,
       productCost: order.productCost,
       prepayment: order.prepayment,
       deliveryCost: order.deliveryCost,
@@ -430,6 +440,7 @@ export function OrdersPage() {
     const normalized = {
       ...values,
       customerId: values.customerId ?? null,
+      showroomId: values.showroomId ?? null,
       address: values.address?.trim() || null,
       floor: values.floor ?? null,
       elevator: values.elevator ?? null,
@@ -650,6 +661,20 @@ export function OrdersPage() {
             }
           />
         )}
+        {showrooms.isError && (
+          <Alert
+            className="form-alert"
+            type="warning"
+            showIcon
+            role="alert"
+            message="Не удалось загрузить салоны. Можно сохранить заказ без салона или повторить загрузку."
+            action={
+              <Button onClick={() => void showrooms.refetch()}>
+                Повторить
+              </Button>
+            }
+          />
+        )}
         <Form<OrderForm>
           form={form}
           layout="vertical"
@@ -658,6 +683,7 @@ export function OrdersPage() {
             const firstField = errorFields[0]?.name[0];
             if (
               firstField === 'customerId' ||
+              firstField === 'showroomId' ||
               firstField === 'address' ||
               firstField === 'floor' ||
               firstField === 'elevator'
@@ -691,6 +717,31 @@ export function OrdersPage() {
                 forceRender: true,
                 children: (
                   <section aria-label="Клиент" className="order-customer-grid">
+                    <Form.Item
+                      name="showroomId"
+                      label="Салон"
+                      className="order-form-full"
+                    >
+                      <Select
+                        showSearch
+                        loading={showrooms.isLoading}
+                        placeholder="Выберите салон оформления"
+                        optionFilterProp="label"
+                        allowClear={{
+                          clearIcon: <span aria-label="Очистить салон">×</span>,
+                        }}
+                        options={(showrooms.data?.data ?? [])
+                          .filter(
+                            (showroom) =>
+                              showroom.isActive ||
+                              showroom.id === editing?.showroom?.id,
+                          )
+                          .map((showroom) => ({
+                            value: showroom.id,
+                            label: `${showroom.name} (${showroom.code})${showroom.isActive ? '' : ' — в архиве'}`,
+                          }))}
+                      />
+                    </Form.Item>
                     <Form.Item
                       name="customerId"
                       label="Заказчик"

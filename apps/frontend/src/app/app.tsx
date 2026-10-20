@@ -42,6 +42,11 @@ const SettingsPage = lazy(() =>
     default: module.SettingsPage,
   })),
 );
+const ShowroomsPage = lazy(() =>
+  import('../features/showrooms/showrooms-page').then((module) => ({
+    default: module.ShowroomsPage,
+  })),
+);
 
 function Loading() {
   return (
@@ -106,6 +111,7 @@ function RefineApp() {
           list: '/app-settings',
           meta: { label: 'Настройки фабрики' },
         },
+        { name: 'showrooms', list: '/showrooms', meta: { label: 'Салоны' } },
       ]}
       options={{
         syncWithLocation: true,
@@ -126,6 +132,14 @@ function RefineApp() {
               element={
                 <AdminOnly>
                   <UsersPage />
+                </AdminOnly>
+              }
+            />
+            <Route
+              path="/showrooms"
+              element={
+                <AdminOnly>
+                  <ShowroomsPage />
                 </AdminOnly>
               }
             />

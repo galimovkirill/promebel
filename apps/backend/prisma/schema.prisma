@@ -72,12 +72,31 @@ model Order {
   createdBy      User       @relation("OrderCreator", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "orders_created_by_id_foreign")
   customerId     String?    @map("customer_id") @db.Uuid
   customer       Customer?  @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "orders_customer_id_foreign")
+  showroomId     String?    @map("showroom_id") @db.Uuid
+  showroom       Showroom?  @relation(fields: [showroomId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "orders_showroom_id_foreign")
   contracts      Contract[]
 
   @@index([customerId], map: "orders_customer_id_idx")
+  @@index([showroomId], map: "orders_showroom_id_idx")
   @@index([createdById], map: "orders_created_by_id_idx")
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "orders_created_at_id_idx")
   @@map("orders")
+}
+
+model Showroom {
+  id          String   @id @db.Uuid
+  code        String   @unique(map: "showrooms_code_key") @db.VarChar(32)
+  name        String   @db.VarChar(255)
+  address     String?
+  phoneNumber String?  @map("phone_number") @db.VarChar(32)
+  isActive    Boolean  @default(true) @map("is_active")
+  version     Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  orders      Order[]
+
+  @@index([isActive(sort: Desc), name, id], map: "showrooms_active_name_id_idx")
+  @@map("showrooms")
 }
 
 enum ContractKind {

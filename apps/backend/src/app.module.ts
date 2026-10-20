@@ -8,6 +8,7 @@ import { DocumentsModule } from './modules/documents/documents.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { SettingsModule } from './modules/settings/settings.module';
+import { ShowroomsModule } from './modules/showrooms/showrooms.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { SettingsModule } from './modules/settings/settings.module';
     OrdersModule,
     PaymentsModule,
     SettingsModule,
+    ShowroomsModule,
   ],
   controllers: [HealthController],
 })

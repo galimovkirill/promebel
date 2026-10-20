@@ -109,7 +109,9 @@ async function executeRequest<T>(
       400: path.startsWith('/orders')
         ? body.message === 'Invalid customer assignment.'
           ? 'Выбранный заказчик недоступен. Выберите другого заказчика и попробуйте ещё раз.'
-          : 'Проверьте данные заказа и попробуйте ещё раз.'
+          : body.message === 'Invalid showroom assignment.'
+            ? 'Выбранный салон недоступен. Выберите другой салон и попробуйте ещё раз.'
+            : 'Проверьте данные заказа и попробуйте ещё раз.'
         : 'Проверьте введённые данные и попробуйте ещё раз.',
       401:
         path === '/auth/login'
@@ -132,20 +134,24 @@ async function executeRequest<T>(
             : path.startsWith('/customers/') &&
                 body.message === 'Customer has changed. Reload before editing.'
               ? 'Клиент уже изменён другим сотрудником. Закройте форму, обновите список и откройте клиента снова.'
-              : path === '/users'
-                ? 'Пользователь с такой электронной почтой уже существует.'
-                : path.startsWith('/orders') &&
-                    (body.message ===
-                      'An order with this contract number already exists.' ||
-                      body.message ===
-                        'An order or contract with this number already exists.')
-                  ? 'Заказ с таким номером договора уже существует. Укажите другой номер.'
-                  : path.startsWith('/orders') &&
-                      body.message === 'Issued contracts cannot be deleted.'
-                    ? 'Нельзя удалить ранее сформированный договор. Его данные можно изменить и сформировать заново.'
-                    : path.startsWith('/orders')
-                      ? 'Заказ уже изменён другим сотрудником. Закройте форму, обновите список и откройте заказ снова.'
-                      : 'Данные изменились. Обновите страницу и повторите действие.',
+              : path === '/showrooms'
+                ? 'Салон с таким кодом уже существует.'
+                : path.startsWith('/showrooms/')
+                  ? 'Салон уже изменён другим администратором. Закройте форму, обновите список и откройте салон снова.'
+                  : path === '/users'
+                    ? 'Пользователь с такой электронной почтой уже существует.'
+                    : path.startsWith('/orders') &&
+                        (body.message ===
+                          'An order with this contract number already exists.' ||
+                          body.message ===
+                            'An order or contract with this number already exists.')
+                      ? 'Заказ с таким номером договора уже существует. Укажите другой номер.'
+                      : path.startsWith('/orders') &&
+                          body.message === 'Issued contracts cannot be deleted.'
+                        ? 'Нельзя удалить ранее сформированный договор. Его данные можно изменить и сформировать заново.'
+                        : path.startsWith('/orders')
+                          ? 'Заказ уже изменён другим сотрудником. Закройте форму, обновите список и откройте заказ снова.'
+                          : 'Данные изменились. Обновите страницу и повторите действие.',
       429: 'Слишком много запросов. Подождите минуту и попробуйте ещё раз.',
     };
     const message =

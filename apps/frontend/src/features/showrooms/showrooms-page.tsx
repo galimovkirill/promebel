@@ -1,0 +1,340 @@
+import { useCreate, useTable, useUpdate } from '@refinedev/core';
+import type { HttpError } from '@refinedev/core';
+import {
+  Alert,
+  App,
+  Button,
+  Drawer,
+  Form,
+  Input,
+  Space,
+  Table,
+  Tag,
+  Tooltip,
+  Typography,
+} from 'antd';
+import { useState } from 'react';
+import type { CreateShowroom, Showroom, UpdateShowroom } from '../../api/types';
+import { ActionIcon } from '../../components/action-icon';
+import {
+  PAGE_SIZE_OPTIONS,
+  russianPaginationItemRender,
+} from '../../components/table-pagination';
+import { UI_LOCALE } from '../../config/locale';
+
+type ShowroomForm = CreateShowroom;
+
+export function ShowroomsPage() {
+  const {
+    tableQuery,
+    result,
+    currentPage,
+    pageSize,
+    setCurrentPage,
+    setPageSize,
+  } = useTable<Showroom>({
+    resource: 'showrooms',
+    pagination: { pageSize: 25 },
+    syncWithLocation: true,
+  });
+  const { mutate: create, mutation: createMutation } = useCreate<
+    Showroom,
+    HttpError,
+    CreateShowroom
+  >();
+  const { mutate: update, mutation: updateMutation } = useUpdate<
+    Showroom,
+    HttpError,
+    UpdateShowroom
+  >();
+  const { message } = App.useApp();
+  const [form] = Form.useForm<ShowroomForm>();
+  const [editing, setEditing] = useState<Showroom>();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string>();
+  const pending = createMutation.isPending || updateMutation.isPending;
+
+  const close = () => {
+    if (pending) return;
+    setOpen(false);
+    setEditing(undefined);
+    setError(undefined);
+    form.resetFields();
+  };
+  const openCreate = () => {
+    setEditing(undefined);
+    setError(undefined);
+    form.resetFields();
+    setOpen(true);
+  };
+  const openEdit = (showroom: Showroom) => {
+    setEditing(showroom);
+    setError(undefined);
+    form.setFieldsValue({
+      code: showroom.code,
+      name: showroom.name,
+      address: showroom.address,
+      phoneNumber: showroom.phoneNumber,
+    });
+    setOpen(true);
+  };
+  const submit = (values: ShowroomForm) => {
+    setError(undefined);
+    const normalized = {
+      ...values,
+      code: values.code.trim().toUpperCase(),
+      name: values.name.trim(),
+      address: values.address?.trim() || null,
+      phoneNumber: values.phoneNumber?.trim() || null,
+    };
+    const wasEditing = Boolean(editing);
+    const onSuccess = () => {
+      setOpen(false);
+      setEditing(undefined);
+      setError(undefined);
+      form.resetFields();
+      if (!wasEditing) setCurrentPage(1);
+      void message.success(wasEditing ? 'Салон обновлён.' : 'Салон создан.');
+    };
+    const onError = (requestError: HttpError) => setError(requestError.message);
+    if (editing) {
+      update(
+        {
+          resource: 'showrooms',
+          id: editing.id,
+          values: { ...normalized, version: editing.version },
+          successNotification: false,
+          errorNotification: false,
+        },
+        { onSuccess, onError },
+      );
+    } else {
+      create(
+        {
+          resource: 'showrooms',
+          values: normalized,
+          successNotification: false,
+          errorNotification: false,
+        },
+        { onSuccess, onError },
+      );
+    }
+  };
+  const setActive = (showroom: Showroom, isActive: boolean) => {
+    update(
+      {
+        resource: 'showrooms',
+        id: showroom.id,
+        values: { isActive, version: showroom.version },
+        successNotification: false,
+        errorNotification: false,
+      },
+      {
+        onSuccess: () =>
+          void message.success(
+            isActive ? 'Салон возвращён в работу.' : 'Салон архивирован.',
+          ),
+        onError: (requestError) => void message.error(requestError.message),
+      },
+    );
+  };
+
+  return (
+    <section className="showrooms-page" aria-labelledby="showrooms-title">
+      <div className="page-heading">
+        <div>
+          <span className="eyebrow">СПРАВОЧНИКИ</span>
+          <Typography.Title id="showrooms-title" level={1}>
+            Салоны
+          </Typography.Title>
+          <Typography.Paragraph type="secondary">
+            Места оформления заказов клиентов.
+          </Typography.Paragraph>
+        </div>
+        <Button type="primary" size="large" onClick={openCreate}>
+          Создать салон
+        </Button>
+      </div>
+      {tableQuery.isError && (
+        <Alert
+          className="form-alert"
+          type="error"
+          showIcon
+          role="alert"
+          message="Не удалось загрузить салоны. Попробуйте ещё раз."
+          action={
+            <Button onClick={() => void tableQuery.refetch()}>Повторить</Button>
+          }
+        />
+      )}
+      <div className="table-card">
+        <div className="table-caption">
+          <Typography.Text strong>Все салоны</Typography.Text>
+          <Typography.Text type="secondary">
+            Салонов:{' '}
+            {new Intl.NumberFormat(UI_LOCALE).format(result.total ?? 0)}
+          </Typography.Text>
+        </div>
+        <Table<Showroom>
+          rowKey="id"
+          dataSource={result.data}
+          loading={tableQuery.isLoading}
+          scroll={{ x: 900 }}
+          locale={{
+            emptyText: tableQuery.isError
+              ? 'Салоны недоступны'
+              : 'Салонов пока нет. Создайте первый салон.',
+          }}
+          pagination={{
+            current: currentPage,
+            pageSize,
+            total: result.total,
+            onChange: (page, size) => {
+              setCurrentPage(size === pageSize ? page : 1);
+              setPageSize(size);
+            },
+            showSizeChanger: { 'aria-label': 'Записей на странице' },
+            pageSizeOptions: PAGE_SIZE_OPTIONS,
+            itemRender: russianPaginationItemRender,
+          }}
+        >
+          <Table.Column<Showroom>
+            title="Код"
+            dataIndex="code"
+            width={130}
+            render={(code: string) => (
+              <Typography.Text strong>{code}</Typography.Text>
+            )}
+          />
+          <Table.Column<Showroom> title="Название" dataIndex="name" />
+          <Table.Column<Showroom> title="Адрес" dataIndex="address" />
+          <Table.Column<Showroom>
+            title="Телефон"
+            dataIndex="phoneNumber"
+            width={170}
+          />
+          <Table.Column<Showroom>
+            title="Статус"
+            dataIndex="isActive"
+            width={130}
+            render={(isActive: boolean) => (
+              <Tag color={isActive ? 'green' : 'default'}>
+                {isActive ? 'Работает' : 'В архиве'}
+              </Tag>
+            )}
+          />
+          <Table.Column<Showroom>
+            title="Действия"
+            key="actions"
+            width={130}
+            fixed="right"
+            render={(_, showroom) => (
+              <Space size={4}>
+                <Tooltip title="Редактировать салон">
+                  <Button
+                    size="small"
+                    icon={<ActionIcon action="edit" />}
+                    aria-label={`Редактировать салон ${showroom.name}`}
+                    onClick={() => openEdit(showroom)}
+                  />
+                </Tooltip>
+                <Button
+                  size="small"
+                  disabled={updateMutation.isPending}
+                  onClick={() => setActive(showroom, !showroom.isActive)}
+                  aria-label={`${showroom.isActive ? 'Архивировать' : 'Вернуть в работу'} салон ${showroom.name}`}
+                >
+                  {showroom.isActive ? 'Архив' : 'Вернуть'}
+                </Button>
+              </Space>
+            )}
+          />
+        </Table>
+      </div>
+      <Drawer
+        title={editing ? 'Редактировать салон' : 'Создать салон'}
+        open={open}
+        onClose={close}
+        width={480}
+        closeIcon={<span aria-label="Закрыть">×</span>}
+        closable={{ 'aria-label': 'Закрыть', disabled: pending }}
+        maskClosable={!pending}
+      >
+        {error && (
+          <Alert
+            className="form-alert"
+            type="error"
+            showIcon
+            message={error}
+            role="alert"
+          />
+        )}
+        <Form<ShowroomForm>
+          form={form}
+          layout="vertical"
+          onFinish={submit}
+          requiredMark={false}
+          disabled={pending}
+          noValidate
+        >
+          <Form.Item
+            name="code"
+            label="Код"
+            extra="Буквы, цифры, дефис и подчёркивание."
+            rules={[
+              { required: true, whitespace: true, message: 'Введите код.' },
+              { max: 32, message: 'Введите не более 32 символов.' },
+              {
+                pattern: /^[A-Za-zА-Яа-яЁё0-9][A-Za-zА-Яа-яЁё0-9_-]*$/u,
+                message: 'Используйте буквы, цифры, дефис и подчёркивание.',
+              },
+            ]}
+          >
+            <Input maxLength={32} autoComplete="off" placeholder="MSK-01" />
+          </Form.Item>
+          <Form.Item
+            name="name"
+            label="Название"
+            rules={[
+              {
+                required: true,
+                whitespace: true,
+                message: 'Введите название салона.',
+              },
+              { max: 255, message: 'Введите не более 255 символов.' },
+            ]}
+          >
+            <Input maxLength={255} autoComplete="organization" />
+          </Form.Item>
+          <Form.Item
+            name="address"
+            label="Адрес"
+            rules={[{ max: 1000, message: 'Введите не более 1000 символов.' }]}
+          >
+            <Input.TextArea
+              rows={3}
+              maxLength={1000}
+              autoComplete="street-address"
+            />
+          </Form.Item>
+          <Form.Item
+            name="phoneNumber"
+            label="Телефон"
+            rules={[{ max: 32, message: 'Введите не более 32 символов.' }]}
+          >
+            <Input maxLength={32} autoComplete="tel" />
+          </Form.Item>
+          <Button
+            type="primary"
+            htmlType="submit"
+            loading={pending}
+            aria-busy={pending}
+            block
+          >
+            {editing ? 'Сохранить изменения' : 'Создать салон'}
+          </Button>
+        </Form>
+      </Drawer>
+    </section>
+  );
+}

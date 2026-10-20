@@ -609,6 +609,7 @@ export class OrdersService {
               select: {
                 version: true,
                 customerId: true,
+                showroomId: true,
                 orderDate: true,
                 productionDays: true,
                 number: true,
@@ -651,6 +652,20 @@ export class OrdersService {
           : null;
         if (customerId && !customer) {
           throw new BadRequestException('Invalid customer assignment.');
+        }
+        const showroomId =
+          input.showroomId !== undefined
+            ? input.showroomId
+            : existing?.showroomId;
+        const showroomChanged = showroomId !== existing?.showroomId;
+        if (showroomId && (!id || showroomChanged)) {
+          const showroom = await tx.showroom.findFirst({
+            where: { id: showroomId, isActive: true },
+            select: { id: true },
+          });
+          if (!showroom) {
+            throw new BadRequestException('Invalid showroom assignment.');
+          }
         }
         const isLegalEntity = customer?.type === 'legalEntity';
         if (isLegalEntity && input.hasInstallment) {
@@ -794,6 +809,7 @@ export class OrdersService {
           ...(input.floor !== undefined ? { floor: input.floor } : {}),
           ...(input.elevator !== undefined ? { elevator: input.elevator } : {}),
           ...(input.customerId !== undefined ? { customerId } : {}),
+          ...(input.showroomId !== undefined ? { showroomId } : {}),
           orderDate,
           productionDays,
         };
@@ -875,7 +891,7 @@ export class OrdersService {
         ['P2003', 'P2034'].includes(error.code)
       ) {
         throw new BadRequestException(
-          'Customer assignment changed. Please try again.',
+          'Customer or showroom assignment changed. Please try again.',
         );
       }
       throw error;

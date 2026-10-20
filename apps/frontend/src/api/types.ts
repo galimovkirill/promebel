@@ -30,6 +30,10 @@ export type AssemblySettings = components['schemas']['AssemblySettingsDto'];
 export type LiftingSettings = components['schemas']['LiftingSettingsDto'];
 export type UpdateFactorySettings =
   components['schemas']['UpdateFactorySettingsDto'];
+export type Showroom = components['schemas']['ShowroomDto'];
+export type ShowroomList = components['schemas']['ShowroomListDto'];
+export type CreateShowroom = components['schemas']['CreateShowroomDto'];
+export type UpdateShowroom = components['schemas']['UpdateShowroomDto'];
 export type Elevator = NonNullable<Order['elevator']>;
 
 export const ELEVATOR_LABELS: Record<Elevator, string> = {

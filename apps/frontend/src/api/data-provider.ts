@@ -1,9 +1,16 @@
 import type { BaseRecord, DataProvider } from '@refinedev/core';
 import { api } from './client';
-import type { User, UserList, Order, OrderList } from './types';
+import type {
+  User,
+  UserList,
+  Order,
+  OrderList,
+  Showroom,
+  ShowroomList,
+} from './types';
 
 function supportedResource(resource: string) {
-  if (!['users', 'orders'].includes(resource))
+  if (!['users', 'orders', 'showrooms'].includes(resource))
     throw new Error('Этот раздел пока недоступен.');
 }
 
@@ -22,7 +29,9 @@ export const dataProvider: DataProvider = {
       page: String(pagination?.currentPage ?? 1),
       pageSize: String(pagination?.pageSize ?? 25),
     });
-    const result = await api<UserList | OrderList>(`/${resource}?${query}`);
+    const result = await api<UserList | OrderList | ShowroomList>(
+      `/${resource}?${query}`,
+    );
     return { data: result.data as unknown as T[], total: result.total };
   },
   create: async <T extends BaseRecord>({
@@ -30,11 +39,11 @@ export const dataProvider: DataProvider = {
     variables,
   }: Parameters<DataProvider['create']>[0]) => {
     supportedResource(resource);
-    const user = await api<User | Order>(`/${resource}`, {
+    const record = await api<User | Order | Showroom>(`/${resource}`, {
       method: 'POST',
       body: JSON.stringify(variables),
     });
-    return { data: user as unknown as T };
+    return { data: record as unknown as T };
   },
   getOne: async <T extends BaseRecord>({
     resource,
@@ -48,9 +57,9 @@ export const dataProvider: DataProvider = {
     id,
     variables,
   }: Parameters<DataProvider['update']>[0]) => {
-    if (resource !== 'orders') return unsupported();
+    if (!['orders', 'showrooms'].includes(resource)) return unsupported();
     return {
-      data: await api<T>(`/orders/${encodeURIComponent(String(id))}`, {
+      data: await api<T>(`/${resource}/${encodeURIComponent(String(id))}`, {
         method: 'PATCH',
         body: JSON.stringify(variables),
       }),

@@ -1,0 +1,130 @@
+const assert = require('node:assert/strict');
+const { randomBytes } = require('node:crypto');
+const { test } = require('node:test');
+const request = require('supertest');
+const { hash } = require('bcryptjs');
+
+require('../../../scripts/lib/database-approval.mjs').requireDatabaseApproval(
+  'Showroom API tests create, update and link fixtures in a dedicated test database.',
+);
+const testUrl = process.env.TEST_DATABASE_URL;
+if (!testUrl || !new URL(testUrl).pathname.endsWith('_test'))
+  throw new Error('Use a dedicated TEST_DATABASE_URL ending in _test.');
+process.env.DATABASE_URL = testUrl;
+process.env.SESSION_SECRET = randomBytes(32).toString('hex');
+process.env.APP_ORIGIN = 'http://localhost:5173';
+process.env.NODE_ENV = 'test';
+
+const { createApp } = require('../dist/create-app');
+const { PrismaService } = require('../dist/prisma/prisma.service');
+
+test('showroom reads are authenticated and management is admin-only', async () => {
+  const app = await createApp({ silent: true });
+  await app.init();
+  const prisma = app.get(PrismaService);
+  const server = app.getHttpServer();
+  const suffix = randomBytes(6).toString('hex');
+  const password = 'Showrooms-test-password-42';
+  const users = [];
+  let showroomId;
+  let orderId;
+  try {
+    const agents = {};
+    for (const role of ['admin', 'designer']) {
+      const user = await prisma.user.create({
+        data: {
+          name: `Сотрудник ${role} ${suffix}`,
+          email: `${role}-${suffix}@showrooms.test`,
+          role,
+          passwordHash: await hash(password, 4),
+        },
+      });
+      users.push(user.id);
+      agents[role] = request.agent(server);
+      const csrf = (await agents[role].get('/api/v1/auth/csrf')).body.csrfToken;
+      const login = await agents[role]
+        .post('/api/v1/auth/login')
+        .set('X-CSRF-Token', csrf)
+        .send({ email: user.email, password })
+        .expect(200);
+      agents[role].token = login.body.csrfToken;
+      agents[role].user = user;
+    }
+
+    await request(server).get('/api/v1/showrooms').expect(401);
+    await agents.designer.get('/api/v1/showrooms').expect(200);
+    await agents.designer
+      .post('/api/v1/showrooms')
+      .set('X-CSRF-Token', agents.designer.token)
+      .send({ code: `DENIED-${suffix}`, name: 'Недоступный салон' })
+      .expect(403);
+
+    const created = await agents.admin
+      .post('/api/v1/showrooms')
+      .set('X-CSRF-Token', agents.admin.token)
+      .send({
+        code: ` msk-${suffix} `,
+        name: ' Салон на Ленинском ',
+        address: ' Москва ',
+        phoneNumber: ' +7 495 000-00-00 ',
+      })
+      .expect(201);
+    showroomId = created.body.id;
+    assert.equal(created.body.code, `MSK-${suffix.toUpperCase()}`);
+    assert.equal(created.body.name, 'Салон на Ленинском');
+    assert.equal(created.body.address, 'Москва');
+    assert.ok(!('email' in created.body));
+
+    const order = await agents.admin
+      .post('/api/v1/orders')
+      .set('X-CSRF-Token', agents.admin.token)
+      .send({
+        showroomId,
+        contractNumber: `Салон-${suffix}`,
+        productCost: '100000.00',
+        prepayment: '100000.00',
+        deliveryCost: '1000.00',
+        assemblyCost: '5000.00',
+      })
+      .expect(201);
+    orderId = order.body.id;
+    assert.deepEqual(order.body.showroom, {
+      id: showroomId,
+      code: created.body.code,
+      name: 'Салон на Ленинском',
+      address: 'Москва',
+      isActive: true,
+    });
+
+    await agents.designer
+      .patch(`/api/v1/showrooms/${showroomId}`)
+      .set('X-CSRF-Token', agents.designer.token)
+      .send({ version: 0, name: 'Недоступное изменение' })
+      .expect(403);
+    const archived = await agents.admin
+      .patch(`/api/v1/showrooms/${showroomId}`)
+      .set('X-CSRF-Token', agents.admin.token)
+      .send({ version: 0, isActive: false })
+      .expect(200);
+    assert.equal(archived.body.isActive, false);
+
+    await agents.admin
+      .post('/api/v1/orders')
+      .set('X-CSRF-Token', agents.admin.token)
+      .send({
+        showroomId,
+        contractNumber: `Архив-${suffix}`,
+        productCost: '100000.00',
+        prepayment: '100000.00',
+        deliveryCost: '1000.00',
+        assemblyCost: '5000.00',
+      })
+      .expect(400);
+  } finally {
+    if (orderId) await prisma.order.delete({ where: { id: orderId } });
+    if (showroomId) await prisma.showroom.delete({ where: { id: showroomId } });
+    if (users.length)
+      await prisma.user.deleteMany({ where: { id: { in: users } } });
+    await app.close();
+  }
+});

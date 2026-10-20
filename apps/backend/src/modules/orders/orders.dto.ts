@@ -157,6 +157,16 @@ export class CreateOrderDto {
   @MaxLength(255)
   customerId?: string | null;
 
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    required: false,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID('4')
+  showroomId?: string | null;
+
   @ApiProperty({ type: String, maxLength: 255 })
   @Transform(trim)
   @IsString()
@@ -285,6 +295,14 @@ export class OrderCreatorDto {
   @ApiProperty({ type: String, enum: [...SUPPORTED_ROLES] }) role!: Role;
 }
 
+export class OrderShowroomDto {
+  @ApiProperty({ type: String, format: 'uuid' }) id!: string;
+  @ApiProperty({ type: String }) code!: string;
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ type: String, nullable: true }) address!: string | null;
+  @ApiProperty({ type: Boolean }) isActive!: boolean;
+}
+
 export class OrderDto {
   @ApiProperty({ type: String, nullable: true }) address!: string | null;
   @ApiProperty({ type: Number, nullable: true }) floor!: number | null;
@@ -296,6 +314,8 @@ export class OrderDto {
   productionDays!: number;
   @ApiProperty({ type: CustomerDto, nullable: true })
   customer!: CustomerDto | null;
+  @ApiProperty({ type: OrderShowroomDto, nullable: true })
+  showroom!: OrderShowroomDto | null;
   @ApiProperty({ type: OrderCreatorDto }) createdBy!: OrderCreatorDto;
   @ApiProperty({ type: String }) id!: string;
   @ApiProperty({ type: String }) number!: string;

@@ -25,6 +25,9 @@ const CONTRACT_INCLUDE = {
 
 export const ORDER_INCLUDE = {
   customer: { select: CUSTOMER_SELECT },
+  showroom: {
+    select: { id: true, code: true, name: true, address: true, isActive: true },
+  },
   createdBy: { select: { id: true, name: true, role: true } },
   contracts: {
     include: CONTRACT_INCLUDE,
@@ -122,6 +125,7 @@ export function publicOrder(order: StoredOrder) {
     id: order.id,
     number: order.number,
     customer: order.customer ? publicCustomer(order.customer) : null,
+    showroom: order.showroom,
     createdBy: {
       id: order.createdBy.id.toString(),
       name: order.createdBy.name,

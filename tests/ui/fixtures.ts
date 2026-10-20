@@ -5,6 +5,7 @@ import type {
   FactorySettings,
   Order,
   Role,
+  Showroom,
   User,
 } from '../../apps/frontend/src/api/types';
 
@@ -31,11 +32,23 @@ export const fixtureCustomer: Customer = {
   version: 0,
   updatedAt: '2026-10-09T00:00:00.000Z',
 };
+export const fixtureShowroom: Showroom = {
+  id: '10000000-0000-4000-8000-000000000001',
+  code: 'MSK-01',
+  name: 'Салон на Ленинском',
+  address: 'Москва, Ленинский проспект, 1',
+  phoneNumber: '+7 495 000-00-00',
+  isActive: true,
+  version: 0,
+  createdAt: '2026-10-20T00:00:00.000Z',
+  updatedAt: '2026-10-20T00:00:00.000Z',
+};
 export const fixtureOrder: Order = {
   address: null,
   floor: null,
   elevator: null,
   customer: fixtureCustomer,
+  showroom: fixtureShowroom,
   createdBy: {
     id: '1',
     name: 'Администратор Алексей',
@@ -153,6 +166,7 @@ export class MockCrm {
   users: User[] = [];
   orders: Order[] = [structuredClone(fixtureOrder)];
   customers: Customer[] = [structuredClone(fixtureCustomer)];
+  showrooms: Showroom[] = [structuredClone(fixtureShowroom)];
   payments = new Map<string, ContractPayment[]>();
   customerSearches: string[] = [];
   failures = new Map<string, Failure>();
@@ -220,6 +234,21 @@ export const test = base.extend<{ api: MockCrm }>({
                 json: {
                   data: api.users.slice((page - 1) * pageSize, page * pageSize),
                   total: api.users.length,
+                  page,
+                  pageSize,
+                },
+              });
+            }
+            if (path === '/api/v1/showrooms') {
+              const page = Number(searchParams.get('page') ?? 1);
+              const pageSize = Number(searchParams.get('pageSize') ?? 25);
+              return route.fulfill({
+                json: {
+                  data: api.showrooms.slice(
+                    (page - 1) * pageSize,
+                    page * pageSize,
+                  ),
+                  total: api.showrooms.length,
                   page,
                   pageSize,
                 },
@@ -329,6 +358,78 @@ export const test = base.extend<{ api: MockCrm }>({
             }
             if (path === `/api/v1/orders/${fixtureOrder.id}`)
               return route.fulfill({ json: api.orders[0] });
+          }
+          if (
+            api.allowMutations &&
+            ['POST', 'PATCH'].includes(method) &&
+            (path === '/api/v1/showrooms' ||
+              /^\/api\/v1\/showrooms\/[^/]+$/.test(path))
+          ) {
+            if (api.role !== 'admin')
+              return route.fulfill({
+                status: 403,
+                json: { message: 'You do not have access to this resource.' },
+              });
+            const body = request.postDataJSON();
+            api.mutations.push({ method, path, body });
+            if (method === 'POST') {
+              if (api.showrooms.some((showroom) => showroom.code === body.code))
+                return route.fulfill({
+                  status: 409,
+                  json: { message: 'Duplicate showroom code.' },
+                });
+              const showroom: Showroom = {
+                id: `10000000-0000-4000-8000-${String(api.showrooms.length + 1).padStart(12, '0')}`,
+                code: body.code,
+                name: body.name,
+                address: body.address || null,
+                phoneNumber: body.phoneNumber || null,
+                isActive: true,
+                version: 0,
+                createdAt: '2026-10-20T12:00:00.000Z',
+                updatedAt: '2026-10-20T12:00:00.000Z',
+              };
+              api.showrooms.unshift(showroom);
+              return route.fulfill({ status: 201, json: showroom });
+            }
+            const id = path.split('/').at(-1)!;
+            const showroom = api.showrooms.find((item) => item.id === id);
+            if (!showroom)
+              return route.fulfill({
+                status: 404,
+                json: { message: 'Showroom not found.' },
+              });
+            if (body.version !== showroom.version)
+              return route.fulfill({
+                status: 409,
+                json: { message: 'Showroom has changed.' },
+              });
+            const updated: Showroom = {
+              ...showroom,
+              ...body,
+              address: body.address ?? showroom.address,
+              phoneNumber: body.phoneNumber ?? showroom.phoneNumber,
+              version: showroom.version + 1,
+              updatedAt: '2026-10-20T12:00:00.000Z',
+            };
+            api.showrooms = api.showrooms.map((item) =>
+              item.id === id ? updated : item,
+            );
+            api.orders = api.orders.map((order) =>
+              order.showroom?.id === id
+                ? {
+                    ...order,
+                    showroom: {
+                      id: updated.id,
+                      code: updated.code,
+                      name: updated.name,
+                      address: updated.address,
+                      isActive: updated.isActive,
+                    },
+                  }
+                : order,
+            );
+            return route.fulfill({ json: updated });
           }
           if (
             api.allowMutations &&
@@ -631,6 +732,10 @@ export const test = base.extend<{ api: MockCrm }>({
               customer:
                 api.customers.find(
                   (customer) => customer.id === body.customerId,
+                ) ?? null,
+              showroom:
+                api.showrooms.find(
+                  (showroom) => showroom.id === body.showroomId,
                 ) ?? null,
               contractNumber:
                 String(body.contractNumber).replace(/(?:\/Р)+$/u, '') +

@@ -1,4 +1,7 @@
 export const queryKeys = {
+  showrooms: {
+    all: ['showrooms'] as const,
+  },
   sessionIdentity: ['session', 'identity'] as const,
   clients: {
     all: ['clients'] as const,
