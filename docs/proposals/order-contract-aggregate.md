@@ -17,7 +17,7 @@
 
 ## Additive migration
 
-Migration `202610110003_order_contracts` adds the base order number and creates contracts, furniture and mattress details, service lines, installment plans, received payments, and generated-document metadata. Existing order columns remain during the compatibility period.
+Migration `202610110003_order_contracts` adds the base order number and creates contracts, mattress details, service lines, installment plans, received payments, and generated-document metadata. It originally included an empty furniture-details table, which migration `202610200001_remove_unused_schema_fields` removes because furniture contracts are already identified by their contract kind and no furniture-detail fields were used. Existing order columns remain during the compatibility period.
 
 Every historical order is backfilled into:
 

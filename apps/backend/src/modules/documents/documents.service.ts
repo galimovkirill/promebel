@@ -334,7 +334,6 @@ export class DocumentsService {
                   }),
               customerSnapshot: storedCustomer,
               sellerSnapshot: seller as unknown as Prisma.InputJsonValue,
-              ...(documentKind === 'main' ? { templateVersion } : {}),
               version: { increment: 1 },
             },
           });

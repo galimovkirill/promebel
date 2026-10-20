@@ -21,7 +21,9 @@ Prisma ledger contained every committed migration through
 Later migrations add customer email, lifting and prepayment settings,
 installment limits and calculations, UUID hardening, the order/contract
 aggregate, legal entities, contract cleanup and documents, production duration,
-and seller details. See the migration SQL, [orders](../orders.md),
+seller details, and remove the unused user photo, payment salon, contract-level
+template version and empty furniture-details storage. All creation and update
+timestamps remain unchanged. See the migration SQL, [orders](../orders.md),
 [settings](../settings.md), and the current
 [contract aggregate design](../proposals/order-contract-aggregate.md).
 

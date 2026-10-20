@@ -456,7 +456,6 @@ export class OrdersService {
           requiredPrepayment: prepayment,
           paymentScheme: hasInstallment ? 'installment' : 'regular',
           customerSnapshot: snapshot,
-          furnitureDetails: { create: {} },
         },
         update: !furnitureChanged
           ? {}
