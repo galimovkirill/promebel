@@ -36,6 +36,11 @@ export const fixtureOrder: Order = {
   floor: null,
   elevator: null,
   customer: fixtureCustomer,
+  createdBy: {
+    id: '1',
+    name: 'Администратор Алексей',
+    role: 'admin',
+  },
   id: 'fixture-order',
   number: 'НШ2801',
   version: 0,

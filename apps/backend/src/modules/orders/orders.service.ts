@@ -172,8 +172,8 @@ export class OrdersService {
     };
   }
 
-  async create(input: CreateOrderDto) {
-    return this.save(input);
+  async create(input: CreateOrderDto, createdById: string) {
+    return this.save(input, undefined, createdById);
   }
 
   async get(id: string) {
@@ -589,7 +589,11 @@ export class OrdersService {
     });
   }
 
-  private async save(input: CreateOrderDto | UpdateOrderDto, id?: string) {
+  private async save(
+    input: CreateOrderDto | UpdateOrderDto,
+    id?: string,
+    createdById?: string,
+  ) {
     const baseNumber = input.contractNumber.replace(/(?:\/Р|\/ЮР)+$/u, '');
     const mattresses = normalizeMattresses(input.mattresses);
     if (!input.hasFurniture && input.hasInstallment) {
@@ -804,8 +808,13 @@ export class OrdersService {
               'Order has changed. Reload before editing.',
             );
         } else {
+          if (!createdById) {
+            throw new Error('Order creator is required.');
+          }
           orderId = randomUUID();
-          await tx.order.create({ data: { ...data, id: orderId } });
+          await tx.order.create({
+            data: { ...data, id: orderId, createdById: BigInt(createdById) },
+          });
         }
         const snapshot = customerSnapshot(customer, address);
         await this.syncCoreContracts(

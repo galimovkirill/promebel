@@ -1511,6 +1511,32 @@
           "generatedAt"
         ]
       },
+      "OrderCreatorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "designer",
+              "technologist",
+              "senior_technologist",
+              "claims_manager"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role"
+        ]
+      },
       "LatestContractDocumentDto": {
         "type": "object",
         "properties": {
@@ -1781,6 +1807,9 @@
               }
             ]
           },
+          "createdBy": {
+            "$ref": "#/components/schemas/OrderCreatorDto"
+          },
           "id": {
             "type": "string"
           },
@@ -1859,6 +1888,7 @@
           "orderDate",
           "productionDays",
           "customer",
+          "createdBy",
           "id",
           "number",
           "version",

@@ -173,6 +173,11 @@ test('employees manage orders; only administrators may delete', async (t) => {
         assert.equal(response.body.version, 0);
         assert.equal(response.body.deliveryCost, '1250.99');
         assert.equal(response.body.productionDays, 25);
+        assert.deepEqual(response.body.createdBy, {
+          id: users.admin.id.toString(),
+          name: users.admin.name,
+          role: 'admin',
+        });
         const stored = await prisma.order.findUnique({
           where: { id: response.body.id },
           include: {
@@ -183,6 +188,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
           },
         });
         assert.equal(stored.customerId, null);
+        assert.equal(stored.createdById, users.admin.id);
         for (const field of [
           'status',
           'designer',
@@ -221,6 +227,11 @@ test('employees manage orders; only administrators may delete', async (t) => {
           ids.push(response.body.id);
           assert.equal(response.body.productCost, '0.00');
           assert.equal(response.body.servicesCost, '0.00');
+          assert.deepEqual(response.body.createdBy, {
+            id: users[role].id.toString(),
+            name: users[role].name,
+            role,
+          });
         }
       },
     );
@@ -938,6 +949,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
             data: {
               id: randomUUID(),
               number: `Исторический-${suffix}`,
+              createdById: users.admin.id,
               contracts: {
                 create: {
                   id: randomUUID(),
@@ -1074,6 +1086,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
           const response = await update(role, current.id, data).expect(200);
           assert.equal(response.body.id, current.id);
           assert.equal(response.body.createdAt, current.createdAt);
+          assert.deepEqual(response.body.createdBy, current.createdBy);
           assert.equal(response.body.version, current.version + 1);
           assert.equal(
             response.body.contractNumber,
@@ -1183,6 +1196,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
             data: {
               id: randomUUID(),
               number: `Старый-${suffix}`,
+              createdById: users.admin.id,
               customerId: customer.id,
               contracts: {
                 create: {

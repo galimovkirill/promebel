@@ -4,7 +4,7 @@
 
 Document generation supports seven independent templates: mandatory, standard furniture, installment furniture, mattress, individual services, legal-entity furniture and legal-entity services. `ОБЯЗАТЕЛЬНО К ЛЮБОМУ ДОГОВОРУ` is a separate versioned document and is never embedded in another contract. It uses the furniture contract as its base when one exists, otherwise the order's services contract. Administrators and designers can generate a document by choosing it from the order's download list; every authenticated employee can download a current stored PDF. Main and mandatory documents have independent revision sequences. Editable sources are stored in `apps/backend/templates`: the backend reads the selected DOCX, replaces `{{ placeholder }}` values, and converts the populated document to PDF with LibreOffice Writer. Template changes affect only PDFs generated afterwards; previous immutable revisions remain unchanged. Material order edits make both document variants current only after an administrator or designer generates new revisions.
 
-Статус, назначения сотрудников и дата/время установки удалены из интерфейса, API и рабочей БД согласованной миграцией 10.10.2026. Точный SQL хранится в файле миграции, а сведения о применении и резервной копии — в [журнале миграций](history/migrations.md).
+Статус, назначения сотрудников и дата/время установки удалены из интерфейса, API и рабочей БД согласованной миграцией 10.10.2026. Создатель заказа хранится отдельно как неизменяемая обязательная связь с сотрудником: это аудит создания, а не назначение ответственного дизайнера. Точный SQL хранится в файле миграции, а сведения о применении и резервной копии — в [журнале миграций](history/migrations.md).
 
 ## Интерфейс и права
 
@@ -16,10 +16,10 @@ Document generation supports seven independent templates: mandatory, standard fu
 
 1. Номер договора.
 2. Дата оформления.
-3. Стоимость изделия.
-4. Стоимость услуг — сумма доставки и сборки.
-5. Стоимость подъёма — отдельно, в услуги не входит.
-6. Действия — компактные иконки редактирования и удаления с русскими подсказками.
+3. Имя сотрудника, создавшего заказ.
+4. Стоимость заказа.
+5. Оплаченная сумма.
+6. Действия — компактные иконки редактирования, платежей, договоров и удаления с русскими подсказками.
 
 Форма создания/редактирования содержит заказчика, номер договора, изменяемую дату оформления, срок изготовления в рабочих днях, чекбокс «Рассрочка», стоимость изделия, доставки, сборки и подъёма, предоплату, вычисляемую доплату, необязательные адрес, этаж и лифт. Статуса, технолога, дизайнера и даты/времени установки в форме, таблице и контракте API нет.
 
@@ -82,6 +82,8 @@ NULL. PATCH без полей доставки сохраняет их; явны
 | `POST /api/v1/customers`         | Создание заказчика любым сотрудником    |
 
 Маршрут поиска назначаемых сотрудников `/orders/assignees` удалён. Запросы с полями `status`, `designerId`, `techId`, `installationAt` отклоняются с кодом 400. Старые открытые формы потребуется обновить после развёртывания.
+
+Каждый заказ имеет обязательного неизменяемого создателя `createdBy`. При создании сервер использует сотрудника из авторизованной сессии и не принимает идентификатор создателя от клиента. API возвращает только идентификатор, имя и роль создателя, без email. Миграция существующих заказов назначает им сотрудника с минимальным ID; новые записи без `created_by_id` запрещены ограничением базы данных.
 
 Суммы хранятся как `NUMERIC(12,2)` в договорах, строках услуг и плане рассрочки и передаются десятичными строками: `productCost`, `prepayment`, `deliveryCost`, `assemblyCost`, `liftingCost`, `installmentSum`, `installmentMonthlyPayment`. Диапазон — от 0 до 9 999 999 999,99 ₽; более двух знаков после запятой отклоняются без округления. Плоские поля ответа вычисляются из агрегата договоров. `servicesCost` равен доставке плюс сборке; подъём в него не входит. Доплата вычисляется как `productCost - prepayment`; для рассрочки это значение хранится в `installment_plans.financed_amount`.
 

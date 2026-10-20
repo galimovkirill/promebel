@@ -943,6 +943,39 @@ test('order migration preserves historical data', async () => {
         (err) => err.code === '23514',
       );
     }
+
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202610200002_order_creator/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    const backfillUserId = (
+      await client.query('SELECT id FROM users ORDER BY id LIMIT 1')
+    ).rows[0].id;
+    const creators = (await client.query('SELECT created_by_id FROM orders'))
+      .rows;
+    assert.ok(
+      creators.length > 0 &&
+        creators.every((row) => row.created_by_id === backfillUserId),
+    );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO orders (id, number)
+         VALUES ($1, $2)`,
+        ['00000000-0000-4000-8000-000000000100', 'Без-создателя'],
+      ),
+      (err) => err.code === '23502',
+    );
+    const creatorIndex = await client.query(
+      `SELECT 1 FROM pg_indexes
+       WHERE schemaname=$1 AND indexname='orders_created_by_id_idx'`,
+      [schema],
+    );
+    assert.equal(creatorIndex.rowCount, 1);
   } finally {
     await client.query('ROLLBACK');
     await client.query('SET search_path TO public');

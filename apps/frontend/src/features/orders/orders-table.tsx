@@ -112,7 +112,7 @@ export function OrdersTable({
         rowKey="id"
         dataSource={orders}
         loading={loading}
-        scroll={{ x: 970 }}
+        scroll={{ x: 1120 }}
         locale={{
           emptyText: loadFailed
             ? 'Заказы недоступны'
@@ -142,6 +142,11 @@ export function OrdersTable({
           dataIndex="orderDate"
           width={156}
           render={(value: string) => formatOrderDate(value)}
+        />
+        <Table.Column<Order>
+          title="Создал"
+          dataIndex={['createdBy', 'name']}
+          width={180}
         />
         <Table.Column<Order>
           title="Стоимость"

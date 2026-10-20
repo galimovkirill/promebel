@@ -9,6 +9,12 @@ const selectOrderTab = (dialog: Locator) =>
 test('orders page loads identity and orders once', async ({ page, api }) => {
   await page.goto('/orders');
   await expect(page.getByText('Заказов: 1', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('columnheader', { name: 'Создал', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(fixtureOrder.createdBy.name, { exact: true }),
+  ).toBeVisible();
   expect(api.identityReads).toBe(1);
   expect(api.orderReads).toBe(1);
 });
@@ -1055,7 +1061,7 @@ for (const role of [
         page.getByRole('columnheader', { name: label, exact: true }),
       ).toHaveCount(0);
     }
-    await expect(page.getByRole('columnheader')).toHaveCount(5);
+    await expect(page.getByRole('columnheader')).toHaveCount(6);
     await expect(row).toContainText(
       new Intl.NumberFormat('ru-RU', {
         style: 'currency',

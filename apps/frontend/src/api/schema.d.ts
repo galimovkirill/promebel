@@ -470,6 +470,12 @@ export interface components {
             /** Format: date-time */
             generatedAt: string;
         };
+        OrderCreatorDto: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            role: "admin" | "designer" | "technologist" | "senior_technologist" | "claims_manager";
+        };
         LatestContractDocumentDto: {
             /** Format: uuid */
             id: string;
@@ -534,6 +540,7 @@ export interface components {
             orderDate: string;
             productionDays: number;
             customer: components["schemas"]["CustomerDto"] | null;
+            createdBy: components["schemas"]["OrderCreatorDto"];
             id: string;
             number: string;
             version: number;

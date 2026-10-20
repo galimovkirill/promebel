@@ -9,14 +9,15 @@ datasource db {
 }
 
 model User {
-  id           BigInt             @id @default(autoincrement())
-  name         String             @db.VarChar(255)
-  email        String             @unique @db.VarChar(254)
-  passwordHash String             @map("password_hash")
-  role         String             @db.VarChar(255)
-  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz
-  payments     ContractPayment[]
-  documents    ContractDocument[]
+  id            BigInt             @id @default(autoincrement())
+  name          String             @db.VarChar(255)
+  email         String             @unique @db.VarChar(254)
+  passwordHash  String             @map("password_hash")
+  role          String             @db.VarChar(255)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  payments      ContractPayment[]
+  documents     ContractDocument[]
+  createdOrders Order[]            @relation("OrderCreator")
 
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "users_created_at_id_idx")
   @@map("users")
@@ -67,11 +68,14 @@ model Order {
   updatedAt      DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   orderDate      DateTime   @default(dbgenerated("((CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Moscow'::text))::date")) @map("order_date") @db.Date
   productionDays Int        @default(25) @map("production_days")
+  createdById    BigInt     @map("created_by_id")
+  createdBy      User       @relation("OrderCreator", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "orders_created_by_id_foreign")
   customerId     String?    @map("customer_id") @db.Uuid
   customer       Customer?  @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "orders_customer_id_foreign")
   contracts      Contract[]
 
   @@index([customerId], map: "orders_customer_id_idx")
+  @@index([createdById], map: "orders_created_by_id_idx")
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "orders_created_at_id_idx")
   @@map("orders")
 }
@@ -115,23 +119,23 @@ enum ContractDocumentKind {
 }
 
 model Contract {
-  id                 String                    @id @db.Uuid
-  orderId            String                    @map("order_id") @db.Uuid
-  order              Order                     @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "contracts_order_id_foreign")
+  id                 String                   @id @db.Uuid
+  orderId            String                   @map("order_id") @db.Uuid
+  order              Order                    @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "contracts_order_id_foreign")
   kind               ContractKind
-  sequence           Int                       @default(1) @db.SmallInt
-  number             String                    @unique(map: "contracts_number_key") @db.VarChar(255)
-  contractDate       DateTime                  @map("contract_date") @db.Date
-  totalAmount        Decimal                   @map("total_amount") @db.Decimal(12, 2)
-  requiredPrepayment Decimal                   @map("required_prepayment") @db.Decimal(12, 2)
-  paymentScheme      ContractPaymentScheme     @default(regular) @map("payment_scheme")
-  issuedAt           DateTime?                 @map("issued_at") @db.Timestamptz
-  mandatoryIssuedAt  DateTime?                 @map("mandatory_issued_at") @db.Timestamptz
-  customerSnapshot   Json                      @default("{}") @map("customer_snapshot") @db.JsonB
-  sellerSnapshot     Json                      @default("{}") @map("seller_snapshot") @db.JsonB
-  version            Int                       @default(0)
-  createdAt          DateTime                  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt          DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  sequence           Int                      @default(1) @db.SmallInt
+  number             String                   @unique(map: "contracts_number_key") @db.VarChar(255)
+  contractDate       DateTime                 @map("contract_date") @db.Date
+  totalAmount        Decimal                  @map("total_amount") @db.Decimal(12, 2)
+  requiredPrepayment Decimal                  @map("required_prepayment") @db.Decimal(12, 2)
+  paymentScheme      ContractPaymentScheme    @default(regular) @map("payment_scheme")
+  issuedAt           DateTime?                @map("issued_at") @db.Timestamptz
+  mandatoryIssuedAt  DateTime?                @map("mandatory_issued_at") @db.Timestamptz
+  customerSnapshot   Json                     @default("{}") @map("customer_snapshot") @db.JsonB
+  sellerSnapshot     Json                     @default("{}") @map("seller_snapshot") @db.JsonB
+  version            Int                      @default(0)
+  createdAt          DateTime                 @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   mattressDetails    MattressContractDetails?
   serviceLines       ServiceContractLine[]
   installmentPlan    InstallmentPlan?

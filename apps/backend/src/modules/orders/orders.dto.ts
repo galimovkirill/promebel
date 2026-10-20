@@ -20,6 +20,8 @@ import {
 import { ApiProperty, OmitType } from '@nestjs/swagger';
 import { ListUsersDto } from '../users/users.dto';
 import { CustomerDto } from '../customers/customers.dto';
+import { SUPPORTED_ROLES } from '../../common/roles';
+import type { Role } from '../../common/roles';
 
 export const ELEVATOR_TYPES = ['none', 'freight', 'passenger'] as const;
 
@@ -277,6 +279,12 @@ export class UpdateOrderDto extends OmitType(CreateOrderDto, [
   version!: number;
 }
 
+export class OrderCreatorDto {
+  @ApiProperty({ type: String }) id!: string;
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ type: String, enum: [...SUPPORTED_ROLES] }) role!: Role;
+}
+
 export class OrderDto {
   @ApiProperty({ type: String, nullable: true }) address!: string | null;
   @ApiProperty({ type: Number, nullable: true }) floor!: number | null;
@@ -288,6 +296,7 @@ export class OrderDto {
   productionDays!: number;
   @ApiProperty({ type: CustomerDto, nullable: true })
   customer!: CustomerDto | null;
+  @ApiProperty({ type: OrderCreatorDto }) createdBy!: OrderCreatorDto;
   @ApiProperty({ type: String }) id!: string;
   @ApiProperty({ type: String }) number!: string;
   @ApiProperty({ type: Number }) version!: number;

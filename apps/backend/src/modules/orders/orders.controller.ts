@@ -12,6 +12,7 @@ import {
   UseGuards,
   ParseUUIDPipe,
   HttpStatus,
+  Req,
 } from '@nestjs/common';
 import {
   ApiCookieAuth,
@@ -31,6 +32,7 @@ import {
   UpdateOrderDto,
 } from './orders.dto';
 import { OrdersService } from './orders.service';
+import type { AuthenticatedRequest } from '../auth/session.types';
 
 @ApiTags('orders')
 @ApiCookieAuth('session')
@@ -52,8 +54,8 @@ export class OrdersController {
       'Order creation is available only to administrators and designers.',
   })
   @ApiCreatedResponse({ type: OrderDto })
-  create(@Body() input: CreateOrderDto) {
-    return this.orders.create(input);
+  create(@Body() input: CreateOrderDto, @Req() request: AuthenticatedRequest) {
+    return this.orders.create(input, request.currentUser.id);
   }
 
   @Get(':id')
