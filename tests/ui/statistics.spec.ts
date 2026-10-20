@@ -1,0 +1,102 @@
+import { expect, fixtureOrder, fixtureShowroom, test } from './fixtures';
+import type { Role } from '../../apps/frontend/src/api/types';
+
+test('statistics shows order and payment metrics with accessible details', async ({
+  page,
+  api,
+}, testInfo) => {
+  await page.goto('/statistics?dateFrom=2026-10-01&dateTo=2026-10-21');
+  await expect(
+    page.getByRole('heading', { name: 'Статистика', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('131 251,74 ₽').first()).toBeVisible();
+  await expect(page.getByText('QR-код', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Чистые поступления по сотруднику, принявшему оплату', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('img', {
+      name: 'График суммы заказов и чистых поступлений за выбранный период',
+    }),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Показать таблицу' }).click();
+  await expect(
+    page.getByRole('columnheader', { name: 'Чистые поступления' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', {
+      name: `${fixtureShowroom.name} (${fixtureShowroom.code})`,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: fixtureOrder.number }),
+  ).toBeVisible();
+  expect(api.statisticsQueries.at(-1)).toContain('dateFrom=2026-10-01');
+  expect(api.statisticsQueries.at(-1)).toContain('dateTo=2026-10-21');
+  await page.screenshot({
+    path: testInfo.outputPath('statistics.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+});
+
+test('statistics applies filters and keeps them in the URL', async ({
+  page,
+  api,
+}) => {
+  await page.goto('/statistics?dateFrom=2026-10-01&dateTo=2026-10-21');
+  await page.getByRole('combobox', { name: 'Салон', exact: true }).click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: fixtureShowroom.name })
+    .click();
+  await page
+    .getByRole('combobox', { name: 'Тип клиента', exact: true })
+    .click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: 'Физические лица' })
+    .click();
+  await page.getByRole('button', { name: 'Применить' }).click();
+  await expect(page).toHaveURL(new RegExp(`showroomId=${fixtureShowroom.id}`));
+  await expect(page).toHaveURL(/customerType=individual/);
+  await expect
+    .poll(() => api.statisticsQueries.at(-1))
+    .toContain(`showroomId=${fixtureShowroom.id}`);
+});
+
+for (const role of [
+  'admin',
+  'designer',
+  'technologist',
+  'senior_technologist',
+  'claims_manager',
+] as Role[]) {
+  test(`${role} can open statistics`, async ({ page, api }) => {
+    api.role = role;
+    await page.goto('/statistics?dateFrom=2026-10-01&dateTo=2026-10-21');
+    await expect(
+      page.getByRole('link', { name: 'Статистика', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Статистика', exact: true }),
+    ).toBeVisible();
+  });
+}
+
+test('statistics translates loading failure and retries', async ({
+  page,
+  api,
+}) => {
+  api.fail('GET', '/api/v1/statistics', 'network');
+  await page.goto('/statistics?dateFrom=2026-10-01&dateTo=2026-10-21');
+  await expect(page.getByRole('alert')).toContainText(
+    'Не удалось загрузить статистику',
+  );
+  api.recover('GET', '/api/v1/statistics');
+  await page.getByRole('button', { name: 'Повторить' }).click();
+  await expect(page.getByText('Заказы за период')).toBeVisible();
+});

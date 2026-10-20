@@ -35,6 +35,11 @@ export type Showroom = components['schemas']['ShowroomDto'];
 export type ShowroomList = components['schemas']['ShowroomListDto'];
 export type CreateShowroom = components['schemas']['CreateShowroomDto'];
 export type UpdateShowroom = components['schemas']['UpdateShowroomDto'];
+export type Statistics = components['schemas']['StatisticsDto'];
+export type StatisticsBreakdown =
+  components['schemas']['StatisticsBreakdownRowDto'];
+export type StatisticsOrderBalance =
+  components['schemas']['StatisticsOrderBalanceDto'];
 export type Elevator = NonNullable<Order['elevator']>;
 
 export const ELEVATOR_LABELS: Record<Elevator, string> = {

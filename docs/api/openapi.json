@@ -1176,6 +1176,93 @@
           "showrooms"
         ]
       }
+    },
+    "/api/v1/statistics": {
+      "get": {
+        "operationId": "StatisticsController_get",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "showroomId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "createdById",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d+$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "customerType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "individual",
+                "legalEntity"
+              ]
+            }
+          },
+          {
+            "name": "paymentScheme",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "regular",
+                "installment"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatisticsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "statistics"
+        ]
+      }
     }
   },
   "info": {
@@ -2936,6 +3023,343 @@
         },
         "required": [
           "version"
+        ]
+      },
+      "StatisticsPeriodDto": {
+        "type": "object",
+        "properties": {
+          "dateFrom": {
+            "type": "string"
+          },
+          "dateTo": {
+            "type": "string"
+          },
+          "previousDateFrom": {
+            "type": "string"
+          },
+          "previousDateTo": {
+            "type": "string"
+          },
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ]
+          }
+        },
+        "required": [
+          "dateFrom",
+          "dateTo",
+          "previousDateFrom",
+          "previousDateTo",
+          "bucket"
+        ]
+      },
+      "StatisticsOrdersDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number"
+          },
+          "totalAmount": {
+            "type": "string"
+          },
+          "paidAmount": {
+            "type": "string"
+          },
+          "balance": {
+            "type": "string"
+          },
+          "averageAmount": {
+            "type": "string"
+          },
+          "installmentShare": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "totalAmount",
+          "paidAmount",
+          "balance",
+          "averageAmount",
+          "installmentShare"
+        ]
+      },
+      "StatisticsComparisonDto": {
+        "type": "object",
+        "properties": {
+          "orderCountPercent": {
+            "type": "string",
+            "nullable": true
+          },
+          "totalAmountPercent": {
+            "type": "string",
+            "nullable": true
+          },
+          "averageAmountPercent": {
+            "type": "string",
+            "nullable": true
+          },
+          "netReceiptsPercent": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "orderCountPercent",
+          "totalAmountPercent",
+          "averageAmountPercent",
+          "netReceiptsPercent"
+        ]
+      },
+      "StatisticsAmountGroupDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "amount"
+        ]
+      },
+      "StatisticsCashFlowDto": {
+        "type": "object",
+        "properties": {
+          "receipts": {
+            "type": "string"
+          },
+          "refunds": {
+            "type": "string"
+          },
+          "netReceipts": {
+            "type": "string"
+          },
+          "byMethod": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatisticsAmountGroupDto"
+            }
+          },
+          "byPurpose": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatisticsAmountGroupDto"
+            }
+          },
+          "byRecipient": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatisticsAmountGroupDto"
+            }
+          }
+        },
+        "required": [
+          "receipts",
+          "refunds",
+          "netReceipts",
+          "byMethod",
+          "byPurpose",
+          "byRecipient"
+        ]
+      },
+      "StatisticsTrendPointDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "orderAmount": {
+            "type": "string"
+          },
+          "netReceipts": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "orderAmount",
+          "netReceipts"
+        ]
+      },
+      "StatisticsBreakdownRowDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "orderCount": {
+            "type": "number"
+          },
+          "totalAmount": {
+            "type": "string"
+          },
+          "paidAmount": {
+            "type": "string"
+          },
+          "balance": {
+            "type": "string"
+          },
+          "averageAmount": {
+            "type": "string"
+          },
+          "share": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "orderCount",
+          "totalAmount",
+          "paidAmount",
+          "balance",
+          "averageAmount",
+          "share"
+        ]
+      },
+      "StatisticsOrderBalanceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "customer": {
+            "type": "string"
+          },
+          "showroom": {
+            "type": "string"
+          },
+          "orderDate": {
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "string"
+          },
+          "paidAmount": {
+            "type": "string"
+          },
+          "balance": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "customer",
+          "showroom",
+          "orderDate",
+          "totalAmount",
+          "paidAmount",
+          "balance"
+        ]
+      },
+      "StatisticsFilterOptionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ]
+      },
+      "StatisticsFiltersDto": {
+        "type": "object",
+        "properties": {
+          "showrooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatisticsFilterOptionDto"
+            }
+          },
+          "creators": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatisticsFilterOptionDto"
+            }
+          }
+        },
+        "required": [
+          "showrooms",
+          "creators"
+        ]
+      },
+      "StatisticsDto": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/StatisticsPeriodDto"
+          },
+          "orders": {
+            "$ref": "#/components/schemas/StatisticsOrdersDto"
+          },
+          "comparison": {
+            "$ref": "#/components/schemas/StatisticsComparisonDto"
+          },
+          "cashFlow": {
+            "$ref": "#/components/schemas/StatisticsCashFlowDto"
+          },
+          "trend": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatisticsTrendPointDto"
+            }
+          },
+          "byShowroom": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatisticsBreakdownRowDto"
+            }
+          },
+          "byCreator": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatisticsBreakdownRowDto"
+            }
+          },
+          "largestBalances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatisticsOrderBalanceDto"
+            }
+          },
+          "filters": {
+            "$ref": "#/components/schemas/StatisticsFiltersDto"
+          }
+        },
+        "required": [
+          "period",
+          "orders",
+          "comparison",
+          "cashFlow",
+          "trend",
+          "byShowroom",
+          "byCreator",
+          "largestBalances",
+          "filters"
         ]
       }
     }

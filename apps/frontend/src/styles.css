@@ -96,7 +96,7 @@ a {
   align-items: center;
   gap: 24px;
   height: 84px;
-  padding: 0 40px;
+  padding: 0 28px;
   border-bottom: 1px solid #e3e7df;
   background: white;
   line-height: normal;
@@ -104,7 +104,8 @@ a {
 .header-main {
   display: flex;
   align-items: center;
-  gap: 48px;
+  gap: 28px;
+  min-width: 0;
 }
 .nav-link {
   padding: 12px 0;
@@ -131,14 +132,15 @@ a {
 .users-page,
 .showrooms-page,
 .clients-page,
-.orders-page {
+.orders-page,
+.statistics-page {
   max-width: 1280px;
   margin: 0 auto;
 }
 .main-nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 28px;
+  gap: 20px;
 }
 .settings-page {
   max-width: 1280px;
@@ -328,6 +330,168 @@ a {
   display: grid;
   place-items: center;
 }
+.statistics-filters,
+.statistics-panel,
+.statistics-loading {
+  margin-bottom: 24px;
+  padding: 24px;
+  background: white;
+  border: 1px solid #e3e7df;
+  border-radius: 12px;
+}
+.statistics-quick-periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.statistics-filter-grid {
+  display: grid;
+  grid-template-columns: 1.3fr repeat(4, minmax(0, 1fr));
+  gap: 0 16px;
+}
+.statistics-filter-grid .ant-picker {
+  width: 100%;
+}
+.statistics-filter-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.statistics-page h2.ant-typography {
+  margin: 0 0 18px;
+  font-size: 20px;
+}
+.statistics-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.statistics-card {
+  min-height: 116px;
+  padding: 20px;
+  background: white;
+  border: 1px solid #e3e7df;
+  border-radius: 12px;
+}
+.statistics-card .ant-statistic-content,
+.statistics-cashflow-summary .ant-statistic-content {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.statistics-change,
+.statistics-card-note {
+  display: block;
+  margin-top: 8px;
+  color: #78847d;
+  font-size: 12px;
+}
+.statistics-change-up {
+  color: #24745f;
+}
+.statistics-change-down {
+  color: #a3473e;
+}
+.statistics-panel-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+.statistics-legend {
+  display: flex;
+  gap: 22px;
+  margin: 22px 0 4px;
+  color: #69776f;
+  font-size: 12px;
+}
+.statistics-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.statistics-key {
+  width: 20px;
+  height: 3px;
+  border-radius: 2px;
+}
+.statistics-key-orders {
+  background: #174f46;
+}
+.statistics-key-payments {
+  background: #d09437;
+}
+.statistics-chart {
+  display: block;
+  width: 100%;
+  height: 260px;
+  overflow: visible;
+}
+.statistics-chart-axis {
+  stroke: #dfe5df;
+  stroke-width: 0.6;
+}
+.statistics-chart-orders,
+.statistics-chart-payments {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
+}
+.statistics-chart-orders {
+  stroke: #174f46;
+}
+.statistics-chart-payments {
+  stroke: #d09437;
+}
+.statistics-chart-dates {
+  display: flex;
+  justify-content: space-between;
+  color: #78847d;
+  font-size: 12px;
+}
+.statistics-data-table {
+  margin-top: 20px;
+}
+.statistics-two-column {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.statistics-breakdown {
+  min-width: 0;
+}
+.statistics-cashflow-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 28px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid #edf0e9;
+}
+.statistics-payment-groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+}
+.statistics-payment-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid #edf0e9;
+  font-size: 13px;
+}
+@media (max-width: 1050px) {
+  .statistics-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .statistics-two-column {
+    grid-template-columns: 1fr;
+  }
+}
 @media (max-width: 720px) {
   .header-main {
     flex-wrap: wrap;
@@ -377,5 +541,25 @@ a {
   }
   .login-card {
     padding: 28px;
+  }
+  .statistics-filters,
+  .statistics-panel,
+  .statistics-loading {
+    padding: 18px 16px;
+  }
+  .statistics-filter-grid,
+  .statistics-summary-grid,
+  .statistics-cashflow-summary,
+  .statistics-payment-groups {
+    grid-template-columns: 1fr;
+  }
+  .statistics-summary-grid {
+    gap: 10px;
+  }
+  .statistics-panel-heading {
+    flex-direction: column;
+  }
+  .statistics-chart {
+    height: 190px;
   }
 }

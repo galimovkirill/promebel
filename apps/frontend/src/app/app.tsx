@@ -47,6 +47,11 @@ const ShowroomsPage = lazy(() =>
     default: module.ShowroomsPage,
   })),
 );
+const StatisticsPage = lazy(() =>
+  import('../features/statistics/statistics-page').then((module) => ({
+    default: module.StatisticsPage,
+  })),
+);
 
 function Loading() {
   return (
@@ -112,6 +117,11 @@ function RefineApp() {
           meta: { label: 'Настройки фабрики' },
         },
         { name: 'showrooms', list: '/showrooms', meta: { label: 'Салоны' } },
+        {
+          name: 'statistics',
+          list: '/statistics',
+          meta: { label: 'Статистика' },
+        },
       ]}
       options={{
         syncWithLocation: true,
@@ -126,6 +136,7 @@ function RefineApp() {
           <Route element={<ProtectedRoute />}>
             <Route index element={<HomeRedirect />} />
             <Route path="/orders" element={<OrdersPage />} />
+            <Route path="/statistics" element={<StatisticsPage />} />
             <Route path="/clients" element={<ClientsPage />} />
             <Route
               path="/users"

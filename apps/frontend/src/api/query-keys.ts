@@ -21,4 +21,5 @@ export const queryKeys = {
   contractPayments: (contractId?: string) =>
     ['contract-payments', contractId] as const,
   paymentRecipients: ['payment-recipients'] as const,
+  statistics: (query: string) => ['statistics', query] as const,
 };

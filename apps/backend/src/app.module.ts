@@ -9,6 +9,7 @@ import { OrdersModule } from './modules/orders/orders.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { ShowroomsModule } from './modules/showrooms/showrooms.module';
+import { StatisticsModule } from './modules/statistics/statistics.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { ShowroomsModule } from './modules/showrooms/showrooms.module';
     PaymentsModule,
     SettingsModule,
     ShowroomsModule,
+    StatisticsModule,
   ],
   controllers: [HealthController],
 })

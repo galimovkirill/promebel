@@ -6,6 +6,7 @@ import type {
   Order,
   Role,
   Showroom,
+  Statistics,
   User,
 } from '../../apps/frontend/src/api/types';
 
@@ -147,6 +148,100 @@ export const fixtureOrder: Order = {
   ],
 };
 
+export const fixtureStatistics: Statistics = {
+  period: {
+    dateFrom: '2026-10-01',
+    dateTo: '2026-10-21',
+    previousDateFrom: '2026-09-10',
+    previousDateTo: '2026-09-30',
+    bucket: 'day',
+  },
+  orders: {
+    count: 1,
+    totalAmount: '131251.74',
+    paidAmount: '62500.25',
+    balance: '68751.49',
+    averageAmount: '131251.74',
+    installmentShare: '100.00',
+  },
+  comparison: {
+    orderCountPercent: '0.00',
+    totalAmountPercent: '12.50',
+    averageAmountPercent: '12.50',
+    netReceiptsPercent: null,
+  },
+  cashFlow: {
+    receipts: '62500.25',
+    refunds: '0.00',
+    netReceipts: '62500.25',
+    byMethod: [{ key: 'qr', label: 'QR-код', amount: '62500.25' }],
+    byPurpose: [{ key: 'prepayment', label: 'Предоплата', amount: '62500.25' }],
+    byRecipient: [
+      {
+        key: '1',
+        label: 'Администратор Алексей',
+        amount: '62500.25',
+      },
+    ],
+  },
+  trend: [
+    { date: '2026-10-01', orderAmount: '0.00', netReceipts: '0.00' },
+    {
+      date: '2026-10-09',
+      orderAmount: '131251.74',
+      netReceipts: '62500.25',
+    },
+    { date: '2026-10-21', orderAmount: '0.00', netReceipts: '0.00' },
+  ],
+  byShowroom: [
+    {
+      key: fixtureShowroom.id,
+      label: `${fixtureShowroom.name} (${fixtureShowroom.code})`,
+      orderCount: 1,
+      totalAmount: '131251.74',
+      paidAmount: '62500.25',
+      balance: '68751.49',
+      averageAmount: '131251.74',
+      share: '100.00',
+    },
+  ],
+  byCreator: [
+    {
+      key: fixtureOrder.createdBy.id,
+      label: fixtureOrder.createdBy.name,
+      orderCount: 1,
+      totalAmount: '131251.74',
+      paidAmount: '62500.25',
+      balance: '68751.49',
+      averageAmount: '131251.74',
+      share: '100.00',
+    },
+  ],
+  largestBalances: [
+    {
+      id: fixtureOrder.id,
+      number: fixtureOrder.number,
+      customer: 'Иванова Анна Сергеевна',
+      showroom: `${fixtureShowroom.name} (${fixtureShowroom.code})`,
+      orderDate: fixtureOrder.orderDate,
+      totalAmount: '131251.74',
+      paidAmount: '62500.25',
+      balance: '68751.49',
+    },
+  ],
+  filters: {
+    showrooms: [
+      {
+        id: fixtureShowroom.id,
+        label: `${fixtureShowroom.name} (${fixtureShowroom.code})`,
+      },
+    ],
+    creators: [
+      { id: fixtureOrder.createdBy.id, label: fixtureOrder.createdBy.name },
+    ],
+  },
+};
+
 export class MockCrm {
   role: Role = 'admin';
   settings: FactorySettings = {
@@ -169,6 +264,8 @@ export class MockCrm {
   customers: Customer[] = [structuredClone(fixtureCustomer)];
   showrooms: Showroom[] = [structuredClone(fixtureShowroom)];
   payments = new Map<string, ContractPayment[]>();
+  statistics: Statistics = structuredClone(fixtureStatistics);
+  statisticsQueries: string[] = [];
   customerSearches: string[] = [];
   failures = new Map<string, Failure>();
   unexpected: string[] = [];
@@ -214,6 +311,10 @@ export const test = base.extend<{ api: MockCrm }>({
             createdAt: fixtureOrder.createdAt,
           };
           if (method === 'GET') {
+            if (path === '/api/v1/statistics') {
+              api.statisticsQueries.push(searchParams.toString());
+              return route.fulfill({ json: api.statistics });
+            }
             if (path === '/api/v1/factory-settings/assembly-percent') {
               return route.fulfill({
                 json: { assemblyPercent: api.settings.assemblyPercent },

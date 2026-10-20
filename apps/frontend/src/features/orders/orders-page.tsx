@@ -903,6 +903,7 @@ export function OrdersPage() {
                       ]}
                     >
                       <DatePicker
+                        aria-label="Дата оформления"
                         format="DD.MM.YYYY"
                         allowClear={false}
                         placeholder="Выберите дату"

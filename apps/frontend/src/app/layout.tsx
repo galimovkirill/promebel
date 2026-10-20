@@ -30,6 +30,9 @@ export function AppLayout() {
             <NavLink className="nav-link" to="/orders">
               Заказы
             </NavLink>
+            <NavLink className="nav-link" to="/statistics">
+              Статистика
+            </NavLink>
             <NavLink className="nav-link" to="/clients">
               Клиенты
             </NavLink>

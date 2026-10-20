@@ -32,6 +32,7 @@ export function canAccess(
       (['create', 'edit'].includes(action) && role === 'admin')
     );
   }
+  if (resource === 'statistics') return action === 'list';
   return false;
 }
 
