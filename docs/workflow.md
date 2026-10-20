@@ -23,7 +23,14 @@ Both forms of the command run frontend and UI-test type checks, lint/format chec
 
 The browser checks cover all five employee roles, compact action icons, Russian labels/tooltips/errors, creation and editing forms, deletion confirmation/cancellation, recovery from failures, grouped costs and the absence of removed order fields. Role checks cover creation of senior technologists and claims managers with Russian labels, protected navigation, creation/deletion restrictions. Customer checks cover lookup, nested creation, validation, retry and preservation of the order draft and selected customer, including order delivery address/floor/elevator. They run with an English browser and a different timezone at desktop and mobile widths. Screenshots are saved under `test-results/ui/`; inspect the affected screen before packaging.
 
-Client-page checks cover access for all five roles, contact/passport details, pagination beyond 50 records, empty/error states and creation through the shared order-customer form. See [clients.md](clients.md). The customer-page HTTP contract can be checked without a database after building the backend: `pnpm --filter @promebel/backend exec node --test test/customers-page.test.cjs`. It uses the real controller, validation and session guard with an in-memory Prisma substitute.
+Client-page checks cover access for all five roles, individual contact/passport
+details, legal-entity requisites, type-change restrictions, pagination beyond
+50 records, empty/error states and creation through the shared order-customer
+form. See [clients.md](clients.md). The customer-page HTTP contract can be
+checked without a database after building the backend:
+`pnpm --filter @promebel/backend exec node --test test/customers-page.test.cjs`.
+It uses the real controller, validation and session guard with an in-memory
+Prisma substitute.
 
 After a browser-only failure, rerun the affected cases without repeating successful static checks:
 

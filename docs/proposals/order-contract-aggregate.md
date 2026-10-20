@@ -38,7 +38,11 @@ Approved migration `202610180001_order_contract_cleanup` first checks every lega
 
 `contract_payments` records actual receipts. A refund is an immutable reversal linked to its original receipt. Contract and order paid totals are calculated as receipts minus refunds. Contractual required prepayment remains on `contracts` and is not evidence that money was received.
 
-All authenticated employees may read and record receipts, consistent with order editing access. Only administrators may reverse a receipt. This permission choice should be revisited when salon and cashier roles are defined.
+All authenticated employees may read payment history. Only administrators and
+designers may record receipts: a designer records a payment for themself, while
+an administrator selects an administrator or designer who received it. Only
+administrators may reverse a receipt. The API and interface enforce the same
+restrictions.
 
 ## Documents
 

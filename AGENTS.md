@@ -13,6 +13,7 @@
 - All authenticated employees, including `senior_technologist` and `claims_manager`, may list/edit orders and list/create/edit customers. Only `admin` and `designer` may create orders; only `admin` may delete orders/customers or administer users. Enforce permissions in both UI and API.
 - The factory settings page and editing remain admin-only; all authenticated employees may read and use factory settings through the read-only endpoints, regardless of role.
 - The CRM has one interface language: Russian. Build every screen, message, and accessibility label in Russian and display dates and numbers with `ru-RU`. Do not add a runtime i18n layer. Translate errors into Russian, and preserve user-entered data and stable code/API identifiers.
+- Use `showroom` for salons in English technical names and prose, including variables, API fields, database identifiers and documentation. Use the Russian term «салон» in the CRM interface and Russian prose.
 
 ## Read guidance only for the affected scope
 

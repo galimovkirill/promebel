@@ -2,13 +2,13 @@
 
 [schema.sql](schema.sql) is the standalone PostgreSQL creation document for the first iteration. It creates `users`, `sessions`, `customers` and `orders`, their constraints, relationship indexes and database comments. It is intended for PostgreSQL 17 or later and an empty database.
 
-The application manages the current schema through [Prisma](../../apps/backend/prisma/schema.prisma) and committed migrations. The standalone SQL is the initial baseline, before the orders feature. Prefer `pnpm db:deploy --allow-database-changes` to apply all committed migrations. Orders now have list/create/edit APIs and admin-only deletion; see [orders](../orders.md).
+The application manages the current schema through [Prisma](../../apps/backend/prisma/schema.prisma) and committed migrations. The standalone SQL is the historical initial baseline, including the first provisional orders model but predating the current order APIs and contract aggregate. Prefer `pnpm db:deploy --allow-database-changes` to apply all committed migrations. Orders now have list/create/edit APIs and admin-only deletion; see [orders](../orders.md).
 
 Migration `202610110003_order_contracts` introduces the order/contract aggregate. It preserves legacy order columns during a compatibility period, derives a unique base order number, backfills each historical order into separate furniture and `/У` services contracts, and adds mattress details, installment plans, contract-specific payments, and document metadata. Migration `202610180001_order_contract_cleanup` verifies aggregate parity and removes the duplicated legacy order amounts. See the [approved aggregate design](../proposals/order-contract-aggregate.md).
 
-The working database migration ledger was inspected read-only on 19 October
-2026 and contained every committed migration through
-`202610190002_factory_settings_seller_details`. See the compact
+The working database migration ledger was inspected read-only on 20 October
+2026 and contained all 24 committed migrations through
+`202610200002_order_creator`, with no recorded rollback. See the compact
 [migration history](../history/migrations.md) for completed migration effects
 and recovery records.
 
@@ -37,7 +37,7 @@ pnpm db:deploy --allow-database-changes
 
 Do this only after verifying that the database matches the initial migration. An older version of this script needs an actual migration, including decisions about emails and credentials for existing users. Do not simply mark a mismatched database as migrated.
 
-The orders migration makes `customer_id` nullable so customer selection remains optional. Existing customer links and delivery/assembly prices are retained. The details migration removes `services_cost` after backup, and adds a unique contract-number index. The editing migration adds a nonnegative `version` counter for optimistic concurrency control; each update increments it and rejects outdated versions. Migration `202610090004_employee_roles` expands `users_role_check` for senior technologists and claims managers, preserving every existing user and order. Services cost is calculated from delivery and assembly in API responses, without a stored services column. Migration `202610110002_database_hardening` supersedes the initial string-ID and nullable-order assumptions: current customer/order IDs are native UUIDs, contract number and product cost are required, installment calculations are constrained, and customers have optimistic concurrency metadata.
+The orders migration makes `customer_id` nullable so customer selection remains optional. Existing customer links and delivery/assembly prices are retained. The details migration removes `services_cost` after backup, and adds a unique contract-number index. The editing migration adds a nonnegative `version` counter for optimistic concurrency control; each update increments it and rejects outdated versions. Migration `202610090004_employee_roles` expands `users_role_check` for senior technologists and claims managers, preserving every existing user and order. Services cost is calculated from delivery and assembly in API responses, without a stored services column. Migration `202610110002_database_hardening` replaced the initial string IDs with native UUIDs and constrained the then-current furniture amounts and installment calculations. The later contract aggregate makes furniture optional and stores its product cost on the furniture contract; every order still has a required base contract number and a services contract.
 
 ## Current decisions
 
