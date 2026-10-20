@@ -18,6 +18,8 @@ export type ContractPaymentList =
   components['schemas']['ContractPaymentListDto'];
 export type CreateContractPayment =
   components['schemas']['CreateContractPaymentDto'];
+export type PaymentRecipientList =
+  components['schemas']['PaymentRecipientListDto'];
 export type Customer = components['schemas']['CustomerDto'];
 export type CustomerList = components['schemas']['CustomerListDto'];
 export type CustomerPage = components['schemas']['CustomerPageDto'];

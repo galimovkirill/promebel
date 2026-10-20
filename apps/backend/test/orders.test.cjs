@@ -144,6 +144,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
           .send(input)
           .expect(403);
         await agents.technologist.get('/api/v1/users').expect(403);
+        await agents.technologist.get('/api/v1/payment-recipients').expect(403);
         await agents.technologist
           .post('/api/v1/users')
           .set('X-CSRF-Token', agents.technologist.token)
@@ -270,17 +271,45 @@ test('employees manage orders; only administrators may delete', async (t) => {
         assert.equal(response.body.totalCost, '251251.74');
         assert.equal(response.body.paidAmount, '0.00');
 
-        const payment = await agents.technologist
+        await agents.technologist
           .post(`/api/v1/contracts/${mattress.id}/payments`)
           .set('X-CSRF-Token', agents.technologist.token)
           .send({
             amount: '20000',
             receivedAt: '2026-10-11T12:00:00.000Z',
-            method: 'card',
-            purpose: 'Prepayment',
+          })
+          .expect(403);
+        const recipients = await agents.admin
+          .get('/api/v1/payment-recipients')
+          .expect(200);
+        assert.deepEqual(
+          new Set(recipients.body.data.map((recipient) => recipient.role)),
+          new Set(['admin', 'designer']),
+        );
+        await agents.admin
+          .post(`/api/v1/contracts/${mattress.id}/payments`)
+          .set('X-CSRF-Token', agents.admin.token)
+          .send({
+            amount: '20000',
+            receivedAt: '2026-10-11T12:00:00.000Z',
+            method: 'Безналичные',
+            purpose: 'Предоплата',
+          })
+          .expect(400);
+        const payment = await agents.admin
+          .post(`/api/v1/contracts/${mattress.id}/payments`)
+          .set('X-CSRF-Token', agents.admin.token)
+          .send({
+            amount: '20000',
+            receivedAt: '2026-10-11T12:00:00.000Z',
+            method: 'Безналичные',
+            purpose: 'Предоплата',
+            recordedById: users.designer.id.toString(),
           })
           .expect(201);
         assert.equal(payment.body.amount, '20000.00');
+        assert.equal(payment.body.recordedById, users.designer.id.toString());
+        assert.equal(payment.body.recordedBy.name, users.designer.name);
         assert.equal(
           (
             await agents.designer
@@ -547,9 +576,9 @@ test('employees manage orders; only administrators may delete', async (t) => {
           [services, '1000'],
           [mattress, '20000'],
         ]) {
-          await agents.technologist
+          await agents.designer
             .post(`/api/v1/contracts/${contract.id}/payments`)
-            .set('X-CSRF-Token', agents.technologist.token)
+            .set('X-CSRF-Token', agents.designer.token)
             .send({
               amount,
               receivedAt: '2026-10-13T12:00:00.000Z',

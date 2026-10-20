@@ -1,7 +1,7 @@
 export function ActionIcon({
   action,
 }: {
-  action: 'edit' | 'delete' | 'generate-document' | 'download';
+  action: 'edit' | 'delete' | 'generate-document' | 'download' | 'payments';
 }) {
   return (
     <svg
@@ -30,6 +30,13 @@ export function ActionIcon({
         <>
           <path d="M6 2h8l4 4v16H6Z" />
           <path d="M14 2v5h5M9 12h6M9 16h6" />
+        </>
+      ) : action === 'payments' ? (
+        <>
+          <path d="M4 6h14a2 2 0 0 1 2 2v11H4a2 2 0 0 1-2-2V6Z" />
+          <path d="M4 6V5a2 2 0 0 1 2-2h11v3" />
+          <path d="M15 10h6v5h-6a2.5 2.5 0 0 1 0-5Z" />
+          <path d="M16 12.5h.01" />
         </>
       ) : (
         <>

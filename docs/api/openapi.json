@@ -796,6 +796,32 @@
         ]
       }
     },
+    "/api/v1/payment-recipients": {
+      "get": {
+        "operationId": "PaymentsController_listRecipients",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRecipientListDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "contract-payments"
+        ]
+      }
+    },
     "/api/v1/payments/{paymentId}/reverse": {
       "post": {
         "operationId": "PaymentsController_reverse",
@@ -2129,6 +2155,32 @@
           "version"
         ]
       },
+      "PaymentRecipientDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "designer",
+              "technologist",
+              "senior_technologist",
+              "claims_manager"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role"
+        ]
+      },
       "ContractPaymentDto": {
         "type": "object",
         "properties": {
@@ -2171,6 +2223,9 @@
           "recordedById": {
             "type": "string"
           },
+          "recordedBy": {
+            "$ref": "#/components/schemas/PaymentRecipientDto"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -2187,6 +2242,7 @@
           "note",
           "reversesId",
           "recordedById",
+          "recordedBy",
           "createdAt"
         ]
       },
@@ -2221,11 +2277,22 @@
           },
           "method": {
             "type": "string",
-            "maxLength": 100
+            "enum": [
+              "Наличные",
+              "Безналичные",
+              "QR-код"
+            ]
           },
           "purpose": {
             "type": "string",
-            "maxLength": 255
+            "enum": [
+              "Предоплата",
+              "Доплата"
+            ]
+          },
+          "recordedById": {
+            "type": "string",
+            "pattern": "^\\d+$"
           },
           "note": {
             "type": "string",
@@ -2235,6 +2302,20 @@
         "required": [
           "amount",
           "receivedAt"
+        ]
+      },
+      "PaymentRecipientListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentRecipientDto"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "ReverseContractPaymentDto": {

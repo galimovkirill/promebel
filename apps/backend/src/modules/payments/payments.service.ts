@@ -17,6 +17,7 @@ import type {
   CreateContractPaymentDto,
   ReverseContractPaymentDto,
 } from './payments.dto';
+import type { UserDto } from '../users/users.dto';
 
 const PAYMENT_SELECT = {
   id: true,
@@ -29,6 +30,7 @@ const PAYMENT_SELECT = {
   note: true,
   reversesId: true,
   recordedById: true,
+  recordedBy: { select: { id: true, name: true, role: true } },
   createdAt: true,
 } as const;
 
@@ -41,6 +43,10 @@ function publicPayment(payment: StoredPayment) {
     ...payment,
     amount: payment.amount.toFixed(2),
     recordedById: payment.recordedById.toString(),
+    recordedBy: {
+      ...payment.recordedBy,
+      id: payment.recordedBy.id.toString(),
+    },
     receivedAt: payment.receivedAt.toISOString(),
     createdAt: payment.createdAt.toISOString(),
   };
@@ -68,10 +74,21 @@ export class PaymentsService {
     };
   }
 
+  async listRecipients() {
+    const users = await this.prisma.user.findMany({
+      where: { role: { in: ['admin', 'designer'] } },
+      select: { id: true, name: true, role: true },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    });
+    return {
+      data: users.map((user) => ({ ...user, id: user.id.toString() })),
+    };
+  }
+
   async create(
     contractId: string,
     input: CreateContractPaymentDto,
-    recordedById: string,
+    currentUser: UserDto,
   ) {
     const amount = new Prisma.Decimal(input.amount);
     if (amount.isZero()) {
@@ -79,8 +96,33 @@ export class PaymentsService {
         'Payment amount must be greater than zero.',
       );
     }
+    const recordedById =
+      currentUser.role === 'admin' ? input.recordedById : currentUser.id;
+    if (!recordedById) {
+      throw new BadRequestException(
+        'An administrator must select who received the payment.',
+      );
+    }
+    if (
+      currentUser.role === 'designer' &&
+      input.recordedById &&
+      input.recordedById !== currentUser.id
+    ) {
+      throw new BadRequestException(
+        'Designers can only record payments received by themselves.',
+      );
+    }
     try {
       return await runSerializableTransaction(this.prisma, async (tx) => {
+        const recipient = await tx.user.findUnique({
+          where: { id: BigInt(recordedById) },
+          select: { role: true },
+        });
+        if (!recipient || !['admin', 'designer'].includes(recipient.role)) {
+          throw new BadRequestException(
+            'The payment recipient must be an administrator or designer.',
+          );
+        }
         const contract = await tx.contract.findUnique({
           where: { id: contractId },
           select: {

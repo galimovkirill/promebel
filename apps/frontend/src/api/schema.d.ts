@@ -260,6 +260,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payment-recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PaymentsController_listRecipients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payments/{paymentId}/reverse": {
         parameters: {
             query?: never;
@@ -629,6 +645,12 @@ export interface components {
             productionDays?: number;
             version: number;
         };
+        PaymentRecipientDto: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            role: "admin" | "designer" | "technologist" | "senior_technologist" | "claims_manager";
+        };
         ContractPaymentDto: {
             id: string;
             contractId: string;
@@ -642,6 +664,7 @@ export interface components {
             note: string | null;
             reversesId: string | null;
             recordedById: string;
+            recordedBy: components["schemas"]["PaymentRecipientDto"];
             /** Format: date-time */
             createdAt: string;
         };
@@ -653,9 +676,15 @@ export interface components {
             amount: string;
             /** Format: date-time */
             receivedAt: string;
-            method?: string;
-            purpose?: string;
+            /** @enum {string} */
+            method?: "Наличные" | "Безналичные" | "QR-код";
+            /** @enum {string} */
+            purpose?: "Предоплата" | "Доплата";
+            recordedById?: string;
             note?: string;
+        };
+        PaymentRecipientListDto: {
+            data: components["schemas"]["PaymentRecipientDto"][];
         };
         ReverseContractPaymentDto: {
             /** Format: date-time */
@@ -1237,6 +1266,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContractPaymentDto"];
+                };
+            };
+        };
+    };
+    PaymentsController_listRecipients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentRecipientListDto"];
                 };
             };
         };

@@ -16,8 +16,17 @@ test('orders page loads identity and orders once', async ({ page, api }) => {
 test('order totals expose contract breakdown and record contract payments', async ({
   page,
   api,
-}) => {
+}, info) => {
   api.allowMutations = true;
+  api.users = [
+    {
+      id: '2',
+      name: 'Дизайнер Анна Смирнова',
+      email: 'designer@example.test',
+      role: 'designer',
+      createdAt: fixtureOrder.createdAt,
+    },
+  ];
   await page.goto('/orders');
   await expect(
     page.getByRole('columnheader', { name: 'Стоимость' }),
@@ -25,7 +34,12 @@ test('order totals expose contract breakdown and record contract payments', asyn
   await expect(
     page.getByRole('columnheader', { name: 'Оплачено' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: /0,00/ }).click();
+  await expect(page.getByRole('button', { name: /0,00/ })).toHaveCount(0);
+  await page
+    .getByRole('button', {
+      name: `Открыть платежи заказа ${fixtureOrder.number}`,
+    })
+    .click();
   const dialog = page.getByRole('dialog', {
     name: `Платежи по заказу ${fixtureOrder.number}`,
   });
@@ -33,15 +47,100 @@ test('order totals expose contract breakdown and record contract payments', asyn
   await expect(
     dialog.getByText(`Изделие — ${fixtureOrder.contracts[0].number}`),
   ).toBeVisible();
+  const summary = dialog.getByLabel('Сводка по оплате договора');
+  await expect(
+    summary.getByText('Сумма договора', { exact: true }),
+  ).toBeVisible();
+  await expect(summary.getByText('Оплачено', { exact: true })).toBeVisible();
+  await expect(summary.getByText('Остаток', { exact: true })).toBeVisible();
+  await expect(summary).toContainText('125 000,50 ₽');
+  await expect(summary).toContainText('0,00 ₽');
+  await page.screenshot({
+    path: info.outputPath('payment-summary.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
   await dialog.getByLabel('Сумма').fill('1000');
-  await dialog.getByLabel('Способ оплаты').fill('Карта');
+  await dialog.getByLabel('Способ оплаты').click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: 'QR-код' })
+    .click();
+  await dialog.getByLabel('Назначение платежа').click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: 'Предоплата' })
+    .click();
+  await dialog.getByLabel('Принял оплату').click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: 'Дизайнер Анна Смирнова — Дизайнер' })
+    .click();
+  await dialog.getByRole('heading', { name: 'Записать платёж' }).click();
+  await page.screenshot({
+    path: info.outputPath('payment-create.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
   await dialog.getByRole('button', { name: 'Записать платёж' }).click();
   await expect(dialog.getByText(/Платёж —/)).toBeVisible();
+  await expect(
+    dialog.getByText(/Принял: Дизайнер Анна Смирнова/),
+  ).toBeVisible();
   expect(api.mutations.at(-1)).toMatchObject({
     method: 'POST',
     path: `/api/v1/contracts/${fixtureOrder.contracts[0].id}/payments`,
-    body: { amount: '1000', method: 'Карта' },
+    body: {
+      amount: '1000',
+      method: 'QR-код',
+      purpose: 'Предоплата',
+      recordedById: '2',
+    },
   });
+});
+
+test('designer records payments for themself', async ({ page, api }) => {
+  api.role = 'designer';
+  api.allowMutations = true;
+  await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Открыть платежи заказа ${fixtureOrder.number}`,
+    })
+    .click();
+  const dialog = page.getByRole('dialog', {
+    name: `Платежи по заказу ${fixtureOrder.number}`,
+  });
+  await expect(dialog.getByLabel('Принял оплату')).toBeDisabled();
+  await expect(
+    dialog.getByText('Тестовый сотрудник — Дизайнер', { exact: true }),
+  ).toBeVisible();
+  await dialog.getByLabel('Сумма').fill('500');
+  await dialog.getByRole('button', { name: 'Записать платёж' }).click();
+  await expect(dialog.getByText(/Платёж —/)).toBeVisible();
+  expect(api.mutations.at(-1)?.body).toMatchObject({
+    amount: '500',
+    recordedById: '1',
+  });
+});
+
+test('other employees can only view payment history', async ({ page, api }) => {
+  api.role = 'technologist';
+  await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Открыть платежи заказа ${fixtureOrder.number}`,
+    })
+    .click();
+  const dialog = page.getByRole('dialog', {
+    name: `Платежи по заказу ${fixtureOrder.number}`,
+  });
+  await expect(
+    dialog.getByText('Для вашей роли доступен только просмотр платежей.'),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'Записать платёж' }),
+  ).toHaveCount(0);
 });
 
 test('order editing adds a mattress contract without installment controls', async ({
@@ -925,6 +1024,10 @@ for (const role of [
       name: `Редактировать заказ ${fixtureOrder.contractNumber}`,
       exact: true,
     });
+    const payments = row.getByRole('button', {
+      name: `Открыть платежи заказа ${fixtureOrder.number}`,
+      exact: true,
+    });
     const remove = row.getByRole('button', {
       name: `Удалить заказ ${fixtureOrder.contractNumber}`,
       exact: true,
@@ -932,6 +1035,12 @@ for (const role of [
     await expect(edit).toBeVisible();
     await expect(edit).toHaveText('');
     await expect(edit.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+    await expect(payments).toBeVisible();
+    await expect(payments).toHaveText('');
+    await expect(payments.locator('svg')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
     const actionsWidth = await page
       .getByRole('columnheader', { name: 'Действия', exact: true })
       .evaluate((element) => element.getBoundingClientRect().width);
@@ -994,6 +1103,10 @@ for (const role of [
       });
     await dialog.getByRole('button', { name: 'Отмена', exact: true }).click();
     await expect(dialog).not.toBeVisible();
+    await payments.hover();
+    await expect(
+      page.getByRole('tooltip', { name: 'Платежи по заказу', exact: true }),
+    ).toBeVisible();
     if (role === 'admin') {
       await expect(remove).toHaveText('');
       await remove.hover();

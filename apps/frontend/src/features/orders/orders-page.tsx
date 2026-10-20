@@ -1282,6 +1282,7 @@ export function OrdersPage() {
       </Modal>
       <PaymentHistoryModal
         order={paymentOrder}
+        currentUser={user}
         onClose={() => setPaymentOrder(undefined)}
         onChanged={() => void tableQuery.refetch()}
       />

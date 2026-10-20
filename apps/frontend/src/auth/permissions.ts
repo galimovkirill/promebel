@@ -38,4 +38,7 @@ export const canDeleteOrder = (role?: Role) =>
 export const canDeleteCustomer = (role?: Role) =>
   role ? canAccess(role, 'customers', 'delete') : false;
 
+export const canCreatePayment = (role?: Role) =>
+  role ? ['admin', 'designer'].includes(role) : false;
+
 export const canAdminister = (role?: Role) => role === 'admin';

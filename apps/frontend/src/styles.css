@@ -181,6 +181,47 @@ a {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
+.payment-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 20px;
+}
+.payment-summary-item {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid #e0e6e1;
+  border-radius: 10px;
+  background: #f7f8f6;
+}
+.payment-summary-item dt {
+  margin-bottom: 6px;
+  color: #718078;
+  font-size: 12px;
+  font-weight: 600;
+}
+.payment-summary-item dd {
+  margin: 0;
+  color: #25332f;
+  font-size: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+.payment-summary-item-paid {
+  border-color: #cfe0db;
+  background: #f1f7f5;
+}
+.payment-summary-item-paid dd {
+  color: #174f46;
+}
+.payment-summary-item-balance {
+  border-color: #ead9b9;
+  background: #fff9ee;
+}
+.payment-summary-item-balance dd {
+  color: #76531a;
+}
 .order-form-grid .ant-form-item,
 .order-customer-grid .ant-form-item {
   margin-bottom: 16px;
@@ -269,6 +310,10 @@ a {
   .order-payment-grid {
     grid-template-columns: 1fr;
     gap: 0;
+  }
+  .payment-summary {
+    grid-template-columns: 1fr;
+    gap: 8px;
   }
   .app-header {
     padding: 16px 20px;

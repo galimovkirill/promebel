@@ -23,6 +23,7 @@ import {
   ContractPaymentDto,
   ContractPaymentListDto,
   CreateContractPaymentDto,
+  PaymentRecipientListDto,
   ReverseContractPaymentDto,
 } from './payments.dto';
 import { PaymentsService } from './payments.service';
@@ -49,6 +50,7 @@ export class PaymentsController {
   }
 
   @Post('contracts/:contractId/payments')
+  @Roles('admin', 'designer')
   @ApiCreatedResponse({ type: ContractPaymentDto })
   create(
     @Param(
@@ -59,7 +61,14 @@ export class PaymentsController {
     @Body() input: CreateContractPaymentDto,
     @Req() request: AuthenticatedRequest,
   ) {
-    return this.payments.create(contractId, input, request.currentUser.id);
+    return this.payments.create(contractId, input, request.currentUser);
+  }
+
+  @Get('payment-recipients')
+  @Roles('admin')
+  @ApiOkResponse({ type: PaymentRecipientListDto })
+  listRecipients() {
+    return this.payments.listRecipients();
   }
 
   @Post('payments/:paymentId/reverse')

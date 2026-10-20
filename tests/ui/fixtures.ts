@@ -220,6 +220,18 @@ export const test = base.extend<{ api: MockCrm }>({
                 },
               });
             }
+            if (path === '/api/v1/payment-recipients') {
+              const recipients = [user, ...api.users]
+                .filter((candidate) =>
+                  ['admin', 'designer'].includes(candidate.role),
+                )
+                .filter(
+                  (candidate, index, all) =>
+                    all.findIndex((item) => item.id === candidate.id) === index,
+                )
+                .map(({ id, name, role }) => ({ id, name, role }));
+              return route.fulfill({ json: { data: recipients } });
+            }
             if (path === '/api/v1/customers') {
               const search = searchParams.get('search') ?? '';
               api.customerSearches.push(search);
@@ -550,8 +562,23 @@ export const test = base.extend<{ api: MockCrm }>({
             method === 'POST' &&
             /^\/api\/v1\/contracts\/[^/]+\/payments$/.test(path)
           ) {
+            if (!['admin', 'designer'].includes(api.role))
+              return route.fulfill({
+                status: 403,
+                json: { message: 'You do not have access to this resource.' },
+              });
             const contractId = path.split('/').at(-2)!;
             const body = request.postDataJSON();
+            const recordedById =
+              api.role === 'designer' ? user.id : body.recordedById;
+            const recordedBy = [user, ...api.users].find(
+              (candidate) => candidate.id === recordedById,
+            );
+            if (!recordedBy || !['admin', 'designer'].includes(recordedBy.role))
+              return route.fulfill({
+                status: 400,
+                json: { message: 'Invalid payment recipient.' },
+              });
             api.mutations.push({ method, path, body });
             const payment: ContractPayment = {
               id: `payment-${api.mutations.length}`,
@@ -563,7 +590,12 @@ export const test = base.extend<{ api: MockCrm }>({
               purpose: body.purpose || null,
               note: body.note || null,
               reversesId: null,
-              recordedById: '1',
+              recordedById,
+              recordedBy: {
+                id: recordedBy.id,
+                name: recordedBy.name,
+                role: recordedBy.role,
+              },
               createdAt: '2026-10-11T12:00:00.000Z',
             };
             api.payments.set(contractId, [

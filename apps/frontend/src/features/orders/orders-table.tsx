@@ -172,10 +172,10 @@ export function OrdersTable({
           dataIndex="paidAmount"
           align="right"
           width={180}
-          render={(value: string, order) => (
-            <Button type="link" onClick={() => onOpenPayments(order)}>
+          render={(value: string) => (
+            <Typography.Text>
               {rubleFormatter.format(Number(value))}
-            </Button>
+            </Typography.Text>
           )}
         />
         <Table.Column<Order>
@@ -197,6 +197,14 @@ export function OrdersTable({
                     icon={<ActionIcon action="edit" />}
                     aria-label={`Редактировать заказ ${order.contractNumber}`}
                     onClick={() => onEdit(order)}
+                  />
+                </Tooltip>
+                <Tooltip title="Платежи по заказу">
+                  <Button
+                    size="small"
+                    icon={<ActionIcon action="payments" />}
+                    aria-label={`Открыть платежи заказа ${order.number}`}
+                    onClick={() => onOpenPayments(order)}
                   />
                 </Tooltip>
                 {documentContracts.length > 0 && (

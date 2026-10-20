@@ -5,7 +5,6 @@ import {
   DatePicker,
   Divider,
   Form,
-  Input,
   List,
   Modal,
   Select,
@@ -16,7 +15,15 @@ import type { Dayjs } from 'dayjs';
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { queryKeys } from '../../api/query-keys';
-import type { Contract, ContractPaymentList, Order } from '../../api/types';
+import type {
+  Contract,
+  ContractPaymentList,
+  Order,
+  PaymentRecipientList,
+  User,
+} from '../../api/types';
+import { ROLE_LABELS } from '../../api/types';
+import { canCreatePayment } from '../../auth/permissions';
 import { MoneyInput } from '../../components/money-input';
 import { UI_LOCALE } from '../../config/locale';
 import {
@@ -31,12 +38,22 @@ const CONTRACT_KIND_LABELS: Record<Contract['kind'], string> = {
   services: 'Услуги',
 };
 
+const PAYMENT_METHOD_OPTIONS = ['Наличные', 'Безналичные', 'QR-код'].map(
+  (value) => ({ value, label: value }),
+);
+const PAYMENT_PURPOSE_OPTIONS = ['Предоплата', 'Доплата'].map((value) => ({
+  value,
+  label: value,
+}));
+
 export function PaymentHistoryModal({
   order,
+  currentUser,
   onClose,
   onChanged,
 }: {
   order?: Order;
+  currentUser?: User;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -48,7 +65,10 @@ export function PaymentHistoryModal({
     receivedAt: Dayjs;
     method?: string;
     purpose?: string;
+    recordedById?: string;
   }>();
+  const canCreate = canCreatePayment(currentUser?.role);
+  const isAdmin = currentUser?.role === 'admin';
 
   useEffect(() => {
     if (!order) {
@@ -56,16 +76,27 @@ export function PaymentHistoryModal({
       return;
     }
     setContractId(order.contracts[0]?.id);
-    form.resetFields();
-    form.setFieldValue('receivedAt', dayjs());
+    if (canCreate) {
+      form.resetFields();
+      form.setFieldsValue({
+        receivedAt: dayjs(),
+        recordedById:
+          currentUser?.role === 'designer' ? currentUser.id : undefined,
+      });
+    }
     setError(undefined);
-  }, [form, order]);
+  }, [canCreate, currentUser, form, order]);
 
   const query = useQuery({
     queryKey: queryKeys.contractPayments(contractId),
     queryFn: () =>
       api<ContractPaymentList>(`/contracts/${contractId}/payments`),
     enabled: !!contractId && !!order,
+  });
+  const recipientsQuery = useQuery({
+    queryKey: queryKeys.paymentRecipients,
+    queryFn: () => api<PaymentRecipientList>('/payment-recipients'),
+    enabled: !!order && isAdmin,
   });
   const selected = order?.contracts.find(
     (contract) => contract.id === contractId,
@@ -76,6 +107,7 @@ export function PaymentHistoryModal({
     receivedAt: Dayjs;
     method?: string;
     purpose?: string;
+    recordedById?: string;
   }) => {
     if (!contractId || saving) return;
     setSaving(true);
@@ -89,7 +121,11 @@ export function PaymentHistoryModal({
         }),
       });
       form.resetFields();
-      form.setFieldValue('receivedAt', dayjs());
+      form.setFieldsValue({
+        receivedAt: dayjs(),
+        recordedById:
+          currentUser?.role === 'designer' ? currentUser.id : undefined,
+      });
       await query.refetch();
       onChanged();
     } catch (requestError) {
@@ -128,23 +164,37 @@ export function PaymentHistoryModal({
             }))}
           />
           {selected && (
-            <Typography.Paragraph>
-              Сумма договора:{' '}
-              {rubleFormatter.format(Number(selected.totalAmount))}; оплачено:{' '}
-              {rubleFormatter.format(
-                Number(query.data?.paidAmount ?? selected.paidAmount),
-              )}
-              ; остаток:{' '}
-              {rubleFormatter.format(
-                Number(
-                  calculateAdditionalPayment(
-                    selected.totalAmount,
-                    query.data?.paidAmount ?? selected.paidAmount,
-                  ),
-                ),
-              )}
-              .
-            </Typography.Paragraph>
+            <dl
+              className="payment-summary"
+              aria-label="Сводка по оплате договора"
+              aria-live="polite"
+            >
+              <div className="payment-summary-item">
+                <dt>Сумма договора</dt>
+                <dd>{rubleFormatter.format(Number(selected.totalAmount))}</dd>
+              </div>
+              <div className="payment-summary-item payment-summary-item-paid">
+                <dt>Оплачено</dt>
+                <dd>
+                  {rubleFormatter.format(
+                    Number(query.data?.paidAmount ?? selected.paidAmount),
+                  )}
+                </dd>
+              </div>
+              <div className="payment-summary-item payment-summary-item-balance">
+                <dt>Остаток</dt>
+                <dd>
+                  {rubleFormatter.format(
+                    Number(
+                      calculateAdditionalPayment(
+                        selected.totalAmount,
+                        query.data?.paidAmount ?? selected.paidAmount,
+                      ),
+                    ),
+                  )}
+                </dd>
+              </div>
+            </dl>
           )}
           {query.isError && (
             <Alert
@@ -168,41 +218,107 @@ export function PaymentHistoryModal({
                     timeStyle: 'short',
                   }).format(
                     new Date(payment.receivedAt),
-                  )}${payment.method ? ` · ${payment.method}` : ''}${payment.purpose ? ` · ${payment.purpose}` : ''}`}
+                  )}${payment.method ? ` · ${payment.method}` : ''}${payment.purpose ? ` · ${payment.purpose}` : ''} · Принял: ${payment.recordedBy.name}`}
                 />
               </List.Item>
             )}
           />
           <Divider />
-          <Typography.Title level={5}>Записать платёж</Typography.Title>
-          {error && <Alert type="error" message={error} />}
-          <Form form={form} layout="vertical" onFinish={submitPayment}>
-            <div className="order-payment-grid">
-              <Form.Item
-                name="amount"
-                label="Сумма"
-                rules={moneyRules('сумму платежа')}
-              >
-                <MoneyInput />
-              </Form.Item>
-              <Form.Item
-                name="receivedAt"
-                label="Дата и время платежа"
-                rules={[{ required: true, message: 'Укажите время платежа.' }]}
-              >
-                <DatePicker showTime style={{ width: '100%' }} />
-              </Form.Item>
-              <Form.Item name="method" label="Способ оплаты">
-                <Input maxLength={100} />
-              </Form.Item>
-              <Form.Item name="purpose" label="Назначение платежа">
-                <Input maxLength={255} />
-              </Form.Item>
-            </div>
-            <Button type="primary" htmlType="submit" loading={saving}>
-              Записать платёж
-            </Button>
-          </Form>
+          {canCreate ? (
+            <>
+              <Typography.Title level={5}>Записать платёж</Typography.Title>
+              {error && <Alert type="error" message={error} />}
+              {recipientsQuery.isError && (
+                <Alert
+                  type="error"
+                  message="Не удалось загрузить список сотрудников."
+                  action={
+                    <Button onClick={() => void recipientsQuery.refetch()}>
+                      Повторить
+                    </Button>
+                  }
+                />
+              )}
+              <Form form={form} layout="vertical" onFinish={submitPayment}>
+                <div className="order-payment-grid">
+                  <Form.Item
+                    name="amount"
+                    label="Сумма"
+                    rules={moneyRules('сумму платежа')}
+                  >
+                    <MoneyInput />
+                  </Form.Item>
+                  <Form.Item
+                    name="receivedAt"
+                    label="Дата и время платежа"
+                    rules={[
+                      { required: true, message: 'Укажите время платежа.' },
+                    ]}
+                  >
+                    <DatePicker showTime style={{ width: '100%' }} />
+                  </Form.Item>
+                  <Form.Item name="method" label="Способ оплаты">
+                    <Select
+                      allowClear
+                      placeholder="Выберите способ оплаты"
+                      options={PAYMENT_METHOD_OPTIONS}
+                    />
+                  </Form.Item>
+                  <Form.Item name="purpose" label="Назначение платежа">
+                    <Select
+                      allowClear
+                      placeholder="Выберите назначение платежа"
+                      options={PAYMENT_PURPOSE_OPTIONS}
+                    />
+                  </Form.Item>
+                  <Form.Item
+                    name="recordedById"
+                    label="Принял оплату"
+                    rules={[
+                      {
+                        required: true,
+                        message: 'Выберите сотрудника, принявшего оплату.',
+                      },
+                    ]}
+                  >
+                    <Select
+                      disabled={!isAdmin}
+                      loading={recipientsQuery.isLoading}
+                      placeholder="Выберите сотрудника"
+                      options={
+                        isAdmin
+                          ? recipientsQuery.data?.data.map((recipient) => ({
+                              value: recipient.id,
+                              label: `${recipient.name} — ${ROLE_LABELS[recipient.role]}`,
+                            }))
+                          : currentUser
+                            ? [
+                                {
+                                  value: currentUser.id,
+                                  label: `${currentUser.name} — ${ROLE_LABELS[currentUser.role]}`,
+                                },
+                              ]
+                            : []
+                      }
+                    />
+                  </Form.Item>
+                </div>
+                <Button
+                  type="primary"
+                  htmlType="submit"
+                  loading={saving}
+                  disabled={isAdmin && !recipientsQuery.data}
+                >
+                  Записать платёж
+                </Button>
+              </Form>
+            </>
+          ) : (
+            <Alert
+              type="info"
+              message="Для вашей роли доступен только просмотр платежей."
+            />
+          )}
         </>
       )}
     </Modal>
