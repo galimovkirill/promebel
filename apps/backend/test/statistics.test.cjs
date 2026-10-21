@@ -176,10 +176,12 @@ test('statistics is readable by every employee and reconciles contracts, receipt
       .get('/api/v1/statistics?dateFrom=2026-10-22&dateTo=2026-10-21')
       .set('x-test-user', '1')
       .expect(400);
-    await request(server)
+    const longPeriod = await request(server)
       .get('/api/v1/statistics?dateFrom=2025-01-01&dateTo=2026-10-21')
       .set('x-test-user', '1')
-      .expect(400);
+      .expect(200);
+    assert.equal(longPeriod.body.period.bucket, 'month');
+    assert.equal(longPeriod.body.trend.length, 22);
     await request(server)
       .get('/api/v1/statistics?dateFrom=2026-10-01&dateTo=2026-10-21&unknown=1')
       .set('x-test-user', '1')

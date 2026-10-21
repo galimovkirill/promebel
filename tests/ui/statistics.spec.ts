@@ -10,6 +10,7 @@ test('statistics shows order and payment metrics with accessible details', async
     page.getByRole('heading', { name: 'Статистика', exact: true }),
   ).toBeVisible();
   await expect(page.getByText('131 251,74 ₽').first()).toBeVisible();
+  await expect(page.getByText('За всё время', { exact: true })).toHaveCount(0);
   await expect(page.getByText('QR-код', { exact: true })).toBeVisible();
   await expect(
     page.getByText('Чистые поступления по сотруднику, принявшему оплату', {
@@ -74,8 +75,10 @@ test('statistics supports an empty period for all-time data', async ({
 }, testInfo) => {
   await page.goto('/statistics?dateFrom=2026-10-01&dateTo=2026-10-21');
 
-  await expect(page.getByRole('button', { name: 'Сегодня' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '7 дней' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Сегодня' })).toBeVisible();
+  await page.getByRole('button', { name: '7 дней' }).click();
+  await expect(page).toHaveURL(/dateFrom=2026-10-15/);
+  await expect(page).toHaveURL(/dateTo=2026-10-21/);
   await page.locator('.ant-picker-clear').click();
   await page.getByRole('button', { name: 'Применить' }).click();
 

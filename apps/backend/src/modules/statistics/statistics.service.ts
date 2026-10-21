@@ -332,10 +332,6 @@ export class StatisticsService {
         : null;
     if (selectedDayCount !== null && selectedDayCount < 1)
       throw new BadRequestException('Invalid statistics period.');
-    if (selectedDayCount !== null && selectedDayCount > 366)
-      throw new BadRequestException(
-        'Statistics period cannot exceed 366 days.',
-      );
 
     const previousTo = selectedFirst ? addDays(selectedFirst, -1) : null;
     const previousFrom =

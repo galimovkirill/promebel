@@ -339,6 +339,12 @@ a {
   border: 1px solid #e3e7df;
   border-radius: 12px;
 }
+.statistics-quick-periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
 .statistics-filter-grid {
   display: grid;
   grid-template-columns: 1.3fr repeat(4, minmax(0, 1fr));

@@ -162,6 +162,7 @@ function BreakdownTable({
 
 export function StatisticsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const today = currentOrderDate();
   const dateFrom = searchParams.get('dateFrom');
   const dateTo = searchParams.get('dateTo');
   const requestParams = useMemo(() => {
@@ -201,6 +202,12 @@ export function StatisticsPage() {
     customerType: searchParams.get('customerType') ?? undefined,
     paymentScheme: searchParams.get('paymentScheme') ?? undefined,
   };
+  const setPeriod = (from: Dayjs, to: Dayjs) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('dateFrom', from.format('YYYY-MM-DD'));
+    next.set('dateTo', to.format('YYYY-MM-DD'));
+    setSearchParams(next);
+  };
   const data = report.data;
   return (
     <section className="statistics-page" aria-labelledby="statistics-title">
@@ -238,6 +245,31 @@ export function StatisticsPage() {
           setSearchParams(next);
         }}
       >
+        <div
+          className="statistics-quick-periods"
+          aria-label="Быстрый выбор периода"
+        >
+          <Button onClick={() => setPeriod(today, today)}>Сегодня</Button>
+          <Button onClick={() => setPeriod(today.subtract(6, 'day'), today)}>
+            7 дней
+          </Button>
+          <Button onClick={() => setPeriod(today.startOf('month'), today)}>
+            Текущий месяц
+          </Button>
+          <Button
+            onClick={() =>
+              setPeriod(
+                today.month(Math.floor(today.month() / 3) * 3).startOf('month'),
+                today,
+              )
+            }
+          >
+            Квартал
+          </Button>
+          <Button onClick={() => setPeriod(today.startOf('year'), today)}>
+            Год
+          </Button>
+        </div>
         <div className="statistics-filter-grid">
           <Form.Item name="period" label="Период">
             <DatePicker.RangePicker
@@ -341,7 +373,6 @@ export function StatisticsPage() {
                   title="Оплачено по заказам"
                   value={money(data.orders.paidAmount)}
                 />
-                <span className="statistics-card-note">За всё время</span>
               </div>
               <div className="statistics-card">
                 <Statistic
