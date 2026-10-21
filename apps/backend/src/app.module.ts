@@ -10,6 +10,7 @@ import { PaymentsModule } from './modules/payments/payments.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { ShowroomsModule } from './modules/showrooms/showrooms.module';
 import { StatisticsModule } from './modules/statistics/statistics.module';
+import { AttachmentsModule } from './modules/attachments/attachments.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { StatisticsModule } from './modules/statistics/statistics.module';
     SettingsModule,
     ShowroomsModule,
     StatisticsModule,
+    AttachmentsModule,
   ],
   controllers: [HealthController],
 })

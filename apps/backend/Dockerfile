@@ -29,7 +29,7 @@ FROM dependencies AS development
 ENV NODE_ENV=development
 RUN chown node:node /workspace/package.json /workspace/pnpm-workspace.yaml /workspace/pnpm-lock.yaml /workspace/tsconfig.base.json \
     && chown -R node:node /workspace/apps/backend \
-    && mkdir -p /app/storage/contracts \
+    && mkdir -p /app/storage/contracts /app/storage/order-attachments \
     && chown -R node:node /app/storage
 WORKDIR /workspace/apps/backend
 USER node
@@ -56,7 +56,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates fonts-liberation libreoffice-writer \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build --chown=node:node /out/backend ./
-RUN mkdir -p /app/storage/contracts && chown -R node:node /app/storage
+RUN mkdir -p /app/storage/contracts /app/storage/order-attachments && chown -R node:node /app/storage
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

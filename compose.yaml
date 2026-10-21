@@ -16,6 +16,7 @@ x-backend-environment: &backend-environment
   SESSION_SECRET_FILE: /run/secrets/session_secret
   NODE_OPTIONS: --max-old-space-size=384
   DOCUMENT_STORAGE_DIR: /app/storage/contracts
+  ATTACHMENT_STORAGE_DIR: /app/storage/order-attachments
   DOCUMENT_TEMPLATE_DIR: /app/templates
 
 services:
@@ -82,6 +83,7 @@ services:
     networks: [web, database]
     volumes:
       - ./storage/contracts:/app/storage/contracts
+      - ./storage/order-attachments:/app/storage/order-attachments
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]

@@ -13,6 +13,7 @@ export type OrderList = components['schemas']['OrderListDto'];
 export type OrderFilterOptions = components['schemas']['OrderFilterOptionsDto'];
 export type Contract = components['schemas']['ContractDto'];
 export type ContractDocument = components['schemas']['ContractDocumentDto'];
+export type OrderAttachment = components['schemas']['OrderAttachmentDto'];
 export type MattressInput = components['schemas']['MattressInputDto'];
 export type ContractPayment = components['schemas']['ContractPaymentDto'];
 export type ContractPaymentList =

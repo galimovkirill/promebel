@@ -12,6 +12,7 @@ import { Prisma } from '../../generated/prisma/client';
 import { runSerializableTransaction } from '../../common/prisma-transaction';
 import { paymentTotal } from '../../common/payment-total';
 import { DocumentStorageService } from '../documents/document-storage.service';
+import { AttachmentStorageService } from '../attachments/attachment-storage.service';
 import { CUSTOMER_SELECT } from '../customers/customers.service';
 import { ORDER_INCLUDE, publicOrder } from './order.presenter';
 import type {
@@ -152,6 +153,8 @@ export class OrdersService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(DocumentStorageService)
     private readonly documentStorage: DocumentStorageService,
+    @Inject(AttachmentStorageService)
+    private readonly attachmentStorage: AttachmentStorageService,
   ) {}
 
   async list(query: ListOrdersDto) {
@@ -242,7 +245,7 @@ export class OrdersService {
 
   async delete(id: string) {
     try {
-      const documentReferences = await runSerializableTransaction(
+      const references = await runSerializableTransaction(
         this.prisma,
         async (tx) => {
           const order = await tx.order.findUnique({
@@ -254,6 +257,7 @@ export class OrdersService {
                   documents: { select: { storageReference: true } },
                 },
               },
+              attachments: { select: { storageReference: true } },
             },
           });
           if (!order) throw new NotFoundException('Order not found.');
@@ -265,12 +269,20 @@ export class OrdersService {
             );
           }
           await tx.order.delete({ where: { id } });
-          return order.contracts.flatMap((contract) =>
-            contract.documents.map((document) => document.storageReference),
-          );
+          return {
+            documents: order.contracts.flatMap((contract) =>
+              contract.documents.map((document) => document.storageReference),
+            ),
+            attachments: order.attachments.map(
+              (attachment) => attachment.storageReference,
+            ),
+          };
         },
       );
-      await this.documentStorage.deleteMany(documentReferences);
+      await Promise.all([
+        this.documentStorage.deleteMany(references.documents),
+        this.attachmentStorage.deleteMany(references.attachments),
+      ]);
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&

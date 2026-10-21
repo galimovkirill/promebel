@@ -4,6 +4,7 @@ import type {
   Customer,
   FactorySettings,
   Order,
+  OrderAttachment,
   Role,
   Showroom,
   Statistics,
@@ -264,6 +265,7 @@ export class MockCrm {
   customers: Customer[] = [structuredClone(fixtureCustomer)];
   showrooms: Showroom[] = [structuredClone(fixtureShowroom)];
   payments = new Map<string, ContractPayment[]>();
+  attachments = new Map<string, OrderAttachment[]>();
   statistics: Statistics = structuredClone(fixtureStatistics);
   statisticsQueries: string[] = [];
   customerSearches: string[] = [];
@@ -311,6 +313,35 @@ export const test = base.extend<{ api: MockCrm }>({
             createdAt: fixtureOrder.createdAt,
           };
           if (method === 'GET') {
+            const attachmentContentMatch = path.match(
+              /^\/api\/v1\/orders\/([^/]+)\/attachments\/([^/]+)\/content$/,
+            );
+            if (attachmentContentMatch) {
+              const attachment = (
+                api.attachments.get(attachmentContentMatch[1]) ?? []
+              ).find((item) => item.id === attachmentContentMatch[2]);
+              if (!attachment)
+                return route.fulfill({
+                  status: 404,
+                  json: { message: 'Attachment not found.' },
+                });
+              return route.fulfill({
+                status: 200,
+                contentType: attachment.mediaType ?? 'application/octet-stream',
+                headers: {
+                  'Content-Disposition': `attachment; filename="${attachment.originalName}"`,
+                },
+                body: 'fixture attachment',
+              });
+            }
+            const attachmentListMatch = path.match(
+              /^\/api\/v1\/orders\/([^/]+)\/attachments$/,
+            );
+            if (attachmentListMatch) {
+              return route.fulfill({
+                json: api.attachments.get(attachmentListMatch[1]) ?? [],
+              });
+            }
             if (path === '/api/v1/statistics') {
               api.statisticsQueries.push(searchParams.toString());
               return route.fulfill({ json: api.statistics });
@@ -499,6 +530,50 @@ export const test = base.extend<{ api: MockCrm }>({
             }
             if (path === `/api/v1/orders/${fixtureOrder.id}`)
               return route.fulfill({ json: api.orders[0] });
+          }
+          const attachmentMatch = path.match(
+            /^\/api\/v1\/orders\/([^/]+)\/attachments(?:\/([^/]+))?$/,
+          );
+          if (
+            api.allowMutations &&
+            attachmentMatch &&
+            ['POST', 'PATCH'].includes(method)
+          ) {
+            const orderId = attachmentMatch[1];
+            const existing = api.attachments.get(orderId) ?? [];
+            if (method === 'POST') {
+              const multipart =
+                request.postDataBuffer()?.toString('utf8') ?? '';
+              const displayName =
+                multipart.match(
+                  /name="displayName"\r\n\r\n([^\r]+)\r\n/,
+                )?.[1] ?? 'layout';
+              const attachment: OrderAttachment = {
+                id: `attachment-${existing.length + 1}`,
+                orderId,
+                displayName,
+                originalName: 'layout.pdf',
+                mediaType: 'application/pdf',
+                sizeBytes: '18',
+                uploadedBy: { id: user.id, name: user.name },
+                createdAt: '2026-10-21T12:00:00.000Z',
+              };
+              api.attachments.set(orderId, [attachment, ...existing]);
+              api.mutations.push({ method, path, body: { displayName } });
+              return route.fulfill({ status: 201, json: attachment });
+            }
+            const body = request.postDataJSON();
+            const attachment = existing.find(
+              (item) => item.id === attachmentMatch[2],
+            );
+            if (!attachment)
+              return route.fulfill({
+                status: 404,
+                json: { message: 'Attachment not found.' },
+              });
+            attachment.displayName = body.displayName;
+            api.mutations.push({ method, path, body });
+            return route.fulfill({ json: attachment });
           }
           if (
             api.allowMutations &&

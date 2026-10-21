@@ -13,3 +13,5 @@ test-results/
 backups/
 storage/contracts/*
 !storage/contracts/.gitkeep
+storage/order-attachments/*
+!storage/order-attachments/.gitkeep

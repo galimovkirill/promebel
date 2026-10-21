@@ -377,7 +377,7 @@ test('admin generates and downloads a standard furniture contract from the downl
     }),
   });
   const actionsCell = row.locator('td').last();
-  await expect(actionsCell.getByRole('button')).toHaveCount(4);
+  await expect(actionsCell.getByRole('button')).toHaveCount(5);
   const actionBounds = await actionsCell.evaluate((element) => {
     const cell = element.getBoundingClientRect();
     const buttons = Array.from(element.querySelectorAll('button')).map(
@@ -404,6 +404,77 @@ test('admin generates and downloads a standard furniture contract from the downl
     method: 'POST',
     path: `/api/v1/contracts/${api.orders[0].contracts[0].id}/documents`,
   });
+});
+
+test('employee uploads, renames and downloads an order attachment', async ({
+  page,
+  api,
+}, testInfo) => {
+  api.role = 'technologist';
+  api.allowMutations = true;
+  await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Открыть файлы заказа ${api.orders[0].number}`,
+    })
+    .click();
+  const filesDialog = page.getByRole('dialog', {
+    name: `Файлы заказа ${api.orders[0].number}`,
+  });
+  await expect(
+    filesDialog.getByText('Файлы пока не прикреплены'),
+  ).toBeVisible();
+  await filesDialog.locator('input[type="file"]').setInputFiles({
+    name: 'layout.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('fixture attachment'),
+  });
+  await expect(filesDialog.getByLabel('Название файла')).toHaveValue('layout');
+  await filesDialog
+    .getByLabel('Название файла')
+    .fill('Утверждённый дизайн кухни');
+  await filesDialog.getByRole('button', { name: 'Прикрепить файл' }).click();
+  await expect(
+    filesDialog.getByText('Утверждённый дизайн кухни', { exact: true }),
+  ).toBeVisible();
+
+  await filesDialog
+    .getByRole('button', {
+      name: 'Переименовать файл Утверждённый дизайн кухни',
+    })
+    .click();
+  const renameDialog = page.getByRole('dialog', {
+    name: 'Переименовать файл',
+  });
+  await renameDialog.getByLabel('Новое название файла').fill('Финальный макет');
+  await renameDialog.getByRole('button', { name: 'Сохранить' }).click();
+  await expect(
+    filesDialog.getByText('Финальный макет', { exact: true }),
+  ).toBeVisible();
+
+  const download = page.waitForEvent('download');
+  await filesDialog
+    .getByRole('button', { name: 'Скачать файл Финальный макет' })
+    .click();
+  await download;
+  await filesDialog.screenshot({
+    path: testInfo.outputPath('order-attachments.png'),
+    animations: 'disabled',
+  });
+  expect(api.mutations).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        method: 'POST',
+        path: `/api/v1/orders/${api.orders[0].id}/attachments`,
+        body: { displayName: 'Утверждённый дизайн кухни' },
+      }),
+      expect.objectContaining({
+        method: 'PATCH',
+        path: `/api/v1/orders/${api.orders[0].id}/attachments/attachment-1`,
+        body: { displayName: 'Финальный макет' },
+      }),
+    ]),
+  );
 });
 
 test('admin can generate every supported unissued contract from the download list', async ({
@@ -1124,7 +1195,7 @@ for (const role of [
     const actionsWidth = await page
       .getByRole('columnheader', { name: 'Действия', exact: true })
       .evaluate((element) => element.getBoundingClientRect().width);
-    expect(actionsWidth).toBeLessThanOrEqual(140);
+    expect(actionsWidth).toBeLessThanOrEqual(176);
     for (const label of [
       'Статус',
       'Технолог',

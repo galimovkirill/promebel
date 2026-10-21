@@ -9,6 +9,7 @@ import {
 import { UI_LOCALE } from '../../config/locale';
 import { formatOrderDate } from './order-date';
 import { rubleFormatter } from './money';
+import { OrderAttachmentsModal } from './order-attachments-modal';
 
 function contractLabel(contract: Contract, order: Order) {
   if (contract.kind === 'mattress') return 'Договор на матрас';
@@ -71,7 +72,11 @@ export function OrdersTable({
   onDelete: (order: Order) => void;
 }) {
   const [downloadOrderId, setDownloadOrderId] = useState<string>();
+  const [attachmentOrderId, setAttachmentOrderId] = useState<string>();
   const downloadOrder = orders.find((order) => order.id === downloadOrderId);
+  const attachmentOrder = orders.find(
+    (order) => order.id === attachmentOrderId,
+  );
   const downloadableContracts = downloadOrder
     ? documentContractsForOrder(downloadOrder).filter(
         (contract) =>
@@ -207,7 +212,7 @@ export function OrdersTable({
         <Table.Column<Order>
           title="Действия"
           key="actions"
-          width={140}
+          width={176}
           fixed="right"
           render={(_, order) => {
             const documentContracts = documentContractsForOrder(order).filter(
@@ -231,6 +236,14 @@ export function OrdersTable({
                     icon={<ActionIcon action="payments" />}
                     aria-label={`Открыть платежи заказа ${order.number}`}
                     onClick={() => onOpenPayments(order)}
+                  />
+                </Tooltip>
+                <Tooltip title="Файлы заказа">
+                  <Button
+                    size="small"
+                    icon={<ActionIcon action="attachments" />}
+                    aria-label={`Открыть файлы заказа ${order.number}`}
+                    onClick={() => setAttachmentOrderId(order.id)}
                   />
                 </Tooltip>
                 {documentContracts.length > 0 && (
@@ -312,6 +325,10 @@ export function OrdersTable({
           )}
         />
       </Modal>
+      <OrderAttachmentsModal
+        order={attachmentOrder}
+        onClose={() => setAttachmentOrderId(undefined)}
+      />
     </div>
   );
 }

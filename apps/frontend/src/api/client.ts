@@ -54,8 +54,8 @@ export async function downloadApiFile(path: string, fallbackFilename: string) {
     throw new ApiError(
       response.status,
       response.status === 404
-        ? 'Сформированный договор не найден.'
-        : 'Не удалось скачать договор. Попробуйте ещё раз.',
+        ? 'Файл не найден.'
+        : 'Не удалось скачать файл. Попробуйте ещё раз.',
     );
   }
   const disposition = response.headers.get('Content-Disposition') ?? '';
@@ -84,7 +84,8 @@ async function executeRequest<T>(
     csrfToken = token.csrfToken;
   }
   const headers = new Headers(options.headers);
-  if (options.body) headers.set('Content-Type', 'application/json');
+  if (options.body && !(options.body instanceof FormData))
+    headers.set('Content-Type', 'application/json');
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && csrfToken)
     headers.set('X-CSRF-Token', csrfToken);
   let response: Response;
@@ -106,13 +107,15 @@ async function executeRequest<T>(
       message?: string | string[];
     };
     const messages: Record<number, string> = {
-      400: path.startsWith('/orders')
-        ? body.message === 'Invalid customer assignment.'
-          ? 'Выбранный заказчик недоступен. Выберите другого заказчика и попробуйте ещё раз.'
-          : body.message === 'Invalid showroom assignment.'
-            ? 'Выбранный салон недоступен. Выберите другой салон и попробуйте ещё раз.'
-            : 'Проверьте данные заказа и попробуйте ещё раз.'
-        : 'Проверьте введённые данные и попробуйте ещё раз.',
+      400: path.includes('/attachments')
+        ? 'Проверьте файл и его название и попробуйте ещё раз.'
+        : path.startsWith('/orders')
+          ? body.message === 'Invalid customer assignment.'
+            ? 'Выбранный заказчик недоступен. Выберите другого заказчика и попробуйте ещё раз.'
+            : body.message === 'Invalid showroom assignment.'
+              ? 'Выбранный салон недоступен. Выберите другой салон и попробуйте ещё раз.'
+              : 'Проверьте данные заказа и попробуйте ещё раз.'
+          : 'Проверьте введённые данные и попробуйте ещё раз.',
       401:
         path === '/auth/login'
           ? 'Неверная электронная почта или пароль.'
@@ -152,6 +155,7 @@ async function executeRequest<T>(
                         : path.startsWith('/orders')
                           ? 'Заказ уже изменён другим сотрудником. Закройте форму, обновите список и откройте заказ снова.'
                           : 'Данные изменились. Обновите страницу и повторите действие.',
+      413: 'Файл слишком большой. Максимальный размер — 50 МБ.',
       429: 'Слишком много запросов. Подождите минуту и попробуйте ещё раз.',
     };
     const message =
