@@ -107,10 +107,14 @@ test('statistics is readable by every employee and reconciles contracts, receipt
     },
     order: {
       findMany: async ({ where }) =>
-        where.orderDate.gte >= new Date('2026-10-01T00:00:00Z') ? [order] : [],
+        !where.orderDate ||
+        where.orderDate.gte >= new Date('2026-10-01T00:00:00Z')
+          ? [order]
+          : [],
     },
     contractPayment: {
       findMany: async ({ where }) =>
+        !where.receivedAt ||
         where.receivedAt.gte >= new Date('2026-09-30T00:00:00Z')
           ? currentPaymentRows
           : [],
@@ -156,6 +160,18 @@ test('statistics is readable by every employee and reconciles contracts, receipt
       assert.equal(result.body.largestBalances[0].customer, 'Иванова Анна');
       assert.equal(result.body.trend.length, 21);
     }
+    const allTime = await request(server)
+      .get('/api/v1/statistics')
+      .set('x-test-user', '1')
+      .expect(200);
+    assert.equal(allTime.body.orders.totalAmount, '105000.30');
+    assert.equal(allTime.body.period.dateFrom, null);
+    assert.equal(allTime.body.period.dateTo, null);
+    assert.equal(allTime.body.comparison.orderCountPercent, null);
+    await request(server)
+      .get('/api/v1/statistics?dateFrom=2026-10-01')
+      .set('x-test-user', '1')
+      .expect(400);
     await request(server)
       .get('/api/v1/statistics?dateFrom=2026-10-22&dateTo=2026-10-21')
       .set('x-test-user', '1')

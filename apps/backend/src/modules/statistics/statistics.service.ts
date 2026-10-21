@@ -91,8 +91,8 @@ export class StatisticsService {
 
   async loadOrders(
     query: StatisticsQueryDto,
-    dateFrom: string,
-    dateTo: string,
+    dateFrom?: string,
+    dateTo?: string,
   ) {
     return this.prisma.order.findMany({
       where: this.orderWhere(query, dateFrom, dateTo),
@@ -166,17 +166,21 @@ export class StatisticsService {
 
   private async loadPayments(
     query: StatisticsQueryDto,
-    dateFrom: string,
-    dateTo: string,
+    dateFrom?: string,
+    dateTo?: string,
   ) {
     return this.prisma.contractPayment.findMany({
       where: {
-        receivedAt: {
-          gte: new Date(`${dateFrom}T00:00:00${MOSCOW_OFFSET}`),
-          lt: new Date(
-            `${formatDate(addDays(parseDate(dateTo), 1))}T00:00:00${MOSCOW_OFFSET}`,
-          ),
-        },
+        ...(dateFrom && dateTo
+          ? {
+              receivedAt: {
+                gte: new Date(`${dateFrom}T00:00:00${MOSCOW_OFFSET}`),
+                lt: new Date(
+                  `${formatDate(addDays(parseDate(dateTo), 1))}T00:00:00${MOSCOW_OFFSET}`,
+                ),
+              },
+            }
+          : {}),
         contract: { order: this.orderWhere(query) },
       },
       select: {
@@ -313,21 +317,31 @@ export class StatisticsService {
   }
 
   async get(query: StatisticsQueryDto) {
-    const first = parseDate(query.dateFrom);
-    const last = parseDate(query.dateTo);
-    const dayCount =
-      Math.round((last.getTime() - first.getTime()) / 86_400_000) + 1;
-    if (dayCount < 1)
+    if (Boolean(query.dateFrom) !== Boolean(query.dateTo))
+      throw new BadRequestException(
+        'Statistics period must include both dates.',
+      );
+    const hasPeriod = Boolean(query.dateFrom && query.dateTo);
+    const selectedFirst = hasPeriod ? parseDate(query.dateFrom!) : null;
+    const selectedLast = hasPeriod ? parseDate(query.dateTo!) : null;
+    const selectedDayCount =
+      selectedFirst && selectedLast
+        ? Math.round(
+            (selectedLast.getTime() - selectedFirst.getTime()) / 86_400_000,
+          ) + 1
+        : null;
+    if (selectedDayCount !== null && selectedDayCount < 1)
       throw new BadRequestException('Invalid statistics period.');
-    if (dayCount > 366)
+    if (selectedDayCount !== null && selectedDayCount > 366)
       throw new BadRequestException(
         'Statistics period cannot exceed 366 days.',
       );
 
-    const previousTo = addDays(first, -1);
-    const previousFrom = addDays(previousTo, -(dayCount - 1));
-    const bucket: Bucket =
-      dayCount <= 31 ? 'day' : dayCount <= 180 ? 'week' : 'month';
+    const previousTo = selectedFirst ? addDays(selectedFirst, -1) : null;
+    const previousFrom =
+      previousTo && selectedDayCount
+        ? addDays(previousTo, -(selectedDayCount - 1))
+        : null;
     const [
       orders,
       previousOrders,
@@ -337,13 +351,21 @@ export class StatisticsService {
       creators,
     ] = await Promise.all([
       this.loadOrders(query, query.dateFrom, query.dateTo),
-      this.loadOrders(query, formatDate(previousFrom), formatDate(previousTo)),
+      previousFrom && previousTo
+        ? this.loadOrders(
+            query,
+            formatDate(previousFrom),
+            formatDate(previousTo),
+          )
+        : Promise.resolve([]),
       this.loadPayments(query, query.dateFrom, query.dateTo),
-      this.loadPayments(
-        query,
-        formatDate(previousFrom),
-        formatDate(previousTo),
-      ),
+      previousFrom && previousTo
+        ? this.loadPayments(
+            query,
+            formatDate(previousFrom),
+            formatDate(previousTo),
+          )
+        : Promise.resolve([]),
       this.prisma.showroom.findMany({
         select: { id: true, code: true, name: true },
         orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
@@ -357,6 +379,38 @@ export class StatisticsService {
     const previousSummary = this.summarizeOrders(previousOrders);
     const cashFlow = this.summarizePayments(payments);
     const previousCashFlow = this.summarizePayments(previousPayments);
+    const allDates = [
+      ...orders.map((order) => order.orderDate),
+      ...payments.map(
+        (payment) =>
+          new Date(payment.receivedAt.getTime() + 3 * 60 * 60 * 1000),
+      ),
+    ];
+    const fallbackDate = new Date();
+    const first =
+      selectedFirst ??
+      (allDates.length
+        ? new Date(
+            allDates.reduce(
+              (earliest, date) => Math.min(earliest, date.getTime()),
+              Number.POSITIVE_INFINITY,
+            ),
+          )
+        : fallbackDate);
+    const last =
+      selectedLast ??
+      (allDates.length
+        ? new Date(
+            allDates.reduce(
+              (latest, date) => Math.max(latest, date.getTime()),
+              Number.NEGATIVE_INFINITY,
+            ),
+          )
+        : fallbackDate);
+    const dayCount =
+      Math.round((last.getTime() - first.getTime()) / 86_400_000) + 1;
+    const bucket: Bucket =
+      dayCount <= 31 ? 'day' : dayCount <= 180 ? 'week' : 'month';
 
     const bucketKey = (date: Date) => {
       const value = new Date(date);
@@ -423,10 +477,10 @@ export class StatisticsService {
 
     return {
       period: {
-        dateFrom: query.dateFrom,
-        dateTo: query.dateTo,
-        previousDateFrom: formatDate(previousFrom),
-        previousDateTo: formatDate(previousTo),
+        dateFrom: query.dateFrom ?? null,
+        dateTo: query.dateTo ?? null,
+        previousDateFrom: previousFrom ? formatDate(previousFrom) : null,
+        previousDateTo: previousTo ? formatDate(previousTo) : null,
         bucket,
       },
       orders: {
@@ -438,22 +492,18 @@ export class StatisticsService {
         installmentShare: percent(summary.installmentShare),
       },
       comparison: {
-        orderCountPercent: this.change(
-          decimal(summary.count),
-          decimal(previousSummary.count),
-        ),
-        totalAmountPercent: this.change(
-          summary.totalAmount,
-          previousSummary.totalAmount,
-        ),
-        averageAmountPercent: this.change(
-          summary.averageAmount,
-          previousSummary.averageAmount,
-        ),
-        netReceiptsPercent: this.change(
-          cashFlow.netReceipts,
-          previousCashFlow.netReceipts,
-        ),
+        orderCountPercent: hasPeriod
+          ? this.change(decimal(summary.count), decimal(previousSummary.count))
+          : null,
+        totalAmountPercent: hasPeriod
+          ? this.change(summary.totalAmount, previousSummary.totalAmount)
+          : null,
+        averageAmountPercent: hasPeriod
+          ? this.change(summary.averageAmount, previousSummary.averageAmount)
+          : null,
+        netReceiptsPercent: hasPeriod
+          ? this.change(cashFlow.netReceipts, previousCashFlow.netReceipts)
+          : null,
       },
       cashFlow: {
         receipts: money(cashFlow.receipts),

@@ -10,15 +10,17 @@ import {
 const DATE_PATTERN = /^(?!0000)\d{4}-\d{2}-\d{2}$/;
 
 export class StatisticsQueryDto {
-  @ApiProperty({ type: String, format: 'date' })
+  @ApiProperty({ type: String, format: 'date', required: false })
+  @IsOptional()
   @Matches(DATE_PATTERN)
   @IsDateString({ strict: true })
-  dateFrom!: string;
+  dateFrom?: string;
 
-  @ApiProperty({ type: String, format: 'date' })
+  @ApiProperty({ type: String, format: 'date', required: false })
+  @IsOptional()
   @Matches(DATE_PATTERN)
   @IsDateString({ strict: true })
-  dateTo!: string;
+  dateTo?: string;
 
   @ApiProperty({ type: String, format: 'uuid', required: false })
   @IsOptional()
@@ -50,10 +52,12 @@ export class StatisticsQueryDto {
 }
 
 export class StatisticsPeriodDto {
-  @ApiProperty() dateFrom!: string;
-  @ApiProperty() dateTo!: string;
-  @ApiProperty() previousDateFrom!: string;
-  @ApiProperty() previousDateTo!: string;
+  @ApiProperty({ type: String, nullable: true }) dateFrom!: string | null;
+  @ApiProperty({ type: String, nullable: true }) dateTo!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  previousDateFrom!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  previousDateTo!: string | null;
   @ApiProperty({ enum: ['day', 'week', 'month'] })
   bucket!: 'day' | 'week' | 'month';
 }

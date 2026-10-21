@@ -26,7 +26,7 @@ import { rubleFormatter } from '../orders/money';
 import { StatisticsTrendChart } from './statistics-trend-chart';
 
 type FilterForm = {
-  period: [Dayjs, Dayjs];
+  period?: [Dayjs | null, Dayjs | null] | null;
   showroomId?: string;
   createdById?: string;
   customerType?: string;
@@ -39,8 +39,8 @@ const number = new Intl.NumberFormat('ru-RU');
 function orderLink(
   field: string,
   value: string,
-  dateFrom?: string,
-  dateTo?: string,
+  dateFrom?: string | null,
+  dateTo?: string | null,
 ) {
   const params = new URLSearchParams();
   const filters = [
@@ -162,13 +162,14 @@ function BreakdownTable({
 
 export function StatisticsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const today = currentOrderDate();
-  const defaults = [today.startOf('month'), today] as [Dayjs, Dayjs];
-  const dateFrom =
-    searchParams.get('dateFrom') ?? defaults[0].format('YYYY-MM-DD');
-  const dateTo = searchParams.get('dateTo') ?? defaults[1].format('YYYY-MM-DD');
+  const dateFrom = searchParams.get('dateFrom');
+  const dateTo = searchParams.get('dateTo');
   const requestParams = useMemo(() => {
-    const next = new URLSearchParams({ dateFrom, dateTo });
+    const next = new URLSearchParams();
+    if (dateFrom && dateTo) {
+      next.set('dateFrom', dateFrom);
+      next.set('dateTo', dateTo);
+    }
     for (const key of [
       'showroomId',
       'createdById',
@@ -188,20 +189,17 @@ export function StatisticsPage() {
     placeholderData: (previous) => previous,
   });
   const initialValues: FilterForm = {
-    period: [
-      currentOrderDate(new Date(`${dateFrom}T12:00:00Z`)),
-      currentOrderDate(new Date(`${dateTo}T12:00:00Z`)),
-    ],
+    period:
+      dateFrom && dateTo
+        ? [
+            currentOrderDate(new Date(`${dateFrom}T12:00:00Z`)),
+            currentOrderDate(new Date(`${dateTo}T12:00:00Z`)),
+          ]
+        : undefined,
     showroomId: searchParams.get('showroomId') ?? undefined,
     createdById: searchParams.get('createdById') ?? undefined,
     customerType: searchParams.get('customerType') ?? undefined,
     paymentScheme: searchParams.get('paymentScheme') ?? undefined,
-  };
-  const setPeriod = (from: Dayjs, to: Dayjs) => {
-    const next = new URLSearchParams(searchParams);
-    next.set('dateFrom', from.format('YYYY-MM-DD'));
-    next.set('dateTo', to.format('YYYY-MM-DD'));
-    setSearchParams(next);
   };
   const data = report.data;
   return (
@@ -224,8 +222,11 @@ export function StatisticsPage() {
         initialValues={initialValues}
         onFinish={(values) => {
           const next = new URLSearchParams();
-          next.set('dateFrom', values.period[0].format('YYYY-MM-DD'));
-          next.set('dateTo', values.period[1].format('YYYY-MM-DD'));
+          const [from, to] = values.period ?? [];
+          if (from && to) {
+            next.set('dateFrom', from.format('YYYY-MM-DD'));
+            next.set('dateTo', to.format('YYYY-MM-DD'));
+          }
           for (const key of [
             'showroomId',
             'createdById',
@@ -237,40 +238,10 @@ export function StatisticsPage() {
           setSearchParams(next);
         }}
       >
-        <div
-          className="statistics-quick-periods"
-          aria-label="Быстрый выбор периода"
-        >
-          <Button onClick={() => setPeriod(today, today)}>Сегодня</Button>
-          <Button onClick={() => setPeriod(today.subtract(6, 'day'), today)}>
-            7 дней
-          </Button>
-          <Button onClick={() => setPeriod(today.startOf('month'), today)}>
-            Текущий месяц
-          </Button>
-          <Button
-            onClick={() =>
-              setPeriod(
-                today.month(Math.floor(today.month() / 3) * 3).startOf('month'),
-                today,
-              )
-            }
-          >
-            Квартал
-          </Button>
-          <Button onClick={() => setPeriod(today.startOf('year'), today)}>
-            Год
-          </Button>
-        </div>
         <div className="statistics-filter-grid">
-          <Form.Item
-            name="period"
-            label="Период"
-            rules={[{ required: true, message: 'Выберите период' }]}
-          >
+          <Form.Item name="period" label="Период">
             <DatePicker.RangePicker
               format="DD.MM.YYYY"
-              allowClear={false}
               placeholder={['С', 'По']}
               aria-label="Период статистики"
             />
@@ -321,16 +292,7 @@ export function StatisticsPage() {
           </Form.Item>
         </div>
         <div className="statistics-filter-actions">
-          <Button
-            onClick={() =>
-              setSearchParams({
-                dateFrom: defaults[0].format('YYYY-MM-DD'),
-                dateTo: defaults[1].format('YYYY-MM-DD'),
-              })
-            }
-          >
-            Сбросить
-          </Button>
+          <Button onClick={() => setSearchParams({})}>Сбросить</Button>
           <Button type="primary" htmlType="submit" loading={report.isFetching}>
             Применить
           </Button>

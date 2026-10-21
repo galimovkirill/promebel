@@ -877,10 +877,10 @@ export interface components {
             version: number;
         };
         StatisticsPeriodDto: {
-            dateFrom: string;
-            dateTo: string;
-            previousDateFrom: string;
-            previousDateTo: string;
+            dateFrom: string | null;
+            dateTo: string | null;
+            previousDateFrom: string | null;
+            previousDateTo: string | null;
             /** @enum {string} */
             bucket: "day" | "week" | "month";
         };
@@ -1704,9 +1704,9 @@ export interface operations {
     };
     StatisticsController_get: {
         parameters: {
-            query: {
-                dateFrom: string;
-                dateTo: string;
+            query?: {
+                dateFrom?: string;
+                dateTo?: string;
                 showroomId?: string;
                 createdById?: string;
                 customerType?: "individual" | "legalEntity";

@@ -1183,7 +1183,7 @@
         "parameters": [
           {
             "name": "dateFrom",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "format": "date",
@@ -1192,7 +1192,7 @@
           },
           {
             "name": "dateTo",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "format": "date",
@@ -3029,16 +3029,20 @@
         "type": "object",
         "properties": {
           "dateFrom": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "dateTo": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "previousDateFrom": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "previousDateTo": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "bucket": {
             "type": "string",

@@ -68,6 +68,29 @@ test('statistics applies filters and keeps them in the URL', async ({
     .toContain(`showroomId=${fixtureShowroom.id}`);
 });
 
+test('statistics supports an empty period for all-time data', async ({
+  page,
+  api,
+}, testInfo) => {
+  await page.goto('/statistics?dateFrom=2026-10-01&dateTo=2026-10-21');
+
+  await expect(page.getByRole('button', { name: 'Сегодня' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '7 дней' })).toHaveCount(0);
+  await page.locator('.ant-picker-clear').click();
+  await page.getByRole('button', { name: 'Применить' }).click();
+
+  await expect(page).toHaveURL(/\/statistics$/);
+  await expect
+    .poll(() => api.statisticsQueries.at(-1))
+    .not.toContain('dateFrom=');
+  expect(api.statisticsQueries.at(-1)).not.toContain('dateTo=');
+  await page.screenshot({
+    path: testInfo.outputPath('statistics-all-time.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+});
+
 for (const role of [
   'admin',
   'designer',
