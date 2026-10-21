@@ -23,6 +23,19 @@ test('statistics shows order and payment metrics with accessible details', async
     }),
   ).toBeVisible();
 
+  const trendPoint = page.getByRole('button', {
+    name: /09\.10\.2026\. Сумма заказов: 131[\s\u00a0]251,74 ₽/,
+  });
+  await trendPoint.hover();
+  await expect(page.getByRole('tooltip')).toContainText('09.10.2026');
+  await expect(page.getByRole('tooltip')).toContainText('131 251,74 ₽');
+  await expect(page.getByRole('tooltip')).toContainText('62 500,25 ₽');
+  await page.screenshot({
+    path: testInfo.outputPath('statistics-trend-tooltip.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+
   await page.getByRole('button', { name: 'Показать таблицу' }).click();
   await expect(
     page.getByRole('columnheader', { name: 'Чистые поступления' }),

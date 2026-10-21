@@ -401,6 +401,7 @@ a {
 }
 .statistics-legend {
   display: flex;
+  flex-wrap: wrap;
   gap: 22px;
   margin: 22px 0 4px;
   color: #69776f;
@@ -422,15 +423,25 @@ a {
 .statistics-key-payments {
   background: #d09437;
 }
+.statistics-chart-hint {
+  margin-left: auto;
+  color: #8a958f;
+}
+.statistics-chart-interactive {
+  position: relative;
+  touch-action: pan-y;
+}
 .statistics-chart {
   display: block;
   width: 100%;
   height: 260px;
   overflow: visible;
 }
-.statistics-chart-axis {
-  stroke: #dfe5df;
-  stroke-width: 0.6;
+.statistics-chart-grid {
+  stroke: #e7ebe6;
+  stroke-width: 0.5;
+  stroke-dasharray: 2 2;
+  vector-effect: non-scaling-stroke;
 }
 .statistics-chart-orders,
 .statistics-chart-payments {
@@ -445,6 +456,72 @@ a {
 }
 .statistics-chart-payments {
   stroke: #d09437;
+}
+.statistics-chart-marker {
+  stroke: #9ca69f;
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
+}
+.statistics-chart-point {
+  stroke-width: 9;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.statistics-chart-point-orders {
+  stroke: #174f46;
+}
+.statistics-chart-point-payments {
+  stroke: #d09437;
+}
+.statistics-chart-target {
+  position: absolute;
+  inset-block: 0;
+  width: 28px;
+  padding: 0;
+  border: 0;
+  outline-offset: -4px;
+  background: transparent;
+  cursor: crosshair;
+  transform: translateX(-50%);
+}
+.statistics-chart-tooltip {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  display: grid;
+  width: max-content;
+  min-width: 220px;
+  gap: 8px;
+  padding: 12px 14px;
+  color: white;
+  background: #25332f;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px #25332f33;
+  font-size: 12px;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+.statistics-chart-tooltip-start {
+  transform: none;
+}
+.statistics-chart-tooltip-end {
+  transform: translateX(-100%);
+}
+.statistics-chart-tooltip > span {
+  display: grid;
+  grid-template-columns: 8px 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+.statistics-chart-tooltip b {
+  margin-left: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.statistics-tooltip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
 .statistics-chart-dates {
   display: flex;
@@ -561,5 +638,13 @@ a {
   }
   .statistics-chart {
     height: 190px;
+  }
+  .statistics-chart-hint {
+    width: 100%;
+    margin-left: 0;
+  }
+  .statistics-chart-tooltip {
+    min-width: 200px;
+    max-width: calc(100vw - 64px);
   }
 }
