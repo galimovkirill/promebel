@@ -80,6 +80,45 @@ Prisma BigInt IDs are serialized as strings in API responses. Use decimal-safe a
 
 Account editing, deactivation, update timestamps and audit history can be added when those features are implemented. Schema changes should use reviewed migrations rather than re-running this creation script.
 
+## Demo reset maintenance contract
+
+[`demo-reset.ts`](../../apps/backend/src/scripts/demo-reset.ts) is part of the
+database contract, not a one-off fixture. Any change to the Prisma schema,
+committed migrations or database-backed business rules must review it in the
+same pull request. This includes changes to tables, required or defaulted
+columns, foreign keys, delete behavior, check/unique constraints, enums, user
+roles, money calculations and snapshots stored as JSON.
+
+For each affected change:
+
+- Keep deletion inside the existing transaction and delete dependants before
+  their referenced rows. Include every new application table, but never delete
+  or modify `_prisma_migrations`.
+- Populate every new required field and relationship with valid values. Keep
+  contract totals, prepayments, installments, service-line totals, payment
+  reversals and other derived values consistent with current database
+  constraints and API behavior.
+- Keep the data representative of supported behavior: every employee role,
+  individual and legal-entity customers, active showrooms, optional furniture,
+  services, mattresses, installments, receipts and refunds. Add a new variant
+  when a migration introduces a materially different business path.
+- Use dates relative to the Moscow calendar so recent-period statistics remain
+  useful. Keep identifiers and contract numbers deterministic so failures are
+  reproducible.
+- Do not create document or attachment metadata without matching physical
+  files. When storage behavior changes, explicitly decide and document whether
+  the reset should remove or create files under `storage/`; a database
+  transaction cannot roll filesystem changes back.
+- Preserve the database approval guard, typed destructive confirmation and
+  all-or-nothing transaction. Do not weaken these safeguards to simplify a
+  migration.
+
+A migration is not considered fully verified until the updated reset compiles
+and successfully replaces an already populated database after all committed
+migrations have been applied on a dedicated disposable stack or test stand.
+Follow the exact checks and approval boundary in
+[the workflow guide](../workflow.md#demo-reset-maintenance-and-verification).
+
 ## Verification
 
 `pnpm verify:local --allow-database-changes` applies this SQL document and the Prisma migration to separate disposable PostgreSQL databases, then verifies authentication and role boundaries against the migrated database. The verifier removes its temporary database cluster afterward. See the root [README](../../README.md) for setup and test instructions.

@@ -30,6 +30,32 @@ Open **http://localhost:8080**. Password entry is hidden. The bootstrap command 
 
 If pnpm is installed, use `pnpm docker:setup --allow-database-changes`, `pnpm docker:up --allow-database-changes`, `pnpm docker:admin --allow-database-changes` and `pnpm docker:down --allow-database-changes`. A plain `docker compose` invocation does not load `.docker/compose.env`; always provide `--env-file`.
 
+## Reset a test stand with demo data
+
+After making a backup, the guarded demo reset deletes every application record,
+including users, sessions and factory settings, and creates a new administrator,
+employees of every role, showrooms, customers, orders, contracts, installments
+and payments. It keeps the schema and Prisma migration history. The reset runs in
+one transaction, so an error restores the previous database state. It does not
+delete physical files under `storage/`.
+
+```sh
+make backup
+pnpm docker:demo-reset --allow-database-changes
+```
+
+The command interactively asks for the new administrator email, a shared demo
+password and the exact destructive-action confirmation. For non-interactive use,
+set `DEMO_ADMIN_EMAIL`, `DEMO_PASSWORD` and
+`DEMO_RESET_CONFIRM='УДАЛИТЬ ВСЕ ДАННЫЕ'` only for that process; do not save
+the password in `.docker/compose.env` or shell history. Existing browser sessions
+are invalidated by the reset.
+
+The reset script must be updated together with future schema migrations and
+database-backed business-rule changes. See the mandatory
+[maintenance contract](../database/README.md#demo-reset-maintenance-contract)
+and [verification workflow](../workflow.md#demo-reset-maintenance-and-verification).
+
 ## Services and safeguards
 
 | Service    | Purpose                                                                | Network / identity                                                  |

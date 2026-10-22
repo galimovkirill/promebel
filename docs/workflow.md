@@ -76,11 +76,52 @@ Explain the proposed database impact and obtain the user's explicit approval bef
 | `pnpm env:setup --allow-database-changes` / `pnpm docker:setup --allow-database-changes` | Creates local database connection configuration or Docker database credentials/configuration.                                                                                                                                                     |
 | `pnpm docker:up --allow-database-changes`                                                | Starts the full stack and may initialize PostgreSQL/apply migrations. Retains the DBeaver override when present.                                                                                                                                  |
 | `pnpm docker:admin --allow-database-changes`                                             | Creates the initial administrator through Docker.                                                                                                                                                                                                 |
+| `pnpm docker:demo-reset --allow-database-changes`                                        | Transactionally deletes every application record, including users, sessions and factory settings, then creates deterministic demo employees, showrooms, customers, orders, contracts and payments. Keeps the schema and migration history.        |
 | `pnpm docker:down --allow-database-changes`                                              | Stops the full stack, including PostgreSQL; retains its volume.                                                                                                                                                                                   |
 
 The acknowledgement flag does not grant permission. Guarded commands refuse before setup or child execution without that flag or an acknowledgement inherited from an approved parent command. The internal environment acknowledgement is `PROMEBEL_DATABASE_CHANGES_APPROVED=1`; do not set it globally or persist it in environment files.
 
 These guards protect the documented workflow; they are not database access control. Direct SQL, Prisma CLI, low-level workspace commands and raw Docker commands can bypass wrappers and remain subject to the approval rule. API tests that write data also guard direct execution. No database approval is needed for frontend checks or for generating a client from the existing approved Prisma schema; code generation does not connect to a database.
+
+### Demo reset maintenance and verification
+
+Changes to the Prisma schema, migrations, database constraints, enums, roles or
+database-backed business rules must review
+`apps/backend/src/scripts/demo-reset.ts`. Update its dependency-safe deletion
+order and mock-data generation whenever the new schema or behavior requires it.
+The detailed data contract is in
+[the database guide](database/README.md#demo-reset-maintenance-contract).
+
+Before any database execution, run the non-database checks:
+
+```sh
+pnpm db:generate
+pnpm --filter @promebel/backend typecheck
+pnpm --filter @promebel/backend build
+pnpm lint
+node --test tests/tooling/workflow.test.mjs
+```
+
+After explicit approval for database changes, validate the reset only against a
+dedicated disposable stack or test stand, never against production. Apply all
+committed migrations first, take a backup when the target contains data, then
+run the reset twice. The first run proves migration/reset compatibility; the
+second proves that replacement of already populated demo data remains safe:
+
+```sh
+make backup
+pnpm docker:demo-reset --allow-database-changes
+pnpm docker:demo-reset --allow-database-changes
+```
+
+After each run, sign in with the newly entered administrator credentials and
+check the health endpoint plus the users, showrooms, customers, orders and
+statistics screens. Confirm that all supported roles and representative
+contract/payment variants exist. A build alone is insufficient because it
+cannot detect database check constraints, triggers or foreign-key deletion
+order failures. Record the disposable/test target and result in the final
+report; do not claim reset compatibility when the database-backed run was not
+performed.
 
 For approved verification, local PostgreSQL tools are detected on PATH or under the macOS installer directory; `PG_BIN` overrides their location. Browser checks use installed Google Chrome automatically on macOS, or `PLAYWRIGHT_CHANNEL` when provided. Existing migrations are used without editing them. Temporary test clusters never use the working database connection.
 

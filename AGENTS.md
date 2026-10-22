@@ -6,6 +6,7 @@
 - Explain the specific proposed change and its effect on existing data before requesting approval. Apply only the approved scope.
 - A request to change the interface or API does not automatically authorize database changes. Do not apply migrations automatically during builds, deployment, or verification without approval for those changes.
 - Read-only inspection of the database and existing schema is allowed without additional approval.
+- Treat `apps/backend/src/scripts/demo-reset.ts` as a required consumer of the current schema. Every Prisma model, migration, required field, constraint, enum, role, relationship or database-backed business-rule change must review and, when needed, update its deletion order and generated demo records in the same change. A database change is not complete until the demo reset builds and its affected data paths have been verified as described in `docs/workflow.md`.
 
 ## Access and language
 
@@ -26,6 +27,7 @@ Before changing code, tests or documentation, read the applicable guide below. F
 | Clients/customers, lookup, shared customer form and related tests | [docs/agent-guides/customers.md](docs/agent-guides/customers.md) |
 | Showrooms, showroom API/forms and related tests                   | [docs/showrooms.md](docs/showrooms.md)                           |
 | Factory settings                                                  | [docs/settings.md](docs/settings.md)                             |
+| Database schema, migrations and demo reset                        | [docs/database/README.md](docs/database/README.md)               |
 | Verification, scripts and deployment                              | [docs/workflow.md](docs/workflow.md)                             |
 
 ## Verification and deployment

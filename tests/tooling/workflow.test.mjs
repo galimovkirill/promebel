@@ -78,7 +78,7 @@ for (const script of [
   });
 }
 
-for (const action of ['up', 'down', 'admin']) {
+for (const action of ['up', 'down', 'admin', 'demo-reset']) {
   test(`Compose ${action} requires approval before Docker execution`, () => {
     const result = execute('scripts/compose.mjs', [action]);
     assert.equal(result.status, 1);

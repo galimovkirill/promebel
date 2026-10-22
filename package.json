@@ -19,6 +19,7 @@
     "docker:dev": "node scripts/docker-apps.mjs dev",
     "docker:prod": "node scripts/docker-apps.mjs prod",
     "docker:admin": "node scripts/compose.mjs admin",
+    "docker:demo-reset": "node scripts/compose.mjs demo-reset",
     "db:generate": "pnpm --filter @promebel/backend db:generate",
     "db:migrate": "node scripts/with-database-approval.mjs \"Generate migration files and apply development schema changes.\" -- pnpm --filter @promebel/backend db:migrate",
     "db:deploy": "node scripts/with-database-approval.mjs \"Apply committed migrations to the configured database.\" -- pnpm --filter @promebel/backend db:deploy",
