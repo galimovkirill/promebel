@@ -140,9 +140,11 @@ async function readOptions() {
         'Use an interactive terminal or set DEMO_ADMIN_EMAIL, DEMO_PASSWORD and DEMO_RESET_CONFIRM.',
       );
     }
-    email ??= (await prompt.question('Почта нового администра: '))
-      .trim()
-      .toLowerCase();
+    if (!email) {
+      email = (await prompt.question('Почта нового администра: '))
+        .trim()
+        .toLowerCase();
+    }
     if (!password) {
       process.stdout.write('Пароль всех демо-сотрудников (ввод скрыт): ');
       muted = true;
@@ -150,9 +152,11 @@ async function readOptions() {
       muted = false;
       process.stdout.write('\n');
     }
-    confirmation ??= await prompt.question(
-      `Введите «${CONFIRMATION}» для подтверждения: `,
-    );
+    if (!confirmation) {
+      confirmation = await prompt.question(
+        `Введите «${CONFIRMATION}» для подтверждения: `,
+      );
+    }
   } finally {
     prompt.close();
   }
