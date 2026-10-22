@@ -20,7 +20,9 @@ async function login(page: Page, email: string, password: string) {
   await page.getByLabel('Электронная почта', { exact: true }).fill(email);
   await page.getByLabel('Пароль', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Войти', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Выйти' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /Меню пользователя:/ }),
+  ).toBeVisible();
   const welcome = page.getByRole('dialog', {
     name: 'Добро пожаловать в «Промебель»',
   });
@@ -176,6 +178,7 @@ test('current order workflow and all five employee roles', async ({ page }) => {
   await assertOrderPermissions(page, 'admin', orderNumber, contractNumber);
 
   for (const role of employeeRoles) {
+    await page.getByRole('button', { name: /Меню пользователя:/ }).click();
     await page.getByRole('button', { name: 'Выйти', exact: true }).click();
     await expect(page).toHaveURL(/\/login$/);
     await login(page, accounts.get(role)!, employeePassword);

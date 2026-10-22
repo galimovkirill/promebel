@@ -1,5 +1,6 @@
 import { useGetIdentity, useLogout } from '@refinedev/core';
-import { Avatar, Button, Layout, Space, Tag, Typography } from 'antd';
+import { Avatar, Button, Layout, Popover, Tag, Typography } from 'antd';
+import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 import type { User } from '../api/types';
 import { ROLE_LABELS } from '../api/types';
@@ -19,9 +20,26 @@ export function Brand() {
   );
 }
 
+const userShortName = (user: User) => {
+  const initials = [user.firstName, user.middleName]
+    .filter((name): name is string => Boolean(name?.trim()))
+    .map((name) => `${name.trim().slice(0, 1).toLocaleUpperCase('ru-RU')}.`)
+    .join('');
+
+  return `${user.lastName.trim()} ${initials}`.trim() || user.name;
+};
+
 export function AppLayout() {
   const { data: user } = useGetIdentity<User>();
   const { mutate: logout, isPending } = useLogout();
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const shortName = user ? userShortName(user) : '';
+
+  const logoutUser = () => {
+    setUserMenuOpen(false);
+    logout();
+  };
+
   return (
     <Layout className="app-layout">
       <Layout.Header className="app-header">
@@ -69,24 +87,61 @@ export function AppLayout() {
             )}
           </nav>
         </div>
-        <Space className="user-menu" size="middle">
-          <Avatar style={{ background: '#e1eae5', color: '#174f46' }}>
-            {user?.name.slice(0, 1).toUpperCase()}
-          </Avatar>
-          <div className="user-details">
-            <Typography.Text strong>{user?.name}</Typography.Text>
-            {user && <Tag className="role-tag">{ROLE_LABELS[user.role]}</Tag>}
-          </div>
-          <ProductOnboarding user={user} />
-          <Button
-            onClick={() => logout()}
-            aria-label="Выйти"
-            aria-busy={isPending}
-            loading={isPending}
-          >
-            Выйти
-          </Button>
-        </Space>
+        <ProductOnboarding user={user}>
+          {(startOnboarding) =>
+            user && (
+              <div className="user-menu">
+                <Popover
+                  content={
+                    <div className="user-menu-popover">
+                      <Button
+                        type="text"
+                        onClick={() => {
+                          setUserMenuOpen(false);
+                          startOnboarding();
+                        }}
+                        aria-label="Пройти обучение"
+                      >
+                        Обучение
+                      </Button>
+                      <Button
+                        type="text"
+                        onClick={logoutUser}
+                        aria-label="Выйти"
+                        aria-busy={isPending}
+                        loading={isPending}
+                      >
+                        Выйти
+                      </Button>
+                    </div>
+                  }
+                  trigger="click"
+                  placement="bottomRight"
+                  open={userMenuOpen}
+                  onOpenChange={setUserMenuOpen}
+                >
+                  <button
+                    className="user-menu-trigger"
+                    type="button"
+                    aria-label={`Меню пользователя: ${shortName}`}
+                  >
+                    <Avatar style={{ background: '#e1eae5', color: '#174f46' }}>
+                      {user.lastName.slice(0, 1).toLocaleUpperCase('ru-RU')}
+                    </Avatar>
+                    <span className="user-details">
+                      <Typography.Text strong>{shortName}</Typography.Text>
+                      <Tag className="role-tag">{ROLE_LABELS[user.role]}</Tag>
+                    </span>
+                    <span
+                      className={`user-menu-chevron${userMenuOpen ? ' user-menu-chevron-open' : ''}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </Popover>
+              </div>
+            )
+          }
+        </ProductOnboarding>
       </Layout.Header>
       <Layout.Content className="app-content">
         <Outlet />

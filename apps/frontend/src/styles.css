@@ -119,6 +119,49 @@ a {
   align-items: flex-start;
   gap: 4px;
 }
+.user-menu-trigger {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 6px 8px;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.user-menu-trigger:hover,
+.user-menu-trigger:focus-visible {
+  background: #f5f6f3;
+}
+.user-menu-trigger:focus-visible {
+  outline: 2px solid #174f46;
+  outline-offset: 2px;
+}
+.user-menu-chevron {
+  width: 7px;
+  height: 7px;
+  margin: 0 3px 3px 1px;
+  border-right: 1.5px solid #62706b;
+  border-bottom: 1.5px solid #62706b;
+  transform: rotate(45deg);
+  transition: transform 160ms ease;
+}
+.user-menu-chevron-open {
+  margin-top: 4px;
+  margin-bottom: 0;
+  transform: rotate(225deg);
+}
+.user-menu-popover {
+  display: grid;
+  min-width: 160px;
+  gap: 4px;
+}
+.user-menu-popover .ant-btn {
+  justify-content: flex-start;
+  width: 100%;
+}
 .role-tag {
   margin: 0;
   font-size: 10px;
@@ -618,10 +661,7 @@ a {
   .app-content {
     padding: 28px 20px;
   }
-  .user-menu .ant-avatar {
-    display: none;
-  }
-  .user-menu > .ant-space-item:first-child {
+  .user-menu-trigger .ant-avatar {
     display: none;
   }
   .onboarding-welcome-actions .ant-btn {

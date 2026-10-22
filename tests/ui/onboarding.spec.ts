@@ -89,6 +89,7 @@ test('onboarding omits unavailable actions and can be restarted', async ({
     .poll(() => page.evaluate((key) => localStorage.getItem(key), progressKey))
     .toContain('skipped');
 
+  await page.getByRole('button', { name: /Меню пользователя:/ }).click();
   await page.getByRole('button', { name: 'Пройти обучение' }).click();
   await expect(
     page.getByText('Разделы системы', { exact: true }),

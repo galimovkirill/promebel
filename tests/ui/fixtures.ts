@@ -245,6 +245,12 @@ export const fixtureStatistics: Statistics = {
 
 export class MockCrm {
   role: Role = 'admin';
+  identity: Pick<User, 'name' | 'firstName' | 'lastName' | 'middleName'> = {
+    name: 'Тестовый сотрудник',
+    firstName: 'Сотрудник',
+    lastName: 'Тестовый',
+    middleName: null,
+  };
   settings: FactorySettings = {
     sellerLegalName: 'ООО «НАИМЕНОВАНИЕ ПРОДАВЦА»',
     sellerDirectorName: 'ФИО РУКОВОДИТЕЛЯ',
@@ -317,10 +323,7 @@ export const test = base.extend<{ api: MockCrm }>({
             });
           const user: User = {
             id: '1',
-            name: 'Тестовый сотрудник',
-            firstName: 'Сотрудник',
-            lastName: 'Тестовый',
-            middleName: null,
+            ...api.identity,
             email: 'employee@example.test',
             role: api.role,
             createdAt: fixtureOrder.createdAt,

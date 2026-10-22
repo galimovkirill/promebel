@@ -15,6 +15,46 @@ async function returnToTab(page: Page) {
   });
 }
 
+test('header displays surname and initials', async ({ page, api }, info) => {
+  api.identity = {
+    name: 'Галимов Кирилл Маратович',
+    firstName: 'Кирилл',
+    lastName: 'Галимов',
+    middleName: 'Маратович',
+  };
+
+  await page.goto('/orders');
+
+  await expect(page.getByText('Галимов К.М.', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Галимов Кирилл Маратович', { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Пройти обучение', exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Выйти', exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator('.user-menu-chevron')).toBeVisible();
+
+  await page
+    .getByRole('button', { name: 'Меню пользователя: Галимов К.М.' })
+    .click();
+
+  await expect(
+    page.getByRole('button', { name: 'Пройти обучение', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Выйти', exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('.user-menu-chevron-open')).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath('header-short-name.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+});
+
 for (const scenario of [
   {
     path: '/orders',

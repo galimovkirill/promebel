@@ -1,5 +1,6 @@
 import { Button, Modal, Tour, Typography } from 'antd';
 import type { TourProps } from 'antd';
+import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { User } from '../../api/types';
@@ -136,7 +137,13 @@ function createSteps(user: User): TourProps['steps'] {
   return steps;
 }
 
-export function ProductOnboarding({ user }: { user?: User }) {
+export function ProductOnboarding({
+  user,
+  children,
+}: {
+  user?: User;
+  children?: (start: () => void) => ReactNode;
+}) {
   const location = useLocation();
   const navigate = useNavigate();
   const initializedUserId = useRef<string | undefined>(undefined);
@@ -198,9 +205,13 @@ export function ProductOnboarding({ user }: { user?: User }) {
 
   return (
     <>
-      <Button type="text" onClick={start} aria-label="Пройти обучение">
-        Обучение
-      </Button>
+      {children ? (
+        children(start)
+      ) : (
+        <Button type="text" onClick={start} aria-label="Пройти обучение">
+          Обучение
+        </Button>
+      )}
       <Modal
         className="onboarding-welcome"
         title="Добро пожаловать в «Промебель»"
