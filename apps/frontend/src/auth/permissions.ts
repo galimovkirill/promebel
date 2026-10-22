@@ -32,7 +32,8 @@ export function canAccess(
       (['create', 'edit'].includes(action) && role === 'admin')
     );
   }
-  if (resource === 'statistics') return action === 'list';
+  if (resource === 'statistics')
+    return action === 'list' && ['admin', 'designer'].includes(role);
   return false;
 }
 
@@ -49,3 +50,6 @@ export const canCreatePayment = (role?: Role) =>
   role ? ['admin', 'designer'].includes(role) : false;
 
 export const canAdminister = (role?: Role) => role === 'admin';
+
+export const canViewStatistics = (role?: Role) =>
+  role ? canAccess(role, 'statistics', 'list') : false;

@@ -316,7 +316,7 @@ export class StatisticsService {
     return percent(current.minus(previous).times(100).dividedBy(previous));
   }
 
-  async get(query: StatisticsQueryDto) {
+  async get(query: StatisticsQueryDto, creatorScopeId?: string) {
     if (Boolean(query.dateFrom) !== Boolean(query.dateTo))
       throw new BadRequestException(
         'Statistics period must include both dates.',
@@ -367,6 +367,7 @@ export class StatisticsService {
         orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
       }),
       this.prisma.user.findMany({
+        ...(creatorScopeId ? { where: { id: BigInt(creatorScopeId) } } : {}),
         select: { id: true, name: true },
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
       }),

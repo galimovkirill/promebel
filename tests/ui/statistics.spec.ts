@@ -90,8 +90,15 @@ test('statistics supports an empty period for all-time data', async ({
 
   await expect(page.getByRole('button', { name: 'Сегодня' })).toBeVisible();
   await page.getByRole('button', { name: '7 дней' }).click();
-  await expect(page).toHaveURL(/dateFrom=2026-10-15/);
-  await expect(page).toHaveURL(/dateTo=2026-10-21/);
+  await expect(page).toHaveURL(/dateFrom=\d{4}-\d{2}-\d{2}/);
+  const quickPeriodUrl = new URL(page.url());
+  const quickPeriodFrom = quickPeriodUrl.searchParams.get('dateFrom');
+  const quickPeriodTo = quickPeriodUrl.searchParams.get('dateTo');
+  expect(quickPeriodFrom).not.toBeNull();
+  expect(quickPeriodTo).not.toBeNull();
+  expect(
+    (Date.parse(quickPeriodTo!) - Date.parse(quickPeriodFrom!)) / 86_400_000,
+  ).toBe(6);
   await page.locator('.ant-picker-clear').click();
   await page.getByRole('button', { name: 'Применить' }).click();
 
@@ -107,13 +114,7 @@ test('statistics supports an empty period for all-time data', async ({
   });
 });
 
-for (const role of [
-  'admin',
-  'designer',
-  'technologist',
-  'senior_technologist',
-  'claims_manager',
-] as Role[]) {
+for (const role of ['admin', 'designer'] as Role[]) {
   test(`${role} can open statistics`, async ({ page, api }) => {
     api.role = role;
     await page.goto('/statistics?dateFrom=2026-10-01&dateTo=2026-10-21');
@@ -123,6 +124,54 @@ for (const role of [
     await expect(
       page.getByRole('heading', { name: 'Статистика', exact: true }),
     ).toBeVisible();
+  });
+}
+
+test('designer statistics is always limited to the current user', async ({
+  page,
+  api,
+}, testInfo) => {
+  api.role = 'designer';
+  await page.goto(
+    '/statistics?dateFrom=2026-10-01&dateTo=2026-10-21&createdById=999',
+  );
+
+  await expect(page).toHaveURL(/createdById=1/);
+  const creator = page.getByRole('combobox', {
+    name: 'Создатель заказа',
+    exact: true,
+  });
+  await expect(creator).toBeDisabled();
+  await expect(
+    creator.locator(
+      'xpath=../../span[contains(@class, "ant-select-selection-item")]',
+    ),
+  ).toHaveText('Тестовый сотрудник');
+  await expect
+    .poll(() => api.statisticsQueries.at(-1))
+    .toContain('createdById=1');
+
+  await page.getByRole('button', { name: 'Сбросить' }).click();
+  await expect(page).toHaveURL(/createdById=1/);
+  await page.screenshot({
+    path: testInfo.outputPath('statistics-designer.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+});
+
+for (const role of [
+  'technologist',
+  'senior_technologist',
+  'claims_manager',
+] as Role[]) {
+  test(`${role} cannot open statistics`, async ({ page, api }) => {
+    api.role = role;
+    await page.goto('/statistics');
+    await expect(page).toHaveURL(/\/orders$/);
+    await expect(
+      page.getByRole('link', { name: 'Статистика', exact: true }),
+    ).toHaveCount(0);
   });
 }
 

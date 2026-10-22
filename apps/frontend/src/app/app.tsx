@@ -13,7 +13,7 @@ import { dataProvider } from '../api/data-provider';
 import { accessControlProvider, authProvider } from '../auth/providers';
 import { AppLayout } from './layout';
 import { queryClient } from '../api/query-client';
-import { canAdminister } from '../auth/permissions';
+import { canAdminister, canViewStatistics } from '../auth/permissions';
 
 dayjs.locale('ru');
 
@@ -94,6 +94,16 @@ function AdminOnly({ children }: { children: ReactNode }) {
   );
 }
 
+function StatisticsOnly({ children }: { children: ReactNode }) {
+  const { data: user, isLoading } = useGetIdentity<User>();
+  if (isLoading || !user) return <Loading />;
+  return canViewStatistics(user.role) ? (
+    children
+  ) : (
+    <Navigate to="/orders" replace />
+  );
+}
+
 function RefineApp() {
   const notifications = useNotificationProvider();
   return (
@@ -136,7 +146,14 @@ function RefineApp() {
           <Route element={<ProtectedRoute />}>
             <Route index element={<HomeRedirect />} />
             <Route path="/orders" element={<OrdersPage />} />
-            <Route path="/statistics" element={<StatisticsPage />} />
+            <Route
+              path="/statistics"
+              element={
+                <StatisticsOnly>
+                  <StatisticsPage />
+                </StatisticsOnly>
+              }
+            />
             <Route path="/clients" element={<ClientsPage />} />
             <Route
               path="/users"

@@ -3,7 +3,7 @@ import { Avatar, Button, Layout, Space, Tag, Typography } from 'antd';
 import { Link, NavLink, Outlet } from 'react-router';
 import type { User } from '../api/types';
 import { ROLE_LABELS } from '../api/types';
-import { canAdminister } from '../auth/permissions';
+import { canAdminister, canViewStatistics } from '../auth/permissions';
 
 export function Brand() {
   return (
@@ -30,9 +30,11 @@ export function AppLayout() {
             <NavLink className="nav-link" to="/orders">
               Заказы
             </NavLink>
-            <NavLink className="nav-link" to="/statistics">
-              Статистика
-            </NavLink>
+            {canViewStatistics(user?.role) && (
+              <NavLink className="nav-link" to="/statistics">
+                Статистика
+              </NavLink>
+            )}
             <NavLink className="nav-link" to="/clients">
               Клиенты
             </NavLink>

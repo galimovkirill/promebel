@@ -1,3 +1,4 @@
+import { useGetIdentity } from '@refinedev/core';
 import { useQuery } from '@tanstack/react-query';
 import {
   Alert,
@@ -12,7 +13,7 @@ import {
   Typography,
 } from 'antd';
 import type { Dayjs } from 'dayjs';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../../api/client';
 import { queryKeys } from '../../api/query-keys';
@@ -20,6 +21,7 @@ import type {
   Statistics,
   StatisticsBreakdown,
   StatisticsOrderBalance,
+  User,
 } from '../../api/types';
 import { formatOrderDate, currentOrderDate } from '../orders/order-date';
 import { rubleFormatter } from '../orders/money';
@@ -161,31 +163,37 @@ function BreakdownTable({
 }
 
 export function StatisticsPage() {
+  const { data: user } = useGetIdentity<User>();
   const [searchParams, setSearchParams] = useSearchParams();
+  const designerId = user?.role === 'designer' ? user.id : undefined;
   const today = currentOrderDate();
   const dateFrom = searchParams.get('dateFrom');
   const dateTo = searchParams.get('dateTo');
+  useEffect(() => {
+    if (!designerId || searchParams.get('createdById') === designerId) return;
+    const next = new URLSearchParams(searchParams);
+    next.set('createdById', designerId);
+    setSearchParams(next, { replace: true });
+  }, [designerId, searchParams, setSearchParams]);
   const requestParams = useMemo(() => {
     const next = new URLSearchParams();
     if (dateFrom && dateTo) {
       next.set('dateFrom', dateFrom);
       next.set('dateTo', dateTo);
     }
-    for (const key of [
-      'showroomId',
-      'createdById',
-      'customerType',
-      'paymentScheme',
-    ]) {
+    for (const key of ['showroomId', 'customerType', 'paymentScheme']) {
       const value = searchParams.get(key);
       if (value) next.set(key, value);
     }
+    const createdById = designerId ?? searchParams.get('createdById');
+    if (createdById) next.set('createdById', createdById);
     return next;
-  }, [dateFrom, dateTo, searchParams]);
+  }, [dateFrom, dateTo, designerId, searchParams]);
   const report = useQuery({
     queryKey: queryKeys.statistics(requestParams.toString()),
     queryFn: () => api<Statistics>(`/statistics?${requestParams.toString()}`),
     retry: false,
+    enabled: Boolean(user),
     staleTime: 30_000,
     placeholderData: (previous) => previous,
   });
@@ -198,7 +206,7 @@ export function StatisticsPage() {
           ]
         : undefined,
     showroomId: searchParams.get('showroomId') ?? undefined,
-    createdById: searchParams.get('createdById') ?? undefined,
+    createdById: designerId ?? searchParams.get('createdById') ?? undefined,
     customerType: searchParams.get('customerType') ?? undefined,
     paymentScheme: searchParams.get('paymentScheme') ?? undefined,
   };
@@ -236,12 +244,13 @@ export function StatisticsPage() {
           }
           for (const key of [
             'showroomId',
-            'createdById',
             'customerType',
             'paymentScheme',
           ] as const) {
             if (values[key]) next.set(key, values[key]!);
           }
+          const createdById = designerId ?? values.createdById;
+          if (createdById) next.set('createdById', createdById);
           setSearchParams(next);
         }}
       >
@@ -292,14 +301,15 @@ export function StatisticsPage() {
           </Form.Item>
           <Form.Item name="createdById" label="Создатель заказа">
             <Select
-              allowClear
+              allowClear={!designerId}
+              disabled={Boolean(designerId)}
               showSearch
               optionFilterProp="label"
               placeholder="Все сотрудники"
-              options={(data?.filters.creators ?? []).map((item) => ({
-                value: item.id,
-                label: item.label,
-              }))}
+              options={(designerId && user
+                ? [{ id: user.id, label: user.name }]
+                : (data?.filters.creators ?? [])
+              ).map((item) => ({ value: item.id, label: item.label }))}
             />
           </Form.Item>
           <Form.Item name="customerType" label="Тип клиента">
@@ -324,7 +334,13 @@ export function StatisticsPage() {
           </Form.Item>
         </div>
         <div className="statistics-filter-actions">
-          <Button onClick={() => setSearchParams({})}>Сбросить</Button>
+          <Button
+            onClick={() =>
+              setSearchParams(designerId ? { createdById: designerId } : {})
+            }
+          >
+            Сбросить
+          </Button>
           <Button type="primary" htmlType="submit" loading={report.isFetching}>
             Применить
           </Button>

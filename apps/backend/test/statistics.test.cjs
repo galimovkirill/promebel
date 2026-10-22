@@ -17,7 +17,7 @@ const {
 const { Prisma } = require('../dist/generated/prisma/client');
 const { PrismaService } = require('../dist/prisma/prisma.service');
 
-test('statistics is readable by every employee and reconciles contracts, receipts and refunds', async () => {
+test('statistics is restricted by role, scopes designers and reconciles totals', async () => {
   const roles = [
     'admin',
     'designer',
@@ -41,7 +41,7 @@ test('statistics is readable by every employee and reconciles contracts, receipt
       code: 'MSK-01',
       name: 'Салон',
     },
-    createdBy: { id: 1n, name: 'Сотрудник 1' },
+    createdBy: { id: 2n, name: 'Сотрудник 2' },
     customer: {
       type: 'individual',
       firstName: 'Анна',
@@ -90,11 +90,19 @@ test('statistics is readable by every employee and reconciles contracts, receipt
       },
     },
   ];
+  const orderWheres = [];
+  const paymentWheres = [];
+  const creatorWheres = [];
   const prisma = {
     user: {
       findUnique: async ({ where }) =>
         users.find((user) => user.id === where.id) ?? null,
-      findMany: async () => users.map(({ id, name }) => ({ id, name })),
+      findMany: async ({ where } = {}) => {
+        creatorWheres.push(where);
+        return users
+          .filter((user) => !where?.id || user.id === where.id)
+          .map(({ id, name }) => ({ id, name }));
+      },
     },
     showroom: {
       findMany: async () => [
@@ -106,18 +114,29 @@ test('statistics is readable by every employee and reconciles contracts, receipt
       ],
     },
     order: {
-      findMany: async ({ where }) =>
-        !where.orderDate ||
-        where.orderDate.gte >= new Date('2026-10-01T00:00:00Z')
+      findMany: async ({ where }) => {
+        orderWheres.push(where);
+        if (where.createdById && where.createdById !== order.createdBy.id)
+          return [];
+        return !where.orderDate ||
+          where.orderDate.gte >= new Date('2026-10-01T00:00:00Z')
           ? [order]
-          : [],
+          : [];
+      },
     },
     contractPayment: {
-      findMany: async ({ where }) =>
-        !where.receivedAt ||
-        where.receivedAt.gte >= new Date('2026-09-30T00:00:00Z')
+      findMany: async ({ where }) => {
+        paymentWheres.push(where);
+        if (
+          where.contract.order.createdById &&
+          where.contract.order.createdById !== order.createdBy.id
+        )
+          return [];
+        return !where.receivedAt ||
+          where.receivedAt.gte >= new Date('2026-09-30T00:00:00Z')
           ? currentPaymentRows
-          : [],
+          : [];
+      },
     },
   };
   class TestModule {}
@@ -142,7 +161,7 @@ test('statistics is readable by every employee and reconciles contracts, receipt
     await request(server)
       .get('/api/v1/statistics?dateFrom=2026-10-01&dateTo=2026-10-21')
       .expect(401);
-    for (let index = 0; index < roles.length; index++) {
+    for (let index = 0; index < 2; index++) {
       const result = await request(server)
         .get('/api/v1/statistics?dateFrom=2026-10-01&dateTo=2026-10-21')
         .set('x-test-user', String(index + 1))
@@ -159,6 +178,19 @@ test('statistics is readable by every employee and reconciles contracts, receipt
       assert.equal(result.body.cashFlow.byRecipient[0].label, 'Сотрудник 1');
       assert.equal(result.body.largestBalances[0].customer, 'Иванова Анна');
       assert.equal(result.body.trend.length, 21);
+    }
+    assert.ok(orderWheres.slice(-2).every((where) => where.createdById === 2n));
+    assert.ok(
+      paymentWheres
+        .slice(-2)
+        .every((where) => where.contract.order.createdById === 2n),
+    );
+    assert.deepEqual(creatorWheres.at(-1), { id: 2n });
+    for (let index = 2; index < roles.length; index++) {
+      await request(server)
+        .get('/api/v1/statistics')
+        .set('x-test-user', String(index + 1))
+        .expect(403);
     }
     const allTime = await request(server)
       .get('/api/v1/statistics')
