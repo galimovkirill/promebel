@@ -183,17 +183,42 @@ export function UsersPage() {
           disabled={mutation.isPending}
         >
           <Form.Item
-            name="name"
-            label="ФИО"
+            name="lastName"
+            label="Фамилия"
             rules={[
-              { required: true, whitespace: true, message: 'Введите ФИО.' },
+              { required: true, whitespace: true, message: 'Введите фамилию.' },
               {
                 max: 255,
-                message: 'ФИО должно содержать не более 255 символов.',
+                message: 'Фамилия должна содержать не более 255 символов.',
               },
             ]}
           >
-            <Input autoComplete="off" maxLength={255} />
+            <Input autoComplete="family-name" maxLength={255} />
+          </Form.Item>
+          <Form.Item
+            name="firstName"
+            label="Имя"
+            rules={[
+              { required: true, whitespace: true, message: 'Введите имя.' },
+              {
+                max: 255,
+                message: 'Имя должно содержать не более 255 символов.',
+              },
+            ]}
+          >
+            <Input autoComplete="given-name" maxLength={255} />
+          </Form.Item>
+          <Form.Item
+            name="middleName"
+            label="Отчество"
+            rules={[
+              {
+                max: 255,
+                message: 'Отчество должно содержать не более 255 символов.',
+              },
+            ]}
+          >
+            <Input autoComplete="additional-name" maxLength={255} />
           </Form.Item>
           <Form.Item
             name="email"

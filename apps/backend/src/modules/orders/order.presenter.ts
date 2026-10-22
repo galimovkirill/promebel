@@ -4,6 +4,7 @@ import {
   CUSTOMER_SELECT,
   publicCustomer,
 } from '../customers/customers.service';
+import { USER_NAME_SELECT, userDisplayName } from '../../common/user-name';
 
 const CONTRACT_INCLUDE = {
   mattressDetails: true,
@@ -28,7 +29,7 @@ export const ORDER_INCLUDE = {
   showroom: {
     select: { id: true, code: true, name: true, address: true, isActive: true },
   },
-  createdBy: { select: { id: true, name: true, role: true } },
+  createdBy: { select: { id: true, ...USER_NAME_SELECT, role: true } },
   contracts: {
     include: CONTRACT_INCLUDE,
     orderBy: [{ kind: 'asc' }, { sequence: 'asc' }],
@@ -128,7 +129,7 @@ export function publicOrder(order: StoredOrder) {
     showroom: order.showroom,
     createdBy: {
       id: order.createdBy.id.toString(),
-      name: order.createdBy.name,
+      name: userDisplayName(order.createdBy),
       role: order.createdBy.role,
     },
     address: order.address,

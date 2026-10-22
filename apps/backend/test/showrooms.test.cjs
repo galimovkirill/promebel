@@ -33,7 +33,8 @@ test('showroom reads are authenticated and management is admin-only', async () =
     for (const role of ['admin', 'designer']) {
       const user = await prisma.user.create({
         data: {
-          name: `Сотрудник ${role} ${suffix}`,
+          firstName: role,
+          lastName: `Сотрудник-${suffix}`,
           email: `${role}-${suffix}@showrooms.test`,
           role,
           passwordHash: await hash(password, 4),

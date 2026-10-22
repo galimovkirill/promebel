@@ -52,7 +52,8 @@ test('factory settings: singleton, admin permissions, precise percentages and co
     ]) {
       const user = await prisma.user.create({
         data: {
-          name: `Настройки ${role}`,
+          firstName: role,
+          lastName: 'Настройки',
           email: `${role}-${suffix}@settings.test`,
           role,
           passwordHash: await hash(password, 4),

@@ -19,6 +19,7 @@ import type {
   RenameAttachmentDto,
   UploadAttachmentDto,
 } from './attachments.dto';
+import { USER_NAME_SELECT, userDisplayName } from '../../common/user-name';
 
 export const ATTACHMENT_MAX_BYTES = 50 * 1024 * 1024;
 
@@ -37,7 +38,7 @@ const ATTACHMENT_SELECT = {
   mediaType: true,
   sizeBytes: true,
   createdAt: true,
-  uploadedBy: { select: { id: true, name: true } },
+  uploadedBy: { select: { id: true, ...USER_NAME_SELECT } },
 } as const;
 
 function publicAttachment(attachment: {
@@ -48,7 +49,7 @@ function publicAttachment(attachment: {
   mediaType: string | null;
   sizeBytes: bigint;
   createdAt: Date;
-  uploadedBy: { id: bigint; name: string };
+  uploadedBy: { id: bigint } & Parameters<typeof userDisplayName>[0];
 }) {
   return {
     ...attachment,
@@ -56,7 +57,7 @@ function publicAttachment(attachment: {
     createdAt: attachment.createdAt.toISOString(),
     uploadedBy: {
       id: attachment.uploadedBy.id.toString(),
-      name: attachment.uploadedBy.name,
+      name: userDisplayName(attachment.uploadedBy),
     },
   };
 }

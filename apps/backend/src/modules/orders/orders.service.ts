@@ -8,6 +8,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { PrismaService } from '../../prisma/prisma.service';
+import { USER_NAME_SELECT, userDisplayName } from '../../common/user-name';
 import { Prisma } from '../../generated/prisma/client';
 import { runSerializableTransaction } from '../../common/prisma-transaction';
 import { paymentTotal } from '../../common/payment-total';
@@ -213,15 +214,15 @@ export class OrdersService {
       }),
       this.prisma.user.findMany({
         where: { createdOrders: { some: {} } },
-        select: { id: true, name: true },
-        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        select: { id: true, ...USER_NAME_SELECT },
+        orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }],
       }),
     ]);
     return {
       showrooms,
       creators: creators.map((creator) => ({
         id: creator.id.toString(),
-        name: creator.name,
+        name: userDisplayName(creator),
       })),
     };
   }

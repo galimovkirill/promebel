@@ -37,7 +37,8 @@ test('authenticated employees upload, list, rename and download order attachment
     for (const role of ['admin', 'technologist']) {
       users[role] = await prisma.user.create({
         data: {
-          name: `Сотрудник ${role} ${suffix}`,
+          firstName: role,
+          lastName: `Сотрудник-${suffix}`,
           email: `${role}-${suffix}@attachments.test`,
           role,
           passwordHash: await hash(password, 4),
@@ -88,7 +89,7 @@ test('authenticated employees upload, list, rename and download order attachment
     assert.equal(uploaded.body.sizeBytes, '19');
     assert.deepEqual(uploaded.body.uploadedBy, {
       id: users.technologist.id.toString(),
-      name: users.technologist.name,
+      name: `${users.technologist.lastName} ${users.technologist.firstName}`,
     });
 
     const stored = await prisma.orderAttachment.findUniqueOrThrow({

@@ -32,7 +32,8 @@ test('email/password authentication and admin-only user management', async (t) =
   const newAdminEmail = `second-admin-${suffix}@example.test`;
   await prisma.user.create({
     data: {
-      name: 'Initial Admin',
+      firstName: 'Администратор',
+      lastName: 'Начальный',
       email: adminEmail,
       role: 'admin',
       passwordHash: await hash(password, 12),
@@ -61,7 +62,8 @@ test('email/password authentication and admin-only user management', async (t) =
           .post('/api/v1/users')
           .set('X-CSRF-Token', token)
           .send({
-            name: 'Intruder',
+            firstName: 'Нарушитель',
+            lastName: 'Тестовый',
             email: designerEmail,
             password,
             role: 'admin',
@@ -113,7 +115,10 @@ test('email/password authentication and admin-only user management', async (t) =
         assert.deepEqual(Object.keys(response.body.user).sort(), [
           'createdAt',
           'email',
+          'firstName',
           'id',
+          'lastName',
+          'middleName',
           'name',
           'role',
         ]);
@@ -126,7 +131,8 @@ test('email/password authentication and admin-only user management', async (t) =
       'mutations reject missing CSRF tokens and foreign origins',
       async () => {
         const input = {
-          name: 'Designer',
+          firstName: 'Дизайнер',
+          lastName: 'Тестовый',
           email: designerEmail,
           password,
           role: 'designer',
@@ -147,13 +153,18 @@ test('email/password authentication and admin-only user management', async (t) =
           .post('/api/v1/users')
           .set('X-CSRF-Token', adminToken)
           .send({
-            name: '  New Designer  ',
+            firstName: '  Новый  ',
+            lastName: '  Дизайнер  ',
+            middleName: '  Тестович  ',
             email: ` ${designerEmail.toUpperCase()} `,
             password,
             role: 'designer',
           })
           .expect(201);
-        assert.equal(response.body.name, 'New Designer');
+        assert.equal(response.body.name, 'Дизайнер Новый Тестович');
+        assert.equal(response.body.firstName, 'Новый');
+        assert.equal(response.body.lastName, 'Дизайнер');
+        assert.equal(response.body.middleName, 'Тестович');
         assert.equal(response.body.email, designerEmail);
         assert.equal(response.body.role, 'designer');
         assert.equal(response.body.passwordHash, undefined);
@@ -182,7 +193,8 @@ test('email/password authentication and admin-only user management', async (t) =
           .post('/api/v1/users')
           .set('X-CSRF-Token', designerToken)
           .send({
-            name: 'Escalated',
+            firstName: 'Повышенный',
+            lastName: 'Доступ',
             email: newAdminEmail,
             password,
             role: 'admin',
@@ -198,7 +210,13 @@ test('email/password authentication and admin-only user management', async (t) =
           const response = await admin
             .post('/api/v1/users')
             .set('X-CSRF-Token', adminToken)
-            .send({ name: 'Новый сотрудник', email, password, role })
+            .send({
+              firstName: 'Новый',
+              lastName: 'Сотрудник',
+              email,
+              password,
+              role,
+            })
             .expect(201);
           assert.equal(response.body.role, role);
           assert.equal(response.body.passwordHash, undefined);
@@ -218,7 +236,8 @@ test('email/password authentication and admin-only user management', async (t) =
       'validation rejects unsupported roles, extra fields and invalid passwords',
       async () => {
         const input = {
-          name: 'New user',
+          firstName: 'Новый',
+          lastName: 'Пользователь',
           email: newAdminEmail,
           password,
           role: 'admin',
@@ -227,7 +246,9 @@ test('email/password authentication and admin-only user management', async (t) =
           { role: 'sales' },
           { password: 'short' },
           { password: '🔑'.repeat(30) },
-          { name: '   ' },
+          { firstName: '   ' },
+          { lastName: '   ' },
+          { name: 'Лишнее поле' },
           { email: 'not-an-email' },
           { passwordHash: 'forged' },
         ]) {
@@ -252,7 +273,8 @@ test('email/password authentication and admin-only user management', async (t) =
           .post('/api/v1/users')
           .set('X-CSRF-Token', adminToken)
           .send({
-            name: 'Duplicate',
+            firstName: 'Повторный',
+            lastName: 'Пользователь',
             email: designerEmail.toUpperCase(),
             password,
             role: 'admin',
@@ -262,7 +284,8 @@ test('email/password authentication and admin-only user management', async (t) =
           .post('/api/v1/users')
           .set('X-CSRF-Token', adminToken)
           .send({
-            name: 'Second Admin',
+            firstName: 'Второй',
+            lastName: 'Администратор',
             email: newAdminEmail,
             password,
             role: 'admin',
@@ -292,7 +315,10 @@ test('email/password authentication and admin-only user management', async (t) =
         assert.deepEqual(Object.keys(response.body.data[0]).sort(), [
           'createdAt',
           'email',
+          'firstName',
           'id',
+          'lastName',
+          'middleName',
           'name',
           'role',
         ]);

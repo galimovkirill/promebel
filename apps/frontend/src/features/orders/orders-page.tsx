@@ -520,6 +520,7 @@ export function OrdersPage() {
           <Button
             type="primary"
             size="large"
+            data-onboarding="create-order"
             onClick={() => {
               setEditing(undefined);
               setSelectedCustomer(undefined);
@@ -555,41 +556,45 @@ export function OrdersPage() {
           }
         />
       )}
-      <OrdersFilters
-        filters={filters}
-        loading={tableQuery.isFetching}
-        onChange={(nextFilters) => {
-          setCurrentPage(1);
-          setFilters(nextFilters, 'replace');
-        }}
-      />
-      <OrdersTable
-        orders={result.data}
-        total={result.total ?? 0}
-        currentPage={currentPage}
-        pageSize={pageSize}
-        loading={tableQuery.isLoading}
-        loadFailed={tableQuery.isError}
-        canCreate={canCreate}
-        canDelete={canDeleteOrder(user?.role)}
-        generatingContractId={generatingContractId}
-        onPageChange={(page, size) => {
-          setCurrentPage(size === pageSize ? page : 1);
-          setPageSize(size);
-        }}
-        onEdit={openEdit}
-        onOpenPayments={setPaymentOrder}
-        onDownloadContract={(contract) =>
-          void downloadOrGenerateContract(contract)
-        }
-        onDownloadMandatoryContract={(contract) =>
-          void downloadOrGenerateMandatoryContract(contract)
-        }
-        onDelete={(order) => {
-          setDeleteError(undefined);
-          setDeleteTarget(order);
-        }}
-      />
+      <div data-onboarding="order-filters">
+        <OrdersFilters
+          filters={filters}
+          loading={tableQuery.isFetching}
+          onChange={(nextFilters) => {
+            setCurrentPage(1);
+            setFilters(nextFilters, 'replace');
+          }}
+        />
+      </div>
+      <div data-onboarding="orders-table">
+        <OrdersTable
+          orders={result.data}
+          total={result.total ?? 0}
+          currentPage={currentPage}
+          pageSize={pageSize}
+          loading={tableQuery.isLoading}
+          loadFailed={tableQuery.isError}
+          canCreate={canCreate}
+          canDelete={canDeleteOrder(user?.role)}
+          generatingContractId={generatingContractId}
+          onPageChange={(page, size) => {
+            setCurrentPage(size === pageSize ? page : 1);
+            setPageSize(size);
+          }}
+          onEdit={openEdit}
+          onOpenPayments={setPaymentOrder}
+          onDownloadContract={(contract) =>
+            void downloadOrGenerateContract(contract)
+          }
+          onDownloadMandatoryContract={(contract) =>
+            void downloadOrGenerateMandatoryContract(contract)
+          }
+          onDelete={(order) => {
+            setDeleteError(undefined);
+            setDeleteTarget(order);
+          }}
+        />
+      </div>
       <Modal
         title={editing ? 'Редактировать заказ' : 'Создать заказ'}
         open={open}

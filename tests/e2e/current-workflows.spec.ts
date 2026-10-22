@@ -21,6 +21,12 @@ async function login(page: Page, email: string, password: string) {
   await page.getByLabel('Пароль', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Войти', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Выйти' })).toBeVisible();
+  const welcome = page.getByRole('dialog', {
+    name: 'Добро пожаловать в «Промебель»',
+  });
+  await welcome.waitFor({ state: 'visible', timeout: 2_000 }).catch(() => {});
+  if (await welcome.isVisible())
+    await welcome.getByRole('button', { name: 'Пропустить' }).click();
 }
 
 async function csrfToken(page: Page) {
@@ -109,7 +115,8 @@ test('current order workflow and all five employee roles', async ({ page }) => {
     const email = `${role}-${suffix}@example.test`;
     accounts.set(role, email);
     await post(page, '/api/v1/users', token, {
-      name: `Тестовый сотрудник ${roleLabels[role]}`,
+      firstName: 'Сотрудник',
+      lastName: `Тестовый ${roleLabels[role]}`,
       email,
       password: employeePassword,
       role,

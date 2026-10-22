@@ -96,12 +96,14 @@ test('employees manage orders; only administrators may delete', async (t) => {
     for (const role of roles) {
       users[role] = await prisma.user.create({
         data: {
-          name: `Сотрудник ${role} ${suffix}`,
+          firstName: role,
+          lastName: `Сотрудник-${suffix}`,
           email: `${role}-${suffix}@orders.test`,
           role,
           passwordHash: await hash(password, 4),
         },
       });
+      users[role].name = `${users[role].lastName} ${users[role].firstName}`;
       agents[role] = request.agent(server);
       const csrf = (await agents[role].get('/api/v1/auth/csrf')).body.csrfToken;
       const login = await agents[role]
@@ -149,7 +151,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
           .post('/api/v1/users')
           .set('X-CSRF-Token', agents.technologist.token)
           .send({
-            name: 'Intruder',
+            firstName: 'Нарушитель',
+            lastName: 'Тестовый',
             email: 'intruder@orders.test',
             password,
             role: 'admin',
@@ -803,7 +806,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
             .post('/api/v1/users')
             .set('X-CSRF-Token', agents[role].token)
             .send({
-              name: 'Попытка',
+              firstName: 'Попытка',
+              lastName: 'Запрещённая',
               email: `attempt-${role}-${suffix}@orders.test`,
               password,
               role: 'admin',

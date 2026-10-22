@@ -9,10 +9,11 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { isRole } from '../../common/roles';
 import { hash } from 'bcryptjs';
 import type { CreateUserDto, ListUsersDto, UserDto } from './users.dto';
+import { USER_NAME_SELECT, userDisplayName } from '../../common/user-name';
 
 export const PUBLIC_USER_SELECT = {
   id: true,
-  name: true,
+  ...USER_NAME_SELECT,
   email: true,
   role: true,
   createdAt: true,
@@ -24,7 +25,10 @@ export function publicUser(user: PublicUser): UserDto {
     throw new ForbiddenException('This role is not enabled.');
   return {
     id: user.id.toString(),
-    name: user.name,
+    name: userDisplayName(user),
+    firstName: user.firstName,
+    lastName: user.lastName,
+    middleName: user.middleName,
     email: user.email,
     role: user.role,
     createdAt: user.createdAt.toISOString(),
@@ -58,7 +62,9 @@ export class UsersService {
     try {
       const user = await this.prisma.user.create({
         data: {
-          name: input.name,
+          firstName: input.firstName,
+          lastName: input.lastName,
+          middleName: input.middleName ?? null,
           email: input.email,
           passwordHash,
           role: input.role,
@@ -71,7 +77,9 @@ export class UsersService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
-        throw new ConflictException('A user with this email already exists.');
+        throw new ConflictException(
+          'Пользователь с такой почтой уже существует.',
+        );
       }
       throw error;
     }

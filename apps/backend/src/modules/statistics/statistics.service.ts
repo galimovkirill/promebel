@@ -2,6 +2,7 @@ import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { StatisticsQueryDto } from './statistics.dto';
+import { USER_NAME_SELECT, userDisplayName } from '../../common/user-name';
 
 const ZERO = new Prisma.Decimal(0);
 const MOSCOW_OFFSET = '+03:00';
@@ -101,7 +102,7 @@ export class StatisticsService {
         number: true,
         orderDate: true,
         showroom: { select: { id: true, code: true, name: true } },
-        createdBy: { select: { id: true, name: true } },
+        createdBy: { select: { id: true, ...USER_NAME_SELECT } },
         customer: {
           select: {
             type: true,
@@ -189,12 +190,12 @@ export class StatisticsService {
         receivedAt: true,
         method: true,
         purpose: true,
-        recordedBy: { select: { id: true, name: true } },
+        recordedBy: { select: { id: true, ...USER_NAME_SELECT } },
         reverses: {
           select: {
             method: true,
             purpose: true,
-            recordedBy: { select: { id: true, name: true } },
+            recordedBy: { select: { id: true, ...USER_NAME_SELECT } },
           },
         },
       },
@@ -249,7 +250,7 @@ export class StatisticsService {
       add(
         recipient,
         attributedPayment.recordedBy.id.toString(),
-        attributedPayment.recordedBy.name,
+        userDisplayName(attributedPayment.recordedBy),
         signed,
       );
     }
@@ -368,8 +369,8 @@ export class StatisticsService {
       }),
       this.prisma.user.findMany({
         ...(creatorScopeId ? { where: { id: BigInt(creatorScopeId) } } : {}),
-        select: { id: true, name: true },
-        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        select: { id: true, ...USER_NAME_SELECT },
+        orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }],
       }),
     ]);
     const summary = this.summarizeOrders(orders);
@@ -523,7 +524,7 @@ export class StatisticsService {
       })),
       byCreator: this.breakdown(orders, summary.totalAmount, (order) => ({
         key: order.createdBy.id.toString(),
-        label: order.createdBy.name,
+        label: userDisplayName(order.createdBy),
       })),
       largestBalances: balances,
       filters: {
@@ -533,7 +534,7 @@ export class StatisticsService {
         })),
         creators: creators.map((creator) => ({
           id: creator.id.toString(),
-          label: creator.name,
+          label: userDisplayName(creator),
         })),
       },
     };

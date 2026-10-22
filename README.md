@@ -79,7 +79,7 @@ pnpm dev
 
 `env:setup` creates a private, gitignored `.env` file with a random session secret and the development Compose database settings. It never overwrites an existing file. The separate `compose.dev.yaml` runs only PostgreSQL while the apps run locally with hot reload. For an existing PostgreSQL server, adjust `DATABASE_URL` in `.env` and skip the Docker step. If port 5432 is already occupied, change the development Compose port mapping and connection URL accordingly.
 
-`admin:create` asks for the initial admin's email, name and password; password entry is hidden. It refuses to run if an admin already exists. Additional users are created through the admin page. For noninteractive bootstrap, provide `ADMIN_EMAIL`, `ADMIN_NAME` and `ADMIN_PASSWORD` through the process environment or a secret manager; there are no built-in account credentials.
+`admin:create` asks for the initial admin's email, last name, first name, optional middle name and password; password entry is hidden. It refuses to run if an admin already exists. Additional users are created through the admin page. For noninteractive bootstrap, provide `ADMIN_EMAIL`, `ADMIN_FIRST_NAME`, `ADMIN_LAST_NAME` and `ADMIN_PASSWORD` through the process environment or a secret manager; `ADMIN_MIDDLE_NAME` is optional. There are no built-in account credentials.
 
 Open **http://localhost:5173** and sign in. The backend listens on `127.0.0.1:3000`; Vite proxies `/api` requests. Development API documentation is at **http://localhost:3000/api/docs**.
 

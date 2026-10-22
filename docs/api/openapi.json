@@ -1510,6 +1510,16 @@
           "name": {
             "type": "string"
           },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "middleName": {
+            "type": "string",
+            "nullable": true
+          },
           "email": {
             "type": "string",
             "format": "email"
@@ -1532,6 +1542,9 @@
         "required": [
           "id",
           "name",
+          "firstName",
+          "lastName",
+          "middleName",
           "email",
           "role",
           "createdAt"
@@ -1581,7 +1594,15 @@
       "CreateUserDto": {
         "type": "object",
         "properties": {
-          "name": {
+          "firstName": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "lastName": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "middleName": {
             "type": "string",
             "maxLength": 255
           },
@@ -1608,7 +1629,8 @@
           }
         },
         "required": [
-          "name",
+          "firstName",
+          "lastName",
           "email",
           "password",
           "role"

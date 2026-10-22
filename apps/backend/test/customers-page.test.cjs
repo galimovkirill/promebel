@@ -55,7 +55,9 @@ test('customer pages require a session, validate bounds and retain all records',
         roles[Number(where.id) - 1]
           ? {
               id: where.id,
-              name: 'Сотрудник',
+              firstName: 'Тестовый',
+              lastName: 'Сотрудник',
+              middleName: null,
               email: 'employee@example.test',
               role: roles[Number(where.id) - 1],
               createdAt: new Date('2026-10-10'),
@@ -194,7 +196,9 @@ test('employees edit customers; only admins delete and linked orders prevent del
         roles[Number(where.id) - 1]
           ? {
               id: where.id,
-              name: 'Сотрудник',
+              firstName: 'Тестовый',
+              lastName: 'Сотрудник',
+              middleName: null,
               email: 'employee@example.test',
               role: roles[Number(where.id) - 1],
               createdAt: new Date('2026-10-10'),

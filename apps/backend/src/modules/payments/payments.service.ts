@@ -18,6 +18,7 @@ import type {
   ReverseContractPaymentDto,
 } from './payments.dto';
 import type { UserDto } from '../users/users.dto';
+import { USER_NAME_SELECT, userDisplayName } from '../../common/user-name';
 
 const PAYMENT_SELECT = {
   id: true,
@@ -30,7 +31,7 @@ const PAYMENT_SELECT = {
   note: true,
   reversesId: true,
   recordedById: true,
-  recordedBy: { select: { id: true, name: true, role: true } },
+  recordedBy: { select: { id: true, ...USER_NAME_SELECT, role: true } },
   createdAt: true,
 } as const;
 
@@ -44,8 +45,9 @@ function publicPayment(payment: StoredPayment) {
     amount: payment.amount.toFixed(2),
     recordedById: payment.recordedById.toString(),
     recordedBy: {
-      ...payment.recordedBy,
       id: payment.recordedBy.id.toString(),
+      name: userDisplayName(payment.recordedBy),
+      role: payment.recordedBy.role,
     },
     receivedAt: payment.receivedAt.toISOString(),
     createdAt: payment.createdAt.toISOString(),
@@ -77,11 +79,15 @@ export class PaymentsService {
   async listRecipients() {
     const users = await this.prisma.user.findMany({
       where: { role: { in: ['admin', 'designer'] } },
-      select: { id: true, name: true, role: true },
-      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      select: { id: true, ...USER_NAME_SELECT, role: true },
+      orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }],
     });
     return {
-      data: users.map((user) => ({ ...user, id: user.id.toString() })),
+      data: users.map((user) => ({
+        id: user.id.toString(),
+        name: userDisplayName(user),
+        role: user.role,
+      })),
     };
   }
 

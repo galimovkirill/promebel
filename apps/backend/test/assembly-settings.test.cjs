@@ -57,7 +57,9 @@ test('all employees read factory settings; only admins edit them', async () => {
         roles[Number(where.id) - 1]
           ? {
               id: where.id,
-              name: 'Сотрудник',
+              firstName: 'Тестовый',
+              lastName: 'Сотрудник',
+              middleName: null,
               email: 'employee@example.test',
               role: roles[Number(where.id) - 1],
               createdAt: new Date('2026-10-10'),

@@ -39,7 +39,8 @@ const environment = {
   PUBLIC_SCHEME: 'http',
   TRUST_PROXY: '1',
   ADMIN_EMAIL: email,
-  ADMIN_NAME: 'Docker Test Admin',
+  ADMIN_FIRST_NAME: 'Тестовый',
+  ADMIN_LAST_NAME: 'Администратор',
   ADMIN_PASSWORD: password,
 };
 const composeArgs = [
@@ -112,7 +113,8 @@ try {
     '-e',
     'ADMIN_EMAIL',
     '-e',
-    'ADMIN_NAME',
+    'ADMIN_FIRST_NAME',
+    'ADMIN_LAST_NAME',
     '-e',
     'ADMIN_PASSWORD',
     'admin',

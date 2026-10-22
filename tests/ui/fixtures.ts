@@ -291,6 +291,16 @@ export const test = base.extend<{ api: MockCrm }>({
     async ({ page }, use) => {
       const api = new MockCrm();
       const errors: string[] = [];
+      await page.addInitScript(() => {
+        if (
+          sessionStorage.getItem('promebel:test:enable-onboarding') === 'true'
+        )
+          return;
+        localStorage.setItem(
+          'promebel:onboarding:main:1:1',
+          JSON.stringify({ version: 1, status: 'completed' }),
+        );
+      });
       page.on('pageerror', (error) => errors.push(error.message));
       await page.route(
         (url) => url.pathname.startsWith('/api/'),
@@ -308,6 +318,9 @@ export const test = base.extend<{ api: MockCrm }>({
           const user: User = {
             id: '1',
             name: 'Тестовый сотрудник',
+            firstName: 'Сотрудник',
+            lastName: 'Тестовый',
+            middleName: null,
             email: 'employee@example.test',
             role: api.role,
             createdAt: fixtureOrder.createdAt,
@@ -773,9 +786,17 @@ export const test = base.extend<{ api: MockCrm }>({
           ) {
             const body = request.postDataJSON();
             api.mutations.push({ method, path, body });
+            const firstName = String(body.firstName).trim();
+            const lastName = String(body.lastName).trim();
+            const middleName = body.middleName
+              ? String(body.middleName).trim()
+              : null;
             const user: User = {
               id: `user-${api.users.length}`,
-              name: body.name,
+              name: [lastName, firstName, middleName].filter(Boolean).join(' '),
+              firstName,
+              lastName,
+              middleName,
               email: body.email,
               role: body.role,
               createdAt: fixtureOrder.createdAt,

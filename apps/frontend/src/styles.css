@@ -142,6 +142,25 @@ a {
   flex-wrap: wrap;
   gap: 20px;
 }
+.admin-nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.onboarding-welcome-list {
+  margin: 18px 0 0;
+  padding-left: 22px;
+  color: #4f5f58;
+}
+.onboarding-welcome-list li + li {
+  margin-top: 8px;
+}
+.onboarding-welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
 .settings-page {
   max-width: 1280px;
   margin: 0 auto;
@@ -601,6 +620,12 @@ a {
   }
   .user-menu .ant-avatar {
     display: none;
+  }
+  .user-menu > .ant-space-item:first-child {
+    display: none;
+  }
+  .onboarding-welcome-actions .ant-btn {
+    flex: 1 1 auto;
   }
   .page-heading {
     align-items: flex-start;

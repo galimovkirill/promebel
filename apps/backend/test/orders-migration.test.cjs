@@ -129,8 +129,8 @@ test('order migration preserves historical data', async () => {
     );
     for (const role of ['admin', 'designer', 'technologist']) {
       await client.query(
-        'INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $1)',
-        [role, `${role}@migration.test`, 'unchanged-hash'],
+        'INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $4)',
+        [`${role} User`, `${role}@migration.test`, 'unchanged-hash', role],
       );
     }
     const existingUsers = (
@@ -155,8 +155,8 @@ test('order migration preserves historical data', async () => {
     );
     for (const role of ['senior_technologist', 'claims_manager']) {
       const created = await client.query(
-        'INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $1) RETURNING role',
-        [role, `${role}@migration.test`, 'test-hash'],
+        'INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $4) RETURNING role',
+        [`${role} User`, `${role}@migration.test`, 'test-hash', role],
       );
       assert.equal(created.rows[0].role, role);
     }
@@ -976,6 +976,45 @@ test('order migration preserves historical data', async () => {
       [schema],
     );
     assert.equal(creatorIndex.rowCount, 1);
+
+    await client.query(
+      "UPDATE users SET name='Иванов Иван Иванович' WHERE role='admin'",
+    );
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202610220001_split_user_name/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    const migratedAdmin = (
+      await client.query(
+        "SELECT first_name, last_name, middle_name FROM users WHERE role='admin'",
+      )
+    ).rows[0];
+    assert.deepEqual(migratedAdmin, {
+      first_name: 'Иван',
+      last_name: 'Иванов',
+      middle_name: 'Иванович',
+    });
+    const userColumns = (
+      await client.query(
+        `SELECT column_name
+         FROM information_schema.columns
+         WHERE table_schema=$1 AND table_name='users'`,
+        [schema],
+      )
+    ).rows.map((row) => row.column_name);
+    assert.ok(!userColumns.includes('name'));
+    assert.ok(userColumns.includes('first_name'));
+    assert.ok(userColumns.includes('last_name'));
+    assert.ok(userColumns.includes('middle_name'));
+    await assert.rejects(
+      client.query("UPDATE users SET first_name=' ' WHERE role='admin'"),
+      (err) => err.code === '23514',
+    );
   } finally {
     await client.query('ROLLBACK');
     await client.query('SET search_path TO public');

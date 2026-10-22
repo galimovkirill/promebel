@@ -467,6 +467,9 @@ export interface components {
         UserDto: {
             id: string;
             name: string;
+            firstName: string;
+            lastName: string;
+            middleName: string | null;
             /** Format: email */
             email: string;
             /** @enum {string} */
@@ -485,7 +488,9 @@ export interface components {
             pageSize: number;
         };
         CreateUserDto: {
-            name: string;
+            firstName: string;
+            lastName: string;
+            middleName?: string;
             /** Format: email */
             email: string;
             password: string;

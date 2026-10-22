@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet } from 'react-router';
 import type { User } from '../api/types';
 import { ROLE_LABELS } from '../api/types';
 import { canAdminister, canViewStatistics } from '../auth/permissions';
+import { ProductOnboarding } from '../features/onboarding/product-onboarding';
 
 export function Brand() {
   return (
@@ -26,20 +27,35 @@ export function AppLayout() {
       <Layout.Header className="app-header">
         <div className="header-main">
           <Brand />
-          <nav className="main-nav" aria-label="Основная навигация">
+          <nav
+            className="main-nav"
+            aria-label="Основная навигация"
+            data-onboarding="main-navigation"
+          >
             <NavLink className="nav-link" to="/orders">
               Заказы
             </NavLink>
             {canViewStatistics(user?.role) && (
-              <NavLink className="nav-link" to="/statistics">
+              <NavLink
+                className="nav-link"
+                to="/statistics"
+                data-onboarding="statistics-link"
+              >
                 Статистика
               </NavLink>
             )}
-            <NavLink className="nav-link" to="/clients">
+            <NavLink
+              className="nav-link"
+              to="/clients"
+              data-onboarding="clients-link"
+            >
               Клиенты
             </NavLink>
             {canAdminister(user?.role) && (
-              <>
+              <span
+                className="admin-nav-links"
+                data-onboarding="admin-navigation"
+              >
                 <NavLink className="nav-link" to="/users">
                   Пользователи
                 </NavLink>
@@ -49,7 +65,7 @@ export function AppLayout() {
                 <NavLink className="nav-link" to="/app-settings">
                   Настройки фабрики
                 </NavLink>
-              </>
+              </span>
             )}
           </nav>
         </div>
@@ -61,6 +77,7 @@ export function AppLayout() {
             <Typography.Text strong>{user?.name}</Typography.Text>
             {user && <Tag className="role-tag">{ROLE_LABELS[user.role]}</Tag>}
           </div>
+          <ProductOnboarding user={user} />
           <Button
             onClick={() => logout()}
             aria-label="Выйти"

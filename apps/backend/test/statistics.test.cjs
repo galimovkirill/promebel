@@ -27,7 +27,9 @@ test('statistics is restricted by role, scopes designers and reconciles totals',
   ];
   const users = roles.map((role, index) => ({
     id: BigInt(index + 1),
-    name: `Сотрудник ${index + 1}`,
+    firstName: String(index + 1),
+    lastName: 'Сотрудник',
+    middleName: null,
     email: `employee${index + 1}@example.test`,
     role,
     createdAt: new Date('2026-10-01T00:00:00Z'),
@@ -41,7 +43,12 @@ test('statistics is restricted by role, scopes designers and reconciles totals',
       code: 'MSK-01',
       name: 'Салон',
     },
-    createdBy: { id: 2n, name: 'Сотрудник 2' },
+    createdBy: {
+      id: 2n,
+      firstName: '2',
+      lastName: 'Сотрудник',
+      middleName: null,
+    },
     customer: {
       type: 'individual',
       firstName: 'Анна',
@@ -73,7 +80,12 @@ test('statistics is restricted by role, scopes designers and reconciles totals',
       receivedAt: new Date('2026-10-10T09:00:00Z'),
       method: 'QR-код',
       purpose: 'Предоплата',
-      recordedBy: { id: 1n, name: 'Сотрудник 1' },
+      recordedBy: {
+        id: 1n,
+        firstName: '1',
+        lastName: 'Сотрудник',
+        middleName: null,
+      },
     },
     {
       id: 'payment-2',
@@ -82,11 +94,21 @@ test('statistics is restricted by role, scopes designers and reconciles totals',
       receivedAt: new Date('2026-10-11T09:00:00Z'),
       method: null,
       purpose: 'Payment reversal',
-      recordedBy: { id: 2n, name: 'Сотрудник 2' },
+      recordedBy: {
+        id: 2n,
+        firstName: '2',
+        lastName: 'Сотрудник',
+        middleName: null,
+      },
       reverses: {
         method: 'QR-код',
         purpose: 'Предоплата',
-        recordedBy: { id: 1n, name: 'Сотрудник 1' },
+        recordedBy: {
+          id: 1n,
+          firstName: '1',
+          lastName: 'Сотрудник',
+          middleName: null,
+        },
       },
     },
   ];
@@ -101,7 +123,12 @@ test('statistics is restricted by role, scopes designers and reconciles totals',
         creatorWheres.push(where);
         return users
           .filter((user) => !where?.id || user.id === where.id)
-          .map(({ id, name }) => ({ id, name }));
+          .map(({ id, firstName, lastName, middleName }) => ({
+            id,
+            firstName,
+            lastName,
+            middleName,
+          }));
       },
     },
     showroom: {

@@ -15,7 +15,9 @@ for (const role of ['senior_technologist', 'claims_manager'] as const) {
       name: 'Создать пользователя',
       exact: true,
     });
-    await form.getByLabel('ФИО', { exact: true }).fill('Новый сотрудник');
+    await form.getByLabel('Фамилия', { exact: true }).fill('Сотрудник');
+    await form.getByLabel('Имя', { exact: true }).fill('Новый');
+    await form.getByLabel('Отчество', { exact: true }).fill('Тестович');
     await form
       .getByLabel('Электронная почта', { exact: true })
       .fill(`${role}@example.test`);
@@ -59,6 +61,11 @@ for (const role of ['senior_technologist', 'claims_manager'] as const) {
       )
       .toBe(true);
     expect(api.mutations[0].body?.role).toBe(role);
+    expect(api.mutations[0].body).toMatchObject({
+      firstName: 'Новый',
+      lastName: 'Сотрудник',
+      middleName: 'Тестович',
+    });
     await page.screenshot({
       path: info.outputPath('users-role.png'),
       fullPage: true,

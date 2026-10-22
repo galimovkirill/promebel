@@ -21,16 +21,24 @@ async function main() {
     terminal: Boolean(process.stdin.isTTY),
   });
   let email = process.env.ADMIN_EMAIL;
-  let name = process.env.ADMIN_NAME;
+  let firstName = process.env.ADMIN_FIRST_NAME;
+  let lastName = process.env.ADMIN_LAST_NAME;
+  let middleName = process.env.ADMIN_MIDDLE_NAME;
   let password = process.env.ADMIN_PASSWORD;
   try {
-    if ((!email || !name || !password) && !process.stdin.isTTY) {
+    if (
+      (!email || !firstName || !lastName || !password) &&
+      !process.stdin.isTTY
+    ) {
       throw new Error(
-        'Run interactively or provide ADMIN_EMAIL, ADMIN_NAME and ADMIN_PASSWORD.',
+        'Run interactively or provide ADMIN_EMAIL, ADMIN_FIRST_NAME, ADMIN_LAST_NAME and ADMIN_PASSWORD.',
       );
     }
     email ??= await prompt.question('Admin email: ');
-    name ??= await prompt.question('Admin name: ');
+    lastName ??= await prompt.question('Admin last name: ');
+    firstName ??= await prompt.question('Admin first name: ');
+    if (process.stdin.isTTY)
+      middleName ??= await prompt.question('Admin middle name (optional): ');
     if (!password) {
       process.stdout.write('Admin password (hidden): ');
       muted = true;
@@ -43,7 +51,9 @@ async function main() {
   }
   const input = plainToInstance(CreateUserDto, {
     email,
-    name,
+    firstName,
+    lastName,
+    middleName,
     password,
     role: 'admin',
   });

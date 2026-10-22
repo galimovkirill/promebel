@@ -48,8 +48,8 @@ for (const scenario of [
     path: '/users',
     action: 'Создать пользователя',
     dialog: 'Создать пользователя',
-    field: 'ФИО',
-    draft: 'Новый сотрудник',
+    field: 'Имя',
+    draft: 'Новый',
   },
 ]) {
   test(`tab return preserves draft: ${scenario.dialog}`, async ({

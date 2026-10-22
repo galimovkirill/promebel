@@ -102,6 +102,9 @@ test('order totals expose contract breakdown and record contract payments', asyn
     {
       id: '2',
       name: 'Дизайнер Анна Смирнова',
+      firstName: 'Анна',
+      lastName: 'Дизайнер',
+      middleName: 'Смирнова',
       email: 'designer@example.test',
       role: 'designer',
       createdAt: fixtureOrder.createdAt,

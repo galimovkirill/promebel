@@ -41,7 +41,8 @@ test_env.update({
     'NODE_ENV': 'test',
     'APP_ORIGIN': 'http://localhost:5173',
     'ADMIN_EMAIL': 'initial-admin@example.test',
-    'ADMIN_NAME': 'Initial Admin',
+    'ADMIN_FIRST_NAME': 'Тестовый',
+    'ADMIN_LAST_NAME': 'Администратор',
     'ADMIN_PASSWORD': secrets.token_urlsafe(24),
     'PROMEBEL_DATABASE_CHANGES_APPROVED': '1',
 })
