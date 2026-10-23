@@ -6,7 +6,7 @@ import { ROLE_LABELS } from '../../apps/frontend/src/api/types';
 const selectOrderTab = (dialog: Locator) =>
   dialog.getByRole('tab', { name: 'Заказ', exact: true }).click();
 
-test('orders page loads identity and orders once', async ({
+test('orders page marks installment order numbers and loads data once', async ({
   page,
   api,
 }, testInfo) => {
@@ -14,7 +14,7 @@ test('orders page loads identity and orders once', async ({
   await expect(page.getByText('Заказов: 1', { exact: true })).toBeVisible();
   await expect(
     page.getByRole('cell', {
-      name: fixtureOrder.number,
+      name: `${fixtureOrder.number}/Р`,
       exact: true,
     }),
   ).toBeVisible();
@@ -108,7 +108,7 @@ test('orders can be filtered by number, customer name, showroom, creator and dat
   await expect(page.getByText('Заказов: 1', { exact: true })).toBeVisible();
   await expect(
     page.getByRole('cell', {
-      name: fixtureOrder.number,
+      name: `${fixtureOrder.number}/Р`,
       exact: true,
     }),
   ).toBeVisible();
@@ -133,6 +133,12 @@ test('orders can be filtered by number, customer name, showroom, creator and dat
 
   await filters.getByRole('button', { name: 'Сбросить' }).click();
   await expect(page.getByText('Заказов: 2', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('cell', {
+      name: `${fixtureOrder.number}/Р`,
+      exact: true,
+    }),
+  ).toBeVisible();
   await expect(
     page.getByRole('cell', { name: secondOrder.number, exact: true }),
   ).toBeVisible();

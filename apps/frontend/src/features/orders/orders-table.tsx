@@ -147,8 +147,11 @@ export function OrdersTable({
         <Table.Column<Order>
           title="Базовый номер договора"
           dataIndex="number"
-          render={(value: string) => (
-            <Typography.Text strong>{value}</Typography.Text>
+          render={(value: string, order) => (
+            <Typography.Text strong>
+              {value}
+              {order.hasInstallment ? '/Р' : ''}
+            </Typography.Text>
           )}
         />
         <Table.Column<Order>
