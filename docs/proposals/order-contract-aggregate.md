@@ -34,6 +34,11 @@ The compatibility period is complete. The backend writes contractual data only t
 
 Approved migration `202610180001_order_contract_cleanup` first checks every legacy furniture amount, contract number, installment calculation and service line against the corresponding aggregate. It aborts without dropping columns if any discrepancy exists. After successful reconciliation it removes the ten duplicated order columns; operational order identity, customer, delivery details, dates and optimistic-lock version remain on `orders`.
 
+The later approved migration `202610230001_remove_order_number` removes the
+now-redundant `orders.number` column and its unique constraint. The order UUID
+is the operational identity, while the shared contract BASE is the only public
+number.
+
 ## Payments
 
 `contract_payments` records actual receipts. A refund is an immutable reversal linked to its original receipt. Contract and order paid totals are calculated as receipts minus refunds. Contractual required prepayment remains on `contracts` and is not evidence that money was received.

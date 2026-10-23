@@ -170,7 +170,13 @@ export class OrdersService {
     }
     const where: Prisma.OrderWhereInput = {
       ...(query.number
-        ? { number: { contains: query.number, mode: 'insensitive' } }
+        ? {
+            contracts: {
+              some: {
+                number: { contains: query.number, mode: 'insensitive' },
+              },
+            },
+          }
         : {}),
       ...(query.showroomId ? { showroomId: query.showroomId } : {}),
       ...(query.createdById ? { createdById: BigInt(query.createdById) } : {}),
@@ -676,7 +682,6 @@ export class OrdersService {
                 showroomId: true,
                 orderDate: true,
                 productionDays: true,
-                number: true,
                 address: true,
                 contracts: {
                   where: { kind: { in: ['furniture', 'services'] } },
@@ -868,7 +873,6 @@ export class OrdersService {
             ? input.address?.trim() || null
             : (existing?.address ?? null);
         const data = {
-          number: baseNumber,
           ...(input.address !== undefined ? { address } : {}),
           ...(input.floor !== undefined ? { floor: input.floor } : {}),
           ...(input.elevator !== undefined ? { elevator: input.elevator } : {}),
@@ -893,7 +897,11 @@ export class OrdersService {
           }
           orderId = randomUUID();
           await tx.order.create({
-            data: { ...data, id: orderId, createdById: BigInt(createdById) },
+            data: {
+              ...data,
+              id: orderId,
+              createdById: BigInt(createdById),
+            },
           });
         }
         const snapshot = customerSnapshot(customer, address);

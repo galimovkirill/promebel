@@ -3,6 +3,7 @@ import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { StatisticsQueryDto } from './statistics.dto';
 import { USER_NAME_SELECT, userDisplayName } from '../../common/user-name';
+import { contractBaseNumber } from '../../common/contract-number';
 
 const ZERO = new Prisma.Decimal(0);
 const MOSCOW_OFFSET = '+03:00';
@@ -99,7 +100,6 @@ export class StatisticsService {
       where: this.orderWhere(query, dateFrom, dateTo),
       select: {
         id: true,
-        number: true,
         orderDate: true,
         showroom: { select: { id: true, code: true, name: true } },
         createdBy: { select: { id: true, ...USER_NAME_SELECT } },
@@ -114,6 +114,8 @@ export class StatisticsService {
         },
         contracts: {
           select: {
+            kind: true,
+            number: true,
             totalAmount: true,
             paymentScheme: true,
             payments: { select: { amount: true, direction: true } },
@@ -458,7 +460,7 @@ export class StatisticsService {
         const item = this.summarizeOrders([order]);
         return {
           id: order.id,
-          number: order.number,
+          number: contractBaseNumber(order.contracts),
           customer: customerLabel(order.customer),
           showroom: order.showroom
             ? `${order.showroom.name} (${order.showroom.code})`

@@ -558,6 +558,41 @@ test('employees manage orders; only administrators may delete', async (t) => {
       },
     );
     await t.test(
+      'contract BASE is the public order number and survives an unchanged edit',
+      async () => {
+        const historical = await prisma.order.create({
+          data: {
+            id: randomUUID(),
+            createdById: users.admin.id,
+            contracts: {
+              create: {
+                id: randomUUID(),
+                kind: 'furniture',
+                number: `Д-${suffix}`,
+                contractDate: new Date(),
+                totalAmount: '125000.50',
+                requiredPrepayment: '62500.25',
+              },
+            },
+          },
+        });
+        ids.push(historical.id);
+
+        const before = (
+          await agents.admin.get(`/api/v1/orders/${historical.id}`).expect(200)
+        ).body;
+        assert.equal(before.number, `Д-${suffix}`);
+        assert.equal(before.contractNumber, `Д-${suffix}`);
+
+        const response = await update('admin', historical.id, {
+          ...input,
+          contractNumber: `Д-${suffix}`,
+          version: before.version,
+        }).expect(200);
+        assert.equal(response.body.number, `Д-${suffix}`);
+      },
+    );
+    await t.test(
       'recorded payments prevent destructive contract and order changes',
       async () => {
         const created = await create('admin', {
@@ -952,7 +987,6 @@ test('employees manage orders; only administrators may delete', async (t) => {
           const historical = await prisma.order.create({
             data: {
               id: randomUUID(),
-              number: `Исторический-${suffix}`,
               createdById: users.admin.id,
               contracts: {
                 create: {
@@ -1199,7 +1233,6 @@ test('employees manage orders; only administrators may delete', async (t) => {
           const legacy = await prisma.order.create({
             data: {
               id: randomUUID(),
-              number: `Старый-${suffix}`,
               createdById: users.admin.id,
               customerId: customer.id,
               contracts: {

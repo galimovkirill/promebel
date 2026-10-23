@@ -2350,7 +2350,8 @@
             "type": "string"
           },
           "number": {
-            "type": "string"
+            "type": "string",
+            "description": "Base number derived from the order contracts"
           },
           "version": {
             "type": "number"

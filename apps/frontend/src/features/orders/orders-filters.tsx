@@ -137,7 +137,7 @@ export function OrdersFilters({
           />
         )}
         <div className="filter-panel-grid">
-          <Form.Item label="Номер заказа" name="number">
+          <Form.Item label="Базовый номер договора" name="number">
             <Input
               allowClear
               maxLength={255}

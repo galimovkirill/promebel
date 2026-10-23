@@ -62,7 +62,6 @@ enum CustomerType {
 
 model Order {
   id             String            @id @db.Uuid
-  number         String            @unique(map: "orders_number_key") @db.VarChar(255)
   address        String?
   floor          Int?
   elevator       String?           @db.VarChar(20)

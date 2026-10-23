@@ -136,7 +136,7 @@ export function OrdersTable({
         }}
       >
         <Table.Column<Order>
-          title="Номер заказа"
+          title="Базовый номер договора"
           dataIndex="number"
           render={(value: string) => (
             <Typography.Text strong>{value}</Typography.Text>

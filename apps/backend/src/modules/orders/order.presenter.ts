@@ -5,6 +5,7 @@ import {
   publicCustomer,
 } from '../customers/customers.service';
 import { USER_NAME_SELECT, userDisplayName } from '../../common/user-name';
+import { contractBaseNumber } from '../../common/contract-number';
 
 const CONTRACT_INCLUDE = {
   mattressDetails: true,
@@ -122,9 +123,10 @@ export function publicOrder(order: StoredOrder) {
     (total, contract) => total.plus(paymentTotal(contract.payments)),
     new Prisma.Decimal(0),
   );
+  const number = contractBaseNumber(order.contracts);
   return {
     id: order.id,
-    number: order.number,
+    number,
     customer: order.customer ? publicCustomer(order.customer) : null,
     showroom: order.showroom,
     createdBy: {
@@ -140,7 +142,7 @@ export function publicOrder(order: StoredOrder) {
       (contract) => contract.kind === 'furniture',
     ),
     // Stable API aliases are derived from the contract aggregate.
-    contractNumber: furniture?.number ?? order.number,
+    contractNumber: furniture?.number ?? number,
     productCost: furniture?.totalAmount.toFixed(2) ?? '0.00',
     prepayment: furniture?.requiredPrepayment.toFixed(2) ?? '0.00',
     deliveryCost: deliveryCost.toFixed(2),

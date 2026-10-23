@@ -43,14 +43,14 @@ test('orders can be filtered by number, showroom, creator and date range', async
 
   await page.goto('/orders');
   const filters = page.getByRole('region', { name: 'Фильтры' });
-  await expect(filters.getByLabel('Номер заказа')).toBeVisible();
+  await expect(filters.getByLabel('Базовый номер договора')).toBeVisible();
   await expect(filters.getByLabel('Салон')).toBeVisible();
   await expect(filters.getByLabel('Создатель')).toBeVisible();
   await expect(
     filters.getByText('Дата оформления', { exact: true }),
   ).toBeVisible();
 
-  await filters.getByLabel('Номер заказа').fill('2801');
+  await filters.getByLabel('Базовый номер договора').fill('2801');
   await filters.getByLabel('Салон').click();
   await page
     .locator('.ant-select-dropdown:visible .ant-select-item-option')

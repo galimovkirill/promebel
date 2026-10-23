@@ -668,6 +668,7 @@ export interface components {
             showroom: components["schemas"]["OrderShowroomDto"] | null;
             createdBy: components["schemas"]["OrderCreatorDto"];
             id: string;
+            /** @description Base number derived from the order contracts */
             number: string;
             version: number;
             hasFurniture: boolean;

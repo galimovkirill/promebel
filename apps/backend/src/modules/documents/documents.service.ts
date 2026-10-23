@@ -9,6 +9,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { runSerializableTransaction } from '../../common/prisma-transaction';
+import { contractBaseFromNumber } from '../../common/contract-number';
 import {
   DocumentStorageService,
   InvalidDocumentStorageReferenceError,
@@ -221,7 +222,7 @@ export class DocumentsService {
         furnitureContractNumber:
           contract.order.contracts.find(
             (related) => related.kind === 'furniture',
-          )?.number ?? contract.order.number,
+          )?.number ?? contractBaseFromNumber(contract),
         contractDate: contract.contractDate,
         totalAmount: contract.totalAmount.toFixed(2),
         deliveryAmount: amounts.get('delivery') ?? '0.00',
@@ -281,7 +282,7 @@ export class DocumentsService {
         }
         rendered = await renderInstallmentFurnitureContract({
           ...base,
-          baseNumber: contract.order.number,
+          baseNumber: contractBaseFromNumber(contract),
           customer: customerForRendering(storedCustomer),
           installmentPeriod: contract.installmentPlan.period,
           installmentAmount: contract.installmentPlan.financedAmount.toFixed(2),

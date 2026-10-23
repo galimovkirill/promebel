@@ -375,7 +375,6 @@ async function resetDemoData(email: string, password: string) {
           const showroom = showrooms[index % showrooms.length];
           orders.push({
             id: orderId,
-            number,
             address,
             floor: index % 12,
             elevator: ['none', 'passenger', 'freight'][index % 3],

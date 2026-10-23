@@ -1015,6 +1015,46 @@ test('order migration preserves historical data', async () => {
       client.query("UPDATE users SET first_name=' ' WHERE role='admin'"),
       (err) => err.code === '23514',
     );
+
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202610230001_remove_order_number/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    assert.equal(
+      (
+        await client.query(
+          `SELECT count(*)::int AS count
+             FROM information_schema.columns
+            WHERE table_schema=$1
+              AND table_name='orders'
+              AND column_name='number'`,
+          [schema],
+        )
+      ).rows[0].count,
+      0,
+    );
+    assert.equal(
+      (
+        await client.query(
+          `SELECT count(*)::int AS count
+             FROM pg_constraint
+            WHERE connamespace=$1::regnamespace
+              AND conname='orders_number_key'`,
+          [schema],
+        )
+      ).rows[0].count,
+      0,
+    );
+    assert.equal(
+      (await client.query('SELECT count(*)::int AS count FROM orders')).rows[0]
+        .count,
+      3,
+    );
   } finally {
     await client.query('ROLLBACK');
     await client.query('SET search_path TO public');

@@ -367,7 +367,11 @@ export class OrderDto {
   showroom!: OrderShowroomDto | null;
   @ApiProperty({ type: OrderCreatorDto }) createdBy!: OrderCreatorDto;
   @ApiProperty({ type: String }) id!: string;
-  @ApiProperty({ type: String }) number!: string;
+  @ApiProperty({
+    type: String,
+    description: 'Base number derived from the order contracts',
+  })
+  number!: string;
   @ApiProperty({ type: Number }) version!: number;
   @ApiProperty({ type: Boolean }) hasFurniture!: boolean;
   @ApiProperty({ type: String }) contractNumber!: string;

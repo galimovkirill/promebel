@@ -156,7 +156,7 @@ test('current order workflow and all five employee roles', async ({ page }) => {
 
   await page.goto('/orders');
   for (const column of [
-    'Номер заказа',
+    'Базовый номер договора',
     'Дата оформления',
     'Стоимость',
     'Оплачено',
