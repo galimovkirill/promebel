@@ -126,8 +126,8 @@ export function PaymentHistoryModal({
         recordedById:
           currentUser?.role === 'designer' ? currentUser.id : undefined,
       });
-      await query.refetch();
       onChanged();
+      onClose();
     } catch (requestError) {
       setError(
         requestError instanceof Error
@@ -257,20 +257,41 @@ export function PaymentHistoryModal({
                   >
                     <DatePicker showTime style={{ width: '100%' }} />
                   </Form.Item>
-                  <Form.Item name="method" label="Способ оплаты">
+                  <Form.Item
+                    name="method"
+                    label="Способ оплаты"
+                    rules={[
+                      {
+                        required: true,
+                        message: 'Выберите способ оплаты.',
+                      },
+                    ]}
+                  >
                     <Select
                       allowClear
                       placeholder="Выберите способ оплаты"
                       options={PAYMENT_METHOD_OPTIONS}
                     />
                   </Form.Item>
-                  <Form.Item name="purpose" label="Назначение платежа">
-                    <Select
-                      allowClear
-                      placeholder="Выберите назначение платежа"
-                      options={PAYMENT_PURPOSE_OPTIONS}
-                    />
-                  </Form.Item>
+                  {selected?.kind !== 'services' && (
+                    <Form.Item
+                      name="purpose"
+                      label="Назначение платежа"
+                      preserve={false}
+                      rules={[
+                        {
+                          required: true,
+                          message: 'Выберите назначение платежа.',
+                        },
+                      ]}
+                    >
+                      <Select
+                        allowClear
+                        placeholder="Выберите назначение платежа"
+                        options={PAYMENT_PURPOSE_OPTIONS}
+                      />
+                    </Form.Item>
+                  )}
                   <Form.Item
                     name="recordedById"
                     label="Принял оплату"

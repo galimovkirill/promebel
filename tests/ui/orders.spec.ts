@@ -217,10 +217,7 @@ test('order totals expose contract breakdown and record contract payments', asyn
     animations: 'disabled',
   });
   await dialog.getByRole('button', { name: 'Записать платёж' }).click();
-  await expect(dialog.getByText(/Платёж —/)).toBeVisible();
-  await expect(
-    dialog.getByText(/Принял: Дизайнер Анна Смирнова/),
-  ).toBeVisible();
+  await expect(dialog).not.toBeVisible();
   expect(api.mutations.at(-1)).toMatchObject({
     method: 'POST',
     path: `/api/v1/contracts/${fixtureOrder.contracts[0].id}/payments`,
@@ -231,6 +228,51 @@ test('order totals expose contract breakdown and record contract payments', asyn
       recordedById: '2',
     },
   });
+});
+
+test('services payments hide purpose and use the generic purpose', async ({
+  page,
+  api,
+}, info) => {
+  api.allowMutations = true;
+  await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Открыть платежи заказа ${fixtureOrder.number}`,
+    })
+    .click();
+  const dialog = page.getByRole('dialog', {
+    name: `Платежи по заказу ${fixtureOrder.number}`,
+  });
+  await dialog.locator('.ant-select[aria-label="Договор"]').click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: /^Услуги — НШ2801\/У$/ })
+    .click();
+  await expect(dialog.getByLabel('Назначение платежа')).toHaveCount(0);
+  await dialog.getByLabel('Сумма').fill('1000');
+  await dialog.getByLabel('Способ оплаты').click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: /^QR-код$/ })
+    .click();
+  await dialog.getByLabel('Принял оплату').click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: /^Тестовый сотрудник — Администратор$/ })
+    .click();
+  await page.screenshot({
+    path: info.outputPath('services-payment-create.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+  await dialog.getByRole('button', { name: 'Записать платёж' }).click();
+  await expect(dialog).not.toBeVisible();
+  const servicesContract = fixtureOrder.contracts.find(
+    (contract) => contract.kind === 'services',
+  )!;
+  expect(api.mutations.at(-1)?.body).not.toHaveProperty('purpose');
+  expect(api.payments.get(servicesContract.id)?.at(-1)?.purpose).toBe('Оплата');
 });
 
 test('designer records payments for themself', async ({ page, api }) => {
@@ -251,9 +293,25 @@ test('designer records payments for themself', async ({ page, api }) => {
   ).toBeVisible();
   await dialog.getByLabel('Сумма').fill('500');
   await dialog.getByRole('button', { name: 'Записать платёж' }).click();
-  await expect(dialog.getByText(/Платёж —/)).toBeVisible();
+  await expect(dialog.getByText('Выберите способ оплаты.')).toBeVisible();
+  await expect(dialog.getByText('Выберите назначение платежа.')).toBeVisible();
+  expect(api.mutations).toHaveLength(0);
+  await dialog.getByLabel('Способ оплаты').click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: /^Наличные$/ })
+    .click();
+  await dialog.getByLabel('Назначение платежа').click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: /^Доплата$/ })
+    .click();
+  await dialog.getByRole('button', { name: 'Записать платёж' }).click();
+  await expect(dialog).not.toBeVisible();
   expect(api.mutations.at(-1)?.body).toMatchObject({
     amount: '500',
+    method: 'Наличные',
+    purpose: 'Доплата',
     recordedById: '1',
   });
 });

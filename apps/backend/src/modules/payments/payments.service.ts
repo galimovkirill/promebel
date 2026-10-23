@@ -35,6 +35,8 @@ const PAYMENT_SELECT = {
   createdAt: true,
 } as const;
 
+const SERVICES_PAYMENT_PURPOSE = 'Оплата';
+
 type StoredPayment = Prisma.ContractPaymentGetPayload<{
   select: typeof PAYMENT_SELECT;
 }>;
@@ -132,6 +134,7 @@ export class PaymentsService {
         const contract = await tx.contract.findUnique({
           where: { id: contractId },
           select: {
+            kind: true,
             totalAmount: true,
             payments: { select: { amount: true, direction: true } },
           },
@@ -154,7 +157,10 @@ export class PaymentsService {
             direction: 'receipt',
             receivedAt: new Date(input.receivedAt),
             method: input.method || null,
-            purpose: input.purpose || null,
+            purpose:
+              contract.kind === 'services'
+                ? SERVICES_PAYMENT_PURPOSE
+                : input.purpose || null,
             note: input.note || null,
             recordedById: BigInt(recordedById),
           },

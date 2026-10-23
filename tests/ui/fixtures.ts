@@ -946,6 +946,9 @@ export const test = base.extend<{ api: MockCrm }>({
                 json: { message: 'Invalid payment recipient.' },
               });
             api.mutations.push({ method, path, body });
+            const contract = api.orders
+              .flatMap((order) => order.contracts)
+              .find((candidate) => candidate.id === contractId);
             const payment: ContractPayment = {
               id: `payment-${api.mutations.length}`,
               contractId,
@@ -953,7 +956,8 @@ export const test = base.extend<{ api: MockCrm }>({
               direction: 'receipt',
               receivedAt: body.receivedAt,
               method: body.method || null,
-              purpose: body.purpose || null,
+              purpose:
+                contract?.kind === 'services' ? 'Оплата' : body.purpose || null,
               note: body.note || null,
               reversesId: null,
               recordedById,

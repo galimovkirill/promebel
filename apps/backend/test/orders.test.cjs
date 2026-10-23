@@ -332,6 +332,25 @@ test('employees manage orders; only administrators may delete', async (t) => {
           ).body.paidAmount,
           '20000.00',
         );
+        const servicesPayment = await agents.designer
+          .post(`/api/v1/contracts/${services.id}/payments`)
+          .set('X-CSRF-Token', agents.designer.token)
+          .send({
+            amount: '1000',
+            receivedAt: '2026-10-11T12:15:00.000Z',
+            method: 'QR-код',
+          })
+          .expect(201);
+        assert.equal(servicesPayment.body.purpose, 'Оплата');
+        assert.equal(
+          (
+            await prisma.contractPayment.findUniqueOrThrow({
+              where: { id: servicesPayment.body.id },
+              select: { purpose: true },
+            })
+          ).purpose,
+          'Оплата',
+        );
         await agents.designer
           .post(`/api/v1/contracts/${mattress.id}/payments`)
           .set('X-CSRF-Token', agents.designer.token)
