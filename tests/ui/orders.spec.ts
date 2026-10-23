@@ -6,17 +6,31 @@ import { ROLE_LABELS } from '../../apps/frontend/src/api/types';
 const selectOrderTab = (dialog: Locator) =>
   dialog.getByRole('tab', { name: 'Заказ', exact: true }).click();
 
-test('orders page loads identity and orders once', async ({ page, api }) => {
+test('orders page loads identity and orders once', async ({
+  page,
+  api,
+}, testInfo) => {
   await page.goto('/orders');
   await expect(page.getByText('Заказов: 1', { exact: true })).toBeVisible();
   await expect(
-    page.getByRole('columnheader', { name: 'Создал', exact: true }),
+    page.getByRole('cell', {
+      name: fixtureOrder.number,
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
-    page.getByText(fixtureOrder.createdBy.name, { exact: true }),
+    page.getByRole('columnheader', { name: 'Дизайнер', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Администратор А.', { exact: true }),
   ).toBeVisible();
   expect(api.identityReads).toBe(1);
   expect(api.orderReads).toBe(1);
+  await page.screenshot({
+    path: testInfo.outputPath('orders-table.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
 });
 
 test('orders can be filtered by number, showroom, creator and date range', async ({
@@ -27,6 +41,7 @@ test('orders can be filtered by number, showroom, creator and date range', async
   secondOrder.id = 'second-order';
   secondOrder.number = 'СПБ4102';
   secondOrder.contractNumber = 'СПБ4102';
+  secondOrder.hasInstallment = false;
   secondOrder.orderDate = '2026-09-20';
   secondOrder.showroom = {
     ...fixtureOrder.showroom!,
@@ -68,7 +83,10 @@ test('orders can be filtered by number, showroom, creator and date range', async
 
   await expect(page.getByText('Заказов: 1', { exact: true })).toBeVisible();
   await expect(
-    page.getByText(fixtureOrder.number, { exact: true }),
+    page.getByRole('cell', {
+      name: fixtureOrder.number,
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(page.getByText(secondOrder.number, { exact: true })).toHaveCount(
     0,
@@ -89,7 +107,7 @@ test('orders can be filtered by number, showroom, creator and date range', async
   await filters.getByRole('button', { name: 'Сбросить' }).click();
   await expect(page.getByText('Заказов: 2', { exact: true })).toBeVisible();
   await expect(
-    page.getByText(secondOrder.number, { exact: true }),
+    page.getByRole('cell', { name: secondOrder.number, exact: true }),
   ).toBeVisible();
 });
 
@@ -1550,7 +1568,10 @@ test('list failures show Russian recovery actions', async ({ page, api }) => {
   api.recover('GET', '/api/v1/orders');
   await alert.getByRole('button', { name: 'Повторить', exact: true }).click();
   await expect(
-    page.getByRole('cell', { name: fixtureOrder.number, exact: true }),
+    page.getByRole('cell', {
+      name: fixtureOrder.number,
+      exact: true,
+    }),
   ).toBeVisible();
 });
 

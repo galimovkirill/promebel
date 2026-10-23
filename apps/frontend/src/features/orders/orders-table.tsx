@@ -38,6 +38,15 @@ function mandatoryContractForOrder(order: Order) {
   );
 }
 
+function shortEmployeeName(name: string) {
+  const [lastName, ...otherNames] = name.trim().split(/\s+/);
+  const initials = otherNames
+    .map((part) => `${part.slice(0, 1).toLocaleUpperCase(UI_LOCALE)}.`)
+    .join(' ');
+
+  return [lastName, initials].filter(Boolean).join(' ');
+}
+
 export function OrdersTable({
   orders,
   total,
@@ -170,9 +179,10 @@ export function OrdersTable({
           }
         />
         <Table.Column<Order>
-          title="Создал"
+          title="Дизайнер"
           dataIndex={['createdBy', 'name']}
           width={180}
+          render={(value: string) => shortEmployeeName(value)}
         />
         <Table.Column<Order>
           title="Стоимость"

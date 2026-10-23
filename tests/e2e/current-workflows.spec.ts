@@ -52,13 +52,12 @@ async function post(page: Page, path: string, token: string, data: unknown) {
 async function assertOrderPermissions(
   page: Page,
   role: 'admin' | EmployeeRole,
-  orderNumber: string,
   contractNumber: string,
 ) {
   await page.goto('/orders');
   await expect(page.locator('.role-tag')).toHaveText(roleLabels[role]);
   await expect(
-    page.getByRole('cell', { name: orderNumber, exact: true }),
+    page.getByRole('cell', { name: contractNumber, exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole('button', {
@@ -175,13 +174,13 @@ test('current order workflow and all five employee roles', async ({ page }) => {
       page.getByRole('columnheader', { name: removedColumn, exact: true }),
     ).toHaveCount(0);
 
-  await assertOrderPermissions(page, 'admin', orderNumber, contractNumber);
+  await assertOrderPermissions(page, 'admin', contractNumber);
 
   for (const role of employeeRoles) {
     await page.getByRole('button', { name: /Меню пользователя:/ }).click();
     await page.getByRole('button', { name: 'Выйти', exact: true }).click();
     await expect(page).toHaveURL(/\/login$/);
     await login(page, accounts.get(role)!, employeePassword);
-    await assertOrderPermissions(page, role, orderNumber, contractNumber);
+    await assertOrderPermissions(page, role, contractNumber);
   }
 });
