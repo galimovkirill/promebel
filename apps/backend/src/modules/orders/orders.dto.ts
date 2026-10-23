@@ -264,6 +264,11 @@ export class ListOrdersDto extends ListUsersDto {
   @ApiProperty({ type: String, required: false, format: 'uuid' })
   @IsOptional()
   @IsUUID('4')
+  customerId?: string;
+
+  @ApiProperty({ type: String, required: false, format: 'uuid' })
+  @IsOptional()
+  @IsUUID('4')
   showroomId?: string;
 
   @ApiProperty({ type: String, required: false, pattern: '^\\d+$' })
@@ -289,6 +294,11 @@ export class OrderFilterCreatorDto {
   @ApiProperty({ type: String }) name!: string;
 }
 
+export class OrderFilterCustomerDto {
+  @ApiProperty({ type: String, format: 'uuid' }) id!: string;
+  @ApiProperty({ type: String }) name!: string;
+}
+
 export class OrderFilterShowroomDto {
   @ApiProperty({ type: String, format: 'uuid' }) id!: string;
   @ApiProperty({ type: String }) code!: string;
@@ -297,6 +307,9 @@ export class OrderFilterShowroomDto {
 }
 
 export class OrderFilterOptionsDto {
+  @ApiProperty({ type: () => [OrderFilterCustomerDto] })
+  customers!: OrderFilterCustomerDto[];
+
   @ApiProperty({ type: () => [OrderFilterShowroomDto] })
   showrooms!: OrderFilterShowroomDto[];
 

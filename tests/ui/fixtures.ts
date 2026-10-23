@@ -485,8 +485,26 @@ export const test = base.extend<{ api: MockCrm }>({
                   order.createdBy,
                 ]),
               );
+              const customerMap = new Map(
+                api.orders
+                  .filter((order) => order.customer)
+                  .map((order) => [order.customer!.id, order.customer!]),
+              );
               return route.fulfill({
                 json: {
+                  customers: [...customerMap.values()].map((customer) => ({
+                    id: customer.id,
+                    name:
+                      customer.type === 'legalEntity'
+                        ? customer.legalName!
+                        : [
+                            customer.lastName,
+                            customer.firstName,
+                            customer.middleName,
+                          ]
+                            .filter(Boolean)
+                            .join(' '),
+                  })),
                   showrooms: [...showroomMap.values()].map((showroom) => ({
                     id: showroom.id,
                     code: showroom.code,
@@ -506,6 +524,7 @@ export const test = base.extend<{ api: MockCrm }>({
               const page = Number(searchParams.get('page') ?? 1);
               const pageSize = Number(searchParams.get('pageSize') ?? 25);
               const number = searchParams.get('number')?.toLocaleLowerCase();
+              const customerId = searchParams.get('customerId');
               const showroomId = searchParams.get('showroomId');
               const createdById = searchParams.get('createdById');
               const orderDateFrom = searchParams.get('orderDateFrom');
@@ -514,6 +533,7 @@ export const test = base.extend<{ api: MockCrm }>({
                 (order) =>
                   (!number ||
                     order.number.toLocaleLowerCase().includes(number)) &&
+                  (!customerId || order.customer?.id === customerId) &&
                   (!showroomId || order.showroom?.id === showroomId) &&
                   (!createdById || order.createdBy.id === createdById) &&
                   (!orderDateFrom || order.orderDate >= orderDateFrom) &&

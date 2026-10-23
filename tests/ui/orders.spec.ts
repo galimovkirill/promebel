@@ -33,7 +33,7 @@ test('orders page loads identity and orders once', async ({
   });
 });
 
-test('orders can be filtered by number, showroom, creator and date range', async ({
+test('orders can be filtered by number, customer name, showroom, creator and date range', async ({
   page,
   api,
 }, testInfo) => {
@@ -54,11 +54,23 @@ test('orders can be filtered by number, showroom, creator and date range', async
     name: 'Дизайнер Анна Смирнова',
     role: 'designer',
   };
+  secondOrder.customer = {
+    ...fixtureCustomer,
+    id: '20000000-0000-4000-8000-000000000002',
+    type: 'legalEntity',
+    firstName: null,
+    lastName: null,
+    middleName: null,
+    phoneNumber: null,
+    legalName: 'ООО «Вектор»',
+    inn: '7801234567',
+  };
   api.orders = [structuredClone(fixtureOrder), secondOrder];
 
   await page.goto('/orders');
   const filters = page.getByRole('region', { name: 'Фильтры' });
   await expect(filters.getByLabel('Базовый номер договора')).toBeVisible();
+  await expect(filters.getByLabel('Заказчик')).toBeVisible();
   await expect(filters.getByLabel('Салон')).toBeVisible();
   await expect(filters.getByLabel('Создатель')).toBeVisible();
   await expect(
@@ -66,6 +78,18 @@ test('orders can be filtered by number, showroom, creator and date range', async
   ).toBeVisible();
 
   await filters.getByLabel('Базовый номер договора').fill('2801');
+  await filters.getByLabel('Заказчик').click();
+  await filters.getByLabel('Заказчик').fill('Вектор');
+  await expect(
+    page
+      .locator('.ant-select-dropdown:visible .ant-select-item-option')
+      .filter({ hasText: 'ООО «Вектор»' }),
+  ).toBeVisible();
+  await filters.getByLabel('Заказчик').fill('Иванова');
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: 'Иванова Анна Сергеевна' })
+    .click();
   await filters.getByLabel('Салон').click();
   await page
     .locator('.ant-select-dropdown:visible .ant-select-item-option')
@@ -92,6 +116,9 @@ test('orders can be filtered by number, showroom, creator and date range', async
     0,
   );
   expect(api.orderQueries.at(-1)).toContain('number=2801');
+  expect(api.orderQueries.at(-1)).toContain(
+    `customerId=${encodeURIComponent(fixtureCustomer.id)}`,
+  );
   expect(api.orderQueries.at(-1)).toContain(
     `showroomId=${encodeURIComponent(fixtureOrder.showroom!.id)}`,
   );

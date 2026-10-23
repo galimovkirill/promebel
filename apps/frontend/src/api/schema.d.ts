@@ -698,6 +698,11 @@ export interface components {
             page: number;
             pageSize: number;
         };
+        OrderFilterCustomerDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         OrderFilterShowroomDto: {
             /** Format: uuid */
             id: string;
@@ -710,6 +715,7 @@ export interface components {
             name: string;
         };
         OrderFilterOptionsDto: {
+            customers: components["schemas"]["OrderFilterCustomerDto"][];
             showrooms: components["schemas"]["OrderFilterShowroomDto"][];
             creators: components["schemas"]["OrderFilterCreatorDto"][];
         };
@@ -1403,6 +1409,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 number?: string;
+                customerId?: string;
                 showroomId?: string;
                 createdById?: string;
                 orderDateFrom?: string;

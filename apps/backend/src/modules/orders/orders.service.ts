@@ -178,6 +178,7 @@ export class OrdersService {
             },
           }
         : {}),
+      ...(query.customerId ? { customerId: query.customerId } : {}),
       ...(query.showroomId ? { showroomId: query.showroomId } : {}),
       ...(query.createdById ? { createdById: BigInt(query.createdById) } : {}),
       ...(query.orderDateFrom || query.orderDateTo
@@ -212,7 +213,26 @@ export class OrdersService {
   }
 
   async filterOptions() {
-    const [showrooms, creators] = await this.prisma.$transaction([
+    const [customers, showrooms, creators] = await this.prisma.$transaction([
+      this.prisma.customer.findMany({
+        where: { orders: { some: {} } },
+        select: {
+          id: true,
+          type: true,
+          legalName: true,
+          lastName: true,
+          firstName: true,
+          middleName: true,
+        },
+        orderBy: [
+          { type: 'asc' },
+          { legalName: 'asc' },
+          { lastName: 'asc' },
+          { firstName: 'asc' },
+          { middleName: 'asc' },
+          { id: 'asc' },
+        ],
+      }),
       this.prisma.showroom.findMany({
         where: { orders: { some: {} } },
         select: { id: true, code: true, name: true, isActive: true },
@@ -225,6 +245,15 @@ export class OrdersService {
       }),
     ]);
     return {
+      customers: customers.map((customer) => ({
+        id: customer.id,
+        name:
+          customer.type === 'legalEntity'
+            ? customer.legalName!
+            : [customer.lastName, customer.firstName, customer.middleName]
+                .filter(Boolean)
+                .join(' '),
+      })),
       showrooms,
       creators: creators.map((creator) => ({
         id: creator.id.toString(),

@@ -36,6 +36,7 @@ export const dataProvider: DataProvider = {
           continue;
         const parameter = {
           number: 'number',
+          customerId: 'customerId',
           showroomId: 'showroomId',
           createdById: 'createdById',
           orderDateFrom: 'orderDateFrom',

@@ -564,6 +564,15 @@
             }
           },
           {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "showroomId",
             "required": false,
             "in": "query",
@@ -2475,6 +2484,22 @@
           "pageSize"
         ]
       },
+      "OrderFilterCustomerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
       "OrderFilterShowroomDto": {
         "type": "object",
         "properties": {
@@ -2517,6 +2542,12 @@
       "OrderFilterOptionsDto": {
         "type": "object",
         "properties": {
+          "customers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderFilterCustomerDto"
+            }
+          },
           "showrooms": {
             "type": "array",
             "items": {
@@ -2531,6 +2562,7 @@
           }
         },
         "required": [
+          "customers",
           "showrooms",
           "creators"
         ]

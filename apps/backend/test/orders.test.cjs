@@ -1411,6 +1411,15 @@ test('employees manage orders; only administrators may delete', async (t) => {
           legalOrder.body.contracts.map((contract) => contract.number).sort(),
           [`ЮР-${suffix}/ЮР`, `ЮР-${suffix}/ЮР/У`].sort(),
         );
+        const filterOptions = await agents.claims_manager
+          .get('/api/v1/orders/filter-options')
+          .expect(200);
+        assert.deepEqual(
+          filterOptions.body.customers.find(
+            (customer) => customer.id === legal.body.id,
+          ),
+          { id: legal.body.id, name: legalInput.legalName },
+        );
         await agents.admin
           .patch(`/api/v1/customers/${legal.body.id}`)
           .set('X-CSRF-Token', agents.admin.token)
@@ -1514,6 +1523,28 @@ test('employees manage orders; only administrators may delete', async (t) => {
             ...customer.body,
             canChangeType: false,
           });
+          if (index === 0) {
+            const filtered = await agents.technologist
+              .get('/api/v1/orders?pageSize=100')
+              .query({ customerId: customer.body.id })
+              .expect(200);
+            assert.ok(
+              filtered.body.data.some((order) => order.id === linked.body.id),
+            );
+            const missing = await agents.technologist
+              .get('/api/v1/orders?pageSize=100')
+              .query({
+                customerId: '00000000-0000-4000-8000-000000000000',
+              })
+              .expect(200);
+            assert.ok(
+              !missing.body.data.some((order) => order.id === linked.body.id),
+            );
+            await agents.technologist
+              .get('/api/v1/orders')
+              .query({ customerId: 'not-a-uuid' })
+              .expect(400);
+          }
           const stored = await prisma.order.findUnique({
             where: { id: linked.body.id },
           });

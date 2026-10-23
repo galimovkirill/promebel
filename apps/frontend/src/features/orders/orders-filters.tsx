@@ -11,6 +11,7 @@ import { FilterPanel } from '../../components/filter-panel';
 
 type OrderFilterForm = {
   number?: string;
+  customerId?: string;
   showroomId?: string;
   createdById?: string;
   orderDate?: [Dayjs, Dayjs];
@@ -28,6 +29,7 @@ function formValues(filters: CrudFilter[]): OrderFilterForm {
   const orderDateTo = filterValue(filters, 'orderDateTo');
   return {
     number: filterValue(filters, 'number'),
+    customerId: filterValue(filters, 'customerId'),
     showroomId: filterValue(filters, 'showroomId'),
     createdById: filterValue(filters, 'createdById'),
     orderDate:
@@ -42,8 +44,9 @@ function activeFilterCount(filters: CrudFilter[]) {
     filters.flatMap((filter) => ('field' in filter ? [filter.field] : [])),
   );
   return (
-    ['number', 'showroomId', 'createdById'].filter((field) => fields.has(field))
-      .length +
+    ['number', 'customerId', 'showroomId', 'createdById'].filter((field) =>
+      fields.has(field),
+    ).length +
     (fields.has('orderDateFrom') || fields.has('orderDateTo') ? 1 : 0)
   );
 }
@@ -75,6 +78,12 @@ export function OrdersFilters({
     const number = values.number?.trim();
     if (number)
       next.push({ field: 'number', operator: 'contains', value: number });
+    if (values.customerId)
+      next.push({
+        field: 'customerId',
+        operator: 'eq',
+        value: values.customerId,
+      });
     if (values.showroomId)
       next.push({
         field: 'showroomId',
@@ -105,6 +114,7 @@ export function OrdersFilters({
   const reset = () => {
     form.setFieldsValue({
       number: undefined,
+      customerId: undefined,
       showroomId: undefined,
       createdById: undefined,
       orderDate: undefined,
@@ -130,7 +140,7 @@ export function OrdersFilters({
             className="filter-panel-alert"
             type="warning"
             showIcon
-            message="Не удалось загрузить варианты салонов и создателей. Поиск по номеру и дате доступен."
+            message="Не удалось загрузить заказчиков, салоны и создателей. Поиск по номеру и дате доступен."
             action={
               <Button onClick={() => void options.refetch()}>Повторить</Button>
             }
@@ -143,6 +153,20 @@ export function OrdersFilters({
               maxLength={255}
               placeholder="Введите номер"
               autoComplete="off"
+            />
+          </Form.Item>
+          <Form.Item label="Заказчик" name="customerId">
+            <Select
+              allowClear
+              showSearch
+              loading={options.isLoading}
+              disabled={options.isError}
+              placeholder="Все заказчики"
+              optionFilterProp="label"
+              options={(options.data?.customers ?? []).map((customer) => ({
+                value: customer.id,
+                label: customer.name,
+              }))}
             />
           </Form.Item>
           <Form.Item label="Салон" name="showroomId">
