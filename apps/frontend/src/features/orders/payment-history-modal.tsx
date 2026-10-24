@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Button,
@@ -60,6 +60,7 @@ export function PaymentHistoryModal({
   const [contractId, setContractId] = useState<string>();
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const queryClient = useQueryClient();
   const [form] = Form.useForm<{
     amount: string;
     receivedAt: Dayjs;
@@ -119,6 +120,9 @@ export function PaymentHistoryModal({
           ...values,
           receivedAt: values.receivedAt.toISOString(),
         }),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.contractPayments(contractId),
       });
       form.resetFields();
       form.setFieldsValue({

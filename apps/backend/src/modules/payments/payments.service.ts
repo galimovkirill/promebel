@@ -28,7 +28,6 @@ const PAYMENT_SELECT = {
   receivedAt: true,
   method: true,
   purpose: true,
-  note: true,
   reversesId: true,
   recordedById: true,
   recordedBy: { select: { id: true, ...USER_NAME_SELECT, role: true } },
@@ -161,7 +160,6 @@ export class PaymentsService {
               contract.kind === 'services'
                 ? SERVICES_PAYMENT_PURPOSE
                 : input.purpose || null,
-            note: input.note || null,
             recordedById: BigInt(recordedById),
           },
           select: PAYMENT_SELECT,
@@ -210,7 +208,6 @@ export class PaymentsService {
             direction: 'refund',
             receivedAt: new Date(input.receivedAt),
             purpose: 'Payment reversal',
-            note: input.note || null,
             reversesId: original.id,
             recordedById: BigInt(recordedById),
           },

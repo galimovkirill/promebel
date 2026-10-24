@@ -443,7 +443,6 @@ async function resetDemoData(email: string, password: string) {
                   direction: 'refund',
                   receivedAt: new Date(createdAt.getTime() + 172800000),
                   purpose: 'Отмена платежа',
-                  note: 'Демонстрационный возврат',
                   reversesId: receiptId,
                   recordedById: administrators[0].id,
                   createdAt: new Date(createdAt.getTime() + 172800000),

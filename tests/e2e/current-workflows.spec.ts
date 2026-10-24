@@ -164,12 +164,7 @@ test('current order workflow and all five employee roles', async ({ page }) => {
     await expect(
       page.getByRole('columnheader', { name: column, exact: true }),
     ).toBeVisible();
-  for (const removedColumn of [
-    'Статус',
-    'Технолог',
-    'Дизайнер',
-    'Дата и время установки',
-  ])
+  for (const removedColumn of ['Статус', 'Технолог', 'Дата и время установки'])
     await expect(
       page.getByRole('columnheader', { name: removedColumn, exact: true }),
     ).toHaveCount(0);

@@ -12,6 +12,11 @@ source of public numbering; every order continues to be identified internally
 by its UUID and contains a required services contract. Existing orders,
 contracts, payments and documents are preserved.
 
+Migration `202610240001_remove_payment_note` removes the unused free-text
+`contract_payments.note` column. Existing note text is discarded; payment and
+refund amounts, dates, methods, purposes, recipients and reversal links remain
+unchanged.
+
 The working database migration ledger was inspected on 23 October 2026 and
 contained all 28 committed migrations through
 `202610230001_remove_order_number`, with no recorded rollback. See the compact

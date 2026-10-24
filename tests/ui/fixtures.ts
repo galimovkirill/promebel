@@ -958,7 +958,6 @@ export const test = base.extend<{ api: MockCrm }>({
               method: body.method || null,
               purpose:
                 contract?.kind === 'services' ? 'Оплата' : body.purpose || null,
-              note: body.note || null,
               reversesId: null,
               recordedById,
               recordedBy: {

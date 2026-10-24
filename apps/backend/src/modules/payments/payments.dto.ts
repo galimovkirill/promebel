@@ -5,7 +5,6 @@ import {
   IsOptional,
   IsString,
   Matches,
-  MaxLength,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { SUPPORTED_ROLES } from '../../common/roles';
@@ -46,26 +45,12 @@ export class CreateContractPaymentDto {
   @IsString()
   @Matches(/^\d+$/)
   recordedById?: string;
-
-  @ApiProperty({ type: String, required: false, maxLength: 2000 })
-  @Transform(trim)
-  @IsOptional()
-  @IsString()
-  @MaxLength(2000)
-  note?: string;
 }
 
 export class ReverseContractPaymentDto {
   @ApiProperty({ type: String, format: 'date-time' })
   @IsDateString({ strict: true })
   receivedAt!: string;
-
-  @ApiProperty({ type: String, required: false, maxLength: 2000 })
-  @Transform(trim)
-  @IsOptional()
-  @IsString()
-  @MaxLength(2000)
-  note?: string;
 }
 
 export class PaymentRecipientDto {
@@ -87,7 +72,6 @@ export class ContractPaymentDto {
   @ApiProperty({ type: String, format: 'date-time' }) receivedAt!: string;
   @ApiProperty({ type: String, nullable: true }) method!: string | null;
   @ApiProperty({ type: String, nullable: true }) purpose!: string | null;
-  @ApiProperty({ type: String, nullable: true }) note!: string | null;
   @ApiProperty({ type: String, nullable: true }) reversesId!: string | null;
   @ApiProperty({ type: String }) recordedById!: string;
   @ApiProperty({ type: PaymentRecipientDto }) recordedBy!: PaymentRecipientDto;

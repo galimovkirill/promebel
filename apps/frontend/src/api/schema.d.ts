@@ -842,7 +842,6 @@ export interface components {
             receivedAt: string;
             method: string | null;
             purpose: string | null;
-            note: string | null;
             reversesId: string | null;
             recordedById: string;
             recordedBy: components["schemas"]["PaymentRecipientDto"];
@@ -862,7 +861,6 @@ export interface components {
             /** @enum {string} */
             purpose?: "Предоплата" | "Доплата";
             recordedById?: string;
-            note?: string;
         };
         PaymentRecipientListDto: {
             data: components["schemas"]["PaymentRecipientDto"][];
@@ -870,7 +868,6 @@ export interface components {
         ReverseContractPaymentDto: {
             /** Format: date-time */
             receivedAt: string;
-            note?: string;
         };
         FactorySettingsDto: {
             sellerLegalName: string;

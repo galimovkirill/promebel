@@ -10,6 +10,26 @@ test('orders page marks installment order numbers and loads data once', async ({
   page,
   api,
 }, testInfo) => {
+  const furnitureContract = api.orders[0].contracts[0];
+  api.orders[0].paidAmount = '1000.00';
+  api.orders[0].balance = '130251.74';
+  furnitureContract.paidAmount = '1000.00';
+  furnitureContract.balance = '124000.50';
+  api.payments.set(furnitureContract.id, [
+    {
+      id: 'fixture-payment',
+      contractId: furnitureContract.id,
+      amount: '1000.00',
+      direction: 'receipt',
+      receivedAt: '2026-10-09T10:30:00.000Z',
+      method: 'QR-код',
+      purpose: 'Предоплата',
+      reversesId: null,
+      recordedById: fixtureOrder.createdBy.id,
+      recordedBy: fixtureOrder.createdBy,
+      createdAt: '2026-10-09T10:30:00.000Z',
+    },
+  ]);
   await page.goto('/orders');
   await expect(page.getByText('Заказов: 1', { exact: true })).toBeVisible();
   await expect(
@@ -24,6 +44,49 @@ test('orders page marks installment order numbers and loads data once', async ({
   await expect(
     page.getByText('Администратор А.', { exact: true }),
   ).toBeVisible();
+  const detailsButton = page.getByRole('button', {
+    name: `Показать подробности заказа ${fixtureOrder.number}`,
+    exact: true,
+  });
+  await expect(detailsButton).toHaveAttribute('aria-expanded', 'false');
+  await detailsButton.click();
+  const details = page.getByLabel(
+    `Подробная информация о заказе ${fixtureOrder.number}`,
+  );
+  const hideDetailsButton = page.getByRole('button', {
+    name: `Скрыть подробности заказа ${fixtureOrder.number}`,
+    exact: true,
+  });
+  await expect(hideDetailsButton).toHaveAttribute('aria-expanded', 'true');
+  await expect(details).toBeVisible();
+  await expect(details.getByText('Иванова Анна Сергеевна')).toBeVisible();
+  await expect(details.getByText('Салон на Ленинском (MSK-01)')).toBeVisible();
+  await expect(details.getByText('Стоимость и оплата')).toBeVisible();
+  await expect(details.getByText('Договоры')).toBeVisible();
+  await expect(details.getByText('История платежей')).toBeVisible();
+  const contracts = details.locator('.order-contracts-grid');
+  await expect(contracts.getByText('НШ2801/Р', { exact: true })).toBeVisible();
+  await expect(contracts.getByText('НШ2801/У', { exact: true })).toBeVisible();
+  const paymentHistory = details.getByLabel(
+    `История платежей по договору ${fixtureOrder.contractNumber}`,
+  );
+  await expect(paymentHistory.getByText('Платёж — 1 000,00 ₽')).toBeVisible();
+  await expect(paymentHistory).toContainText('QR-код · Предоплата');
+  await expect(paymentHistory).toContainText(
+    `Принял: ${fixtureOrder.createdBy.name}`,
+  );
+  await expect(paymentHistory).not.toContainText('Примечание');
+  await page.getByRole('heading', { name: 'Заказы', exact: true }).hover();
+  await expect(
+    page.getByRole('tooltip', { name: 'Скрыть подробности', exact: true }),
+  ).not.toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('orders-table-expanded.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+  await hideDetailsButton.click();
+  await expect(details).not.toBeVisible();
   expect(api.identityReads).toBe(1);
   expect(api.orderReads).toBe(1);
   await page.screenshot({
@@ -31,6 +94,35 @@ test('orders page marks installment order numbers and loads data once', async ({
     fullPage: true,
     animations: 'disabled',
   });
+});
+
+test('expanded order retries payment history after a load error', async ({
+  page,
+  api,
+}) => {
+  const contract = fixtureOrder.contracts[0];
+  const path = `/api/v1/contracts/${contract.id}/payments`;
+  api.fail('GET', path, { status: 503, message: 'Payments unavailable' });
+
+  await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Показать подробности заказа ${fixtureOrder.number}`,
+      exact: true,
+    })
+    .click();
+  const history = page.getByLabel(
+    `История платежей по договору ${contract.number}`,
+  );
+  await expect(history.getByRole('alert')).toContainText(
+    'Не удалось загрузить историю платежей.',
+  );
+  await expect(history).not.toContainText('Payments unavailable');
+
+  api.recover('GET', path);
+  await history.getByRole('button', { name: 'Повторить' }).click();
+  await expect(history.getByText('Платежей пока нет.')).toBeVisible();
+  await expect(history.getByRole('alert')).toHaveCount(0);
 });
 
 test('orders can be filtered by number, customer name, showroom, creator and date range', async ({
@@ -162,6 +254,18 @@ test('order totals expose contract breakdown and record contract payments', asyn
     },
   ];
   await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Показать подробности заказа ${fixtureOrder.number}`,
+      exact: true,
+    })
+    .click();
+  const inlinePaymentHistory = page.getByLabel(
+    `История платежей по договору ${fixtureOrder.contractNumber}`,
+  );
+  await expect(
+    inlinePaymentHistory.getByText('Платежей пока нет.'),
+  ).toBeVisible();
   await expect(
     page.getByRole('columnheader', { name: 'Стоимость' }),
   ).toBeVisible();
@@ -218,6 +322,10 @@ test('order totals expose contract breakdown and record contract payments', asyn
   });
   await dialog.getByRole('button', { name: 'Записать платёж' }).click();
   await expect(dialog).not.toBeVisible();
+  await expect(
+    inlinePaymentHistory.getByText('Платёж — 1 000,00 ₽'),
+  ).toBeVisible();
+  await expect(inlinePaymentHistory).toContainText('QR-код · Предоплата');
   expect(api.mutations.at(-1)).toMatchObject({
     method: 'POST',
     path: `/api/v1/contracts/${fixtureOrder.contracts[0].id}/payments`,
@@ -1279,7 +1387,7 @@ for (const role of [
     await expect(page.locator('.role-tag')).toHaveText(ROLE_LABELS[role]);
     const row = page.getByRole('row').filter({
       has: page.getByRole('cell', {
-        name: fixtureOrder.number,
+        name: fixtureOrder.contractNumber,
         exact: true,
       }),
     });
@@ -1308,17 +1416,12 @@ for (const role of [
       .getByRole('columnheader', { name: 'Действия', exact: true })
       .evaluate((element) => element.getBoundingClientRect().width);
     expect(actionsWidth).toBeLessThanOrEqual(176);
-    for (const label of [
-      'Статус',
-      'Технолог',
-      'Дизайнер',
-      'Дата и время установки',
-    ]) {
+    for (const label of ['Статус', 'Технолог', 'Дата и время установки']) {
       await expect(
         page.getByRole('columnheader', { name: label, exact: true }),
       ).toHaveCount(0);
     }
-    await expect(page.getByRole('columnheader')).toHaveCount(7);
+    await expect(page.getByRole('columnheader')).toHaveCount(8);
     await expect(
       page.getByRole('columnheader', { name: 'Салон', exact: true }),
     ).toBeVisible();

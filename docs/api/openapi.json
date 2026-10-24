@@ -2952,10 +2952,6 @@
             "type": "string",
             "nullable": true
           },
-          "note": {
-            "type": "string",
-            "nullable": true
-          },
           "reversesId": {
             "type": "string",
             "nullable": true
@@ -2979,7 +2975,6 @@
           "receivedAt",
           "method",
           "purpose",
-          "note",
           "reversesId",
           "recordedById",
           "recordedBy",
@@ -3033,10 +3028,6 @@
           "recordedById": {
             "type": "string",
             "pattern": "^\\d+$"
-          },
-          "note": {
-            "type": "string",
-            "maxLength": 2000
           }
         },
         "required": [
@@ -3064,10 +3055,6 @@
           "receivedAt": {
             "type": "string",
             "format": "date-time"
-          },
-          "note": {
-            "type": "string",
-            "maxLength": 2000
           }
         },
         "required": [

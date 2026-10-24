@@ -310,6 +310,18 @@ test('employees manage orders; only administrators may delete', async (t) => {
             purpose: 'Предоплата',
           })
           .expect(400);
+        await agents.admin
+          .post(`/api/v1/contracts/${mattress.id}/payments`)
+          .set('X-CSRF-Token', agents.admin.token)
+          .send({
+            amount: '20000',
+            receivedAt: '2026-10-11T12:00:00.000Z',
+            method: 'Безналичные',
+            purpose: 'Предоплата',
+            note: 'Удалённое поле',
+            recordedById: users.designer.id.toString(),
+          })
+          .expect(400);
         const payment = await agents.admin
           .post(`/api/v1/contracts/${mattress.id}/payments`)
           .set('X-CSRF-Token', agents.admin.token)
@@ -322,6 +334,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
           })
           .expect(201);
         assert.equal(payment.body.amount, '20000.00');
+        assert.equal('note' in payment.body, false);
         assert.equal(payment.body.recordedById, users.designer.id.toString());
         assert.equal(payment.body.recordedBy.name, users.designer.name);
         assert.equal(
@@ -362,8 +375,17 @@ test('employees manage orders; only administrators may delete', async (t) => {
         await agents.admin
           .post(`/api/v1/payments/${payment.body.id}/reverse`)
           .set('X-CSRF-Token', agents.admin.token)
+          .send({
+            receivedAt: '2026-10-11T13:00:00.000Z',
+            note: 'Удалённое поле',
+          })
+          .expect(400);
+        const refund = await agents.admin
+          .post(`/api/v1/payments/${payment.body.id}/reverse`)
+          .set('X-CSRF-Token', agents.admin.token)
           .send({ receivedAt: '2026-10-11T13:00:00.000Z' })
           .expect(201);
+        assert.equal('note' in refund.body, false);
         assert.equal(
           (
             await agents.admin

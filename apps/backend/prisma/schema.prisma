@@ -240,7 +240,6 @@ model ContractPayment {
   reversesId   String?                  @unique(map: "contract_payments_reverses_id_key") @map("reverses_id") @db.Uuid
   reverses     ContractPayment?         @relation("PaymentReversal", fields: [reversesId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   reversal     ContractPayment?         @relation("PaymentReversal")
-  note         String?
   createdAt    DateTime                 @default(now()) @map("created_at") @db.Timestamptz
 
   @@index([contractId, receivedAt], map: "contract_payments_contract_received_idx")
