@@ -341,31 +341,31 @@ a {
   overflow: hidden;
 }
 .filter-panel {
-  margin-bottom: 20px;
-  padding: 20px 24px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
   background: white;
   border: 1px solid #e3e7df;
   border-radius: 12px;
 }
 .filter-panel-heading {
-  margin-bottom: 16px;
+  margin-bottom: 10px;
 }
 .filter-panel-content {
   min-width: 0;
 }
 .filter-panel-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0 16px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0 12px;
 }
 .filter-panel-grid .ant-form-item {
-  margin-bottom: 16px;
+  margin-bottom: 10px;
 }
 .filter-panel-grid .ant-picker {
   width: 100%;
 }
 .filter-panel-alert {
-  margin-bottom: 16px;
+  margin-bottom: 10px;
 }
 .filter-panel-actions {
   display: flex;
@@ -452,7 +452,6 @@ a {
   display: grid;
   place-items: center;
 }
-.statistics-filters,
 .statistics-panel,
 .statistics-loading {
   margin-bottom: 24px;
@@ -461,16 +460,26 @@ a {
   border: 1px solid #e3e7df;
   border-radius: 12px;
 }
+.statistics-filters {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  background: white;
+  border: 1px solid #e3e7df;
+  border-radius: 12px;
+}
 .statistics-quick-periods {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 18px;
+  margin-bottom: 10px;
 }
 .statistics-filter-grid {
   display: grid;
   grid-template-columns: 1.3fr repeat(4, minmax(0, 1fr));
-  gap: 0 16px;
+  gap: 0 12px;
+}
+.statistics-filter-grid .ant-form-item {
+  margin-bottom: 10px;
 }
 .statistics-filter-grid .ant-picker {
   width: 100%;
@@ -688,6 +697,7 @@ a {
   .order-payment-history-grid {
     grid-template-columns: repeat(2, minmax(240px, 1fr));
   }
+  .filter-panel-grid,
   .statistics-filter-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -740,7 +750,7 @@ a {
     flex-direction: column;
   }
   .filter-panel {
-    padding: 18px 16px;
+    padding: 14px 12px;
   }
   .filter-panel-grid {
     grid-template-columns: 1fr;
@@ -752,10 +762,12 @@ a {
   .login-card {
     padding: 28px;
   }
-  .statistics-filters,
   .statistics-panel,
   .statistics-loading {
     padding: 18px 16px;
+  }
+  .statistics-filters {
+    padding: 14px 12px;
   }
   .statistics-filter-grid,
   .statistics-summary-grid,
