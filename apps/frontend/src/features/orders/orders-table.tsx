@@ -506,7 +506,7 @@ export function OrdersTable({
         <Table.Column<Order>
           title="Салон"
           dataIndex="showroom"
-          width={120}
+          width={140}
           render={(showroom: Order['showroom']) =>
             showroom ? (
               <Tooltip
@@ -527,7 +527,7 @@ export function OrdersTable({
         <Table.Column<Order>
           title="Дизайнер"
           dataIndex={['createdBy', 'name']}
-          width={180}
+          width={200}
           render={(value: string) => shortEmployeeName(value)}
         />
         <Table.Column<Order>
