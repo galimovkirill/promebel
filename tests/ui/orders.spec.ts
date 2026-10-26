@@ -42,6 +42,12 @@ test('orders page marks installment order numbers and loads data once', async ({
     page.getByRole('columnheader', { name: 'Дизайнер', exact: true }),
   ).toBeVisible();
   await expect(
+    page.getByRole('columnheader', { name: 'Дата оформления', exact: true }),
+  ).toHaveCount(0);
+  expect(
+    (await page.getByRole('columnheader').allTextContents()).slice(-3),
+  ).toEqual(['Салон', 'Дизайнер', 'Действия']);
+  await expect(
     page.getByText('Администратор А.', { exact: true }),
   ).toBeVisible();
   const detailsButton = page.getByRole('button', {

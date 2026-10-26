@@ -419,7 +419,7 @@ export function OrdersTable({
         rowKey="id"
         dataSource={orders}
         loading={loading}
-        scroll={{ x: 1260 }}
+        scroll={{ x: 1100 }}
         locale={{
           emptyText: loadFailed
             ? 'Заказы недоступны'
@@ -469,39 +469,6 @@ export function OrdersTable({
           )}
         />
         <Table.Column<Order>
-          title="Дата оформления"
-          dataIndex="orderDate"
-          width={156}
-          render={(value: string) => formatOrderDate(value)}
-        />
-        <Table.Column<Order>
-          title="Салон"
-          dataIndex="showroom"
-          width={120}
-          render={(showroom: Order['showroom']) =>
-            showroom ? (
-              <Tooltip
-                title={
-                  <div>
-                    <div>{showroom.name}</div>
-                    <div>{showroom.address ?? 'Адрес не указан'}</div>
-                  </div>
-                }
-              >
-                <Typography.Text>{showroom.code}</Typography.Text>
-              </Tooltip>
-            ) : (
-              '—'
-            )
-          }
-        />
-        <Table.Column<Order>
-          title="Дизайнер"
-          dataIndex={['createdBy', 'name']}
-          width={180}
-          render={(value: string) => shortEmployeeName(value)}
-        />
-        <Table.Column<Order>
           title="Стоимость"
           dataIndex="totalCost"
           align="right"
@@ -535,6 +502,33 @@ export function OrdersTable({
               {rubleFormatter.format(Number(value))}
             </Typography.Text>
           )}
+        />
+        <Table.Column<Order>
+          title="Салон"
+          dataIndex="showroom"
+          width={120}
+          render={(showroom: Order['showroom']) =>
+            showroom ? (
+              <Tooltip
+                title={
+                  <div>
+                    <div>{showroom.name}</div>
+                    <div>{showroom.address ?? 'Адрес не указан'}</div>
+                  </div>
+                }
+              >
+                <Typography.Text>{showroom.code}</Typography.Text>
+              </Tooltip>
+            ) : (
+              '—'
+            )
+          }
+        />
+        <Table.Column<Order>
+          title="Дизайнер"
+          dataIndex={['createdBy', 'name']}
+          width={180}
+          render={(value: string) => shortEmployeeName(value)}
         />
         <Table.Column<Order>
           title="Действия"
