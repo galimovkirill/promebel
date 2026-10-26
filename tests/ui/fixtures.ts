@@ -527,6 +527,7 @@ export const test = base.extend<{ api: MockCrm }>({
               const customerId = searchParams.get('customerId');
               const showroomId = searchParams.get('showroomId');
               const createdById = searchParams.get('createdById');
+              const hasInstallment = searchParams.get('hasInstallment');
               const orderDateFrom = searchParams.get('orderDateFrom');
               const orderDateTo = searchParams.get('orderDateTo');
               const orders = api.orders.filter(
@@ -536,6 +537,8 @@ export const test = base.extend<{ api: MockCrm }>({
                   (!customerId || order.customer?.id === customerId) &&
                   (!showroomId || order.showroom?.id === showroomId) &&
                   (!createdById || order.createdBy.id === createdById) &&
+                  (hasInstallment === null ||
+                    order.hasInstallment === (hasInstallment === 'true')) &&
                   (!orderDateFrom || order.orderDate >= orderDateFrom) &&
                   (!orderDateTo || order.orderDate <= orderDateTo),
               );

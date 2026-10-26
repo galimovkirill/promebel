@@ -997,6 +997,38 @@ test('employees manage orders; only administrators may delete', async (t) => {
           assert.equal(installment.body.installmentPeriod, 3);
           assert.equal(installment.body.installmentSum, '62500.25');
           assert.equal(installment.body.installmentMonthlyPayment, '20833.42');
+          const installmentOrders = await agents.technologist
+            .get('/api/v1/orders?pageSize=100')
+            .query({ hasInstallment: true })
+            .expect(200);
+          assert.ok(
+            installmentOrders.body.data.some(
+              (order) => order.id === installment.body.id,
+            ),
+          );
+          assert.ok(
+            !installmentOrders.body.data.some(
+              (order) => order.id === regular.body.id,
+            ),
+          );
+          const regularOrders = await agents.technologist
+            .get('/api/v1/orders?pageSize=100')
+            .query({ hasInstallment: false })
+            .expect(200);
+          assert.ok(
+            regularOrders.body.data.some(
+              (order) => order.id === regular.body.id,
+            ),
+          );
+          assert.ok(
+            !regularOrders.body.data.some(
+              (order) => order.id === installment.body.id,
+            ),
+          );
+          await agents.technologist
+            .get('/api/v1/orders')
+            .query({ hasInstallment: 'invalid' })
+            .expect(400);
           await prisma.factorySettings.update({
             where: { id: 1 },
             data: { installmentMaxValue: '60000' },

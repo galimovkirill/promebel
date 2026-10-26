@@ -181,6 +181,13 @@ export class OrdersService {
       ...(query.customerId ? { customerId: query.customerId } : {}),
       ...(query.showroomId ? { showroomId: query.showroomId } : {}),
       ...(query.createdById ? { createdById: BigInt(query.createdById) } : {}),
+      ...(query.hasInstallment !== undefined
+        ? {
+            contracts: query.hasInstallment
+              ? { some: { kind: 'furniture', paymentScheme: 'installment' } }
+              : { none: { kind: 'furniture', paymentScheme: 'installment' } },
+          }
+        : {}),
       ...(query.orderDateFrom || query.orderDateTo
         ? {
             orderDate: {

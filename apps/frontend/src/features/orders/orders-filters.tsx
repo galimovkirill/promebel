@@ -14,6 +14,7 @@ type OrderFilterForm = {
   customerId?: string;
   showroomId?: string;
   createdById?: string;
+  hasInstallment?: 'true' | 'false';
   orderDate?: [Dayjs, Dayjs];
 };
 
@@ -32,6 +33,8 @@ function formValues(filters: CrudFilter[]): OrderFilterForm {
     customerId: filterValue(filters, 'customerId'),
     showroomId: filterValue(filters, 'showroomId'),
     createdById: filterValue(filters, 'createdById'),
+    hasInstallment: filterValue(filters, 'hasInstallment') as
+      'true' | 'false' | undefined,
     orderDate:
       orderDateFrom && orderDateTo
         ? [dayjs(orderDateFrom), dayjs(orderDateTo)]
@@ -44,9 +47,13 @@ function activeFilterCount(filters: CrudFilter[]) {
     filters.flatMap((filter) => ('field' in filter ? [filter.field] : [])),
   );
   return (
-    ['number', 'customerId', 'showroomId', 'createdById'].filter((field) =>
-      fields.has(field),
-    ).length +
+    [
+      'number',
+      'customerId',
+      'showroomId',
+      'createdById',
+      'hasInstallment',
+    ].filter((field) => fields.has(field)).length +
     (fields.has('orderDateFrom') || fields.has('orderDateTo') ? 1 : 0)
   );
 }
@@ -96,6 +103,12 @@ export function OrdersFilters({
         operator: 'eq',
         value: values.createdById,
       });
+    if (values.hasInstallment !== undefined)
+      next.push({
+        field: 'hasInstallment',
+        operator: 'eq',
+        value: values.hasInstallment,
+      });
     if (values.orderDate) {
       next.push({
         field: 'orderDateFrom',
@@ -117,6 +130,7 @@ export function OrdersFilters({
       customerId: undefined,
       showroomId: undefined,
       createdById: undefined,
+      hasInstallment: undefined,
       orderDate: undefined,
     });
     onChange([]);
@@ -195,6 +209,16 @@ export function OrdersFilters({
                 value: creator.id,
                 label: creator.name,
               }))}
+            />
+          </Form.Item>
+          <Form.Item label="Рассрочка" name="hasInstallment">
+            <Select
+              allowClear
+              placeholder="Все заказы"
+              options={[
+                { value: 'true', label: 'С рассрочкой' },
+                { value: 'false', label: 'Без рассрочки' },
+              ]}
             />
           </Form.Item>
           <Form.Item label="Дата оформления" name="orderDate">

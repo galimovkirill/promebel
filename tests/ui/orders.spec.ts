@@ -125,7 +125,7 @@ test('expanded order retries payment history after a load error', async ({
   await expect(history.getByRole('alert')).toHaveCount(0);
 });
 
-test('orders can be filtered by number, customer name, showroom, creator and date range', async ({
+test('orders can be filtered by number, customer name, showroom, creator, installment and date range', async ({
   page,
   api,
 }, testInfo) => {
@@ -165,6 +165,7 @@ test('orders can be filtered by number, customer name, showroom, creator and dat
   await expect(filters.getByLabel('Заказчик')).toBeVisible();
   await expect(filters.getByLabel('Салон')).toBeVisible();
   await expect(filters.getByLabel('Создатель')).toBeVisible();
+  await expect(filters.getByLabel('Рассрочка')).toBeVisible();
   await expect(
     filters.getByText('Дата оформления', { exact: true }),
   ).toBeVisible();
@@ -234,6 +235,24 @@ test('orders can be filtered by number, customer name, showroom, creator and dat
   await expect(
     page.getByRole('cell', { name: secondOrder.number, exact: true }),
   ).toBeVisible();
+
+  await filters.getByLabel('Рассрочка').click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: 'Без рассрочки' })
+    .click();
+  await filters.getByRole('button', { name: 'Применить' }).click();
+  await expect(page.getByText('Заказов: 1', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('cell', { name: secondOrder.number, exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('cell', {
+      name: `${fixtureOrder.number}/Р`,
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  expect(api.orderQueries.at(-1)).toContain('hasInstallment=false');
 });
 
 test('order totals expose contract breakdown and record contract payments', async ({

@@ -1409,6 +1409,7 @@ export interface operations {
                 customerId?: string;
                 showroomId?: string;
                 createdById?: string;
+                hasInstallment?: boolean;
                 orderDateFrom?: string;
                 orderDateTo?: string;
             };

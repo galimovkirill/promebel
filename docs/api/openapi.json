@@ -591,6 +591,14 @@
             }
           },
           {
+            "name": "hasInstallment",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "orderDateFrom",
             "required": false,
             "in": "query",

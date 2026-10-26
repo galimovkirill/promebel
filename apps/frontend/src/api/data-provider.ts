@@ -39,6 +39,7 @@ export const dataProvider: DataProvider = {
           customerId: 'customerId',
           showroomId: 'showroomId',
           createdById: 'createdById',
+          hasInstallment: 'hasInstallment',
           orderDateFrom: 'orderDateFrom',
           orderDateTo: 'orderDateTo',
         }[filter.field];

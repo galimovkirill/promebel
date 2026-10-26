@@ -27,6 +27,11 @@ export const ELEVATOR_TYPES = ['none', 'freight', 'passenger'] as const;
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
+const optionalBoolean = ({ value }: { value: unknown }) => {
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  return value;
+};
 
 export class MattressInputDto {
   @ApiProperty({ type: String, required: false, format: 'uuid' })
@@ -275,6 +280,12 @@ export class ListOrdersDto extends ListUsersDto {
   @IsOptional()
   @Matches(/^\d+$/)
   createdById?: string;
+
+  @ApiProperty({ type: Boolean, required: false })
+  @IsOptional()
+  @Transform(optionalBoolean)
+  @IsBoolean()
+  hasInstallment?: boolean;
 
   @ApiProperty({ type: String, required: false, format: 'date' })
   @IsOptional()
