@@ -121,7 +121,7 @@ function createSteps(user: User): TourProps['steps'] {
     steps.push({
       title: 'Инструменты администратора',
       description:
-        'Администратору также доступны сотрудники, салоны и настройки фабрики.',
+        'В меню «Управление» собраны пользователи, салоны и настройки фабрики.',
       target: target('admin-navigation'),
       placement: 'bottom',
     });

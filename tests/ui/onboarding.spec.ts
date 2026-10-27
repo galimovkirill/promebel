@@ -36,6 +36,9 @@ test('first visit offers and completes role-aware onboarding', async ({
     page.getByText('Разделы системы', { exact: true }),
   ).toBeVisible();
   await expect(page.getByText('1 из 8', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Открыть разделы управления' }),
+  ).toBeVisible();
 
   await page.getByRole('button', { name: 'Далее' }).click();
   await expect(

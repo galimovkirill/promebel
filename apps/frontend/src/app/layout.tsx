@@ -1,7 +1,7 @@
 import { useGetIdentity, useLogout } from '@refinedev/core';
 import { Avatar, Button, Layout, Popover, Tag, Typography } from 'antd';
 import { useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import type { User } from '../api/types';
 import { ROLE_LABELS } from '../api/types';
 import { canAdminister, canViewStatistics } from '../auth/permissions';
@@ -32,8 +32,13 @@ const userShortName = (user: User) => {
 export function AppLayout() {
   const { data: user } = useGetIdentity<User>();
   const { mutate: logout, isPending } = useLogout();
+  const location = useLocation();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [adminMenuOpen, setAdminMenuOpen] = useState(false);
   const shortName = user ? userShortName(user) : '';
+  const adminSectionActive = ['/users', '/showrooms', '/app-settings'].includes(
+    location.pathname,
+  );
 
   const logoutUser = () => {
     setUserMenuOpen(false);
@@ -70,20 +75,54 @@ export function AppLayout() {
               Клиенты
             </NavLink>
             {canAdminister(user?.role) && (
-              <span
-                className="admin-nav-links"
-                data-onboarding="admin-navigation"
+              <Popover
+                content={
+                  <nav
+                    className="admin-menu-popover"
+                    aria-label="Разделы управления"
+                  >
+                    <NavLink
+                      className="admin-menu-link"
+                      to="/users"
+                      onClick={() => setAdminMenuOpen(false)}
+                    >
+                      Пользователи
+                    </NavLink>
+                    <NavLink
+                      className="admin-menu-link"
+                      to="/showrooms"
+                      onClick={() => setAdminMenuOpen(false)}
+                    >
+                      Салоны
+                    </NavLink>
+                    <NavLink
+                      className="admin-menu-link"
+                      to="/app-settings"
+                      onClick={() => setAdminMenuOpen(false)}
+                    >
+                      Настройки фабрики
+                    </NavLink>
+                  </nav>
+                }
+                trigger="click"
+                placement="bottomLeft"
+                open={adminMenuOpen}
+                onOpenChange={setAdminMenuOpen}
               >
-                <NavLink className="nav-link" to="/users">
-                  Пользователи
-                </NavLink>
-                <NavLink className="nav-link" to="/showrooms">
-                  Салоны
-                </NavLink>
-                <NavLink className="nav-link" to="/app-settings">
-                  Настройки фабрики
-                </NavLink>
-              </span>
+                <button
+                  className={`admin-menu-trigger${adminSectionActive ? ' active' : ''}`}
+                  type="button"
+                  aria-label="Открыть разделы управления"
+                  aria-expanded={adminMenuOpen}
+                  data-onboarding="admin-navigation"
+                >
+                  Управление
+                  <span
+                    className={`admin-menu-chevron${adminMenuOpen ? ' admin-menu-chevron-open' : ''}`}
+                    aria-hidden="true"
+                  />
+                </button>
+              </Popover>
             )}
           </nav>
         </div>

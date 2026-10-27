@@ -1,6 +1,37 @@
 import { test, expect } from './fixtures';
 import { ROLE_LABELS } from '../../apps/frontend/src/api/types';
 
+test('admin sections are grouped in the management menu', async ({
+  page,
+  api,
+}, info) => {
+  api.role = 'admin';
+  await page.goto('/orders');
+
+  const trigger = page.getByRole('button', {
+    name: 'Открыть разделы управления',
+  });
+  await expect(trigger).toBeVisible();
+  await trigger.click();
+
+  const menu = page.getByRole('navigation', { name: 'Разделы управления' });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('link')).toHaveText([
+    'Пользователи',
+    'Салоны',
+    'Настройки фабрики',
+  ]);
+  await page.screenshot({
+    path: info.outputPath('management-menu.png'),
+    animations: 'disabled',
+  });
+
+  await menu.getByRole('link', { name: 'Салоны', exact: true }).click();
+  await expect(page).toHaveURL(/\/showrooms$/);
+  await expect(trigger).toHaveClass(/active/);
+  await expect(menu).not.toBeVisible();
+});
+
 for (const role of ['senior_technologist', 'claims_manager'] as const) {
   test(`admin creates ${role} with Russian role labels`, async ({
     page,
