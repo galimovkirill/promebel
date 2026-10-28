@@ -81,8 +81,17 @@ try:
         run(['pnpm', '--filter', '@promebel/backend', 'typecheck'])
         run(['pnpm', 'exec', 'eslint', 'apps/backend'])
         run(['pnpm', '--filter', '@promebel/backend', 'exec', 'node', '--test', '--test-concurrency=1',
-             'test/attachments.test.cjs', 'test/auth-users.test.cjs', 'test/config.test.cjs', 'test/orders.test.cjs',
+             'test/attachments.test.cjs', 'test/auth-users.test.cjs', 'test/blacklist.test.cjs',
+             'test/config.test.cjs', 'test/orders.test.cjs',
              'test/settings.test.cjs', 'test/showrooms.test.cjs'])
+        demo_reset_environment = {
+            'DEMO_ADMIN_EMAIL': 'verification-admin@example.test',
+            'DEMO_PASSWORD': 'Verification-demo-password-42',
+            'DEMO_RESET_CONFIRM': 'УДАЛИТЬ ВСЕ ДАННЫЕ',
+        }
+        for _ in range(2):
+            run(['pnpm', '--filter', '@promebel/backend', 'exec', 'node',
+                 'dist/scripts/demo-reset.js'], overrides=demo_reset_environment)
     if scope == 'full':
         run(['pnpm', '--filter', '@promebel/frontend', 'build'], overrides={'NODE_ENV': 'production'})
         run(['pnpm', 'admin:create'])

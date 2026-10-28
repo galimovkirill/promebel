@@ -41,6 +41,12 @@ export type StatisticsBreakdown =
   components['schemas']['StatisticsBreakdownRowDto'];
 export type StatisticsOrderBalance =
   components['schemas']['StatisticsOrderBalanceDto'];
+export type BlacklistEntry = components['schemas']['BlacklistEntryDto'];
+export type BlacklistEntryList = components['schemas']['BlacklistEntryListDto'];
+export type BlacklistOrderOptions =
+  components['schemas']['BlacklistOrderOptionsDto'];
+export type CreateBlacklistEntry =
+  components['schemas']['CreateBlacklistEntryDto'];
 export type Elevator = NonNullable<Order['elevator']>;
 
 export const ELEVATOR_LABELS: Record<Elevator, string> = {

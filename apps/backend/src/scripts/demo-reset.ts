@@ -315,6 +315,7 @@ async function resetDemoData(email: string, password: string) {
     await prisma.$transaction(
       async (tx) => {
         await tx.session.deleteMany();
+        await tx.blacklistEntry.deleteMany();
         await tx.contractPayment.deleteMany({ where: { direction: 'refund' } });
         await tx.contractPayment.deleteMany();
         await tx.contractDocument.deleteMany();
@@ -523,11 +524,40 @@ async function resetDemoData(email: string, password: string) {
         await tx.installmentPlan.createMany({ data: installmentPlans });
         await tx.contractPayment.createMany({ data: payments });
         await tx.contractPayment.createMany({ data: refunds });
+        await tx.blacklistEntry.createMany({
+          data: [
+            {
+              id: uuid(12, 1),
+              customerId: customers[0].id,
+              lastName: customers[0].lastName!,
+              firstName: customers[0].firstName!,
+              middleName: customers[0].middleName,
+              phoneNumber: customers[0].phoneNumber,
+              normalizedPhone: customers[0].phoneNumber?.replace(/\D/g, ''),
+              address: orders[0].address,
+              orderNumber: 'ДЕМО-0001',
+              reason: 'Неоднократное нарушение условий договора.',
+              createdById: administrators[0].id,
+              createdAt: daysBefore(today, 3, 12),
+            },
+            {
+              id: uuid(12, 2),
+              lastName: 'Сидоров',
+              firstName: 'Николай',
+              middleName: 'Павлович',
+              phoneNumber: '+7 999 555-44-33',
+              normalizedPhone: '79995554433',
+              reason: 'Зафиксирована попытка мошенничества.',
+              createdById: administrators[0].id,
+              createdAt: daysBefore(today, 1, 15),
+            },
+          ],
+        });
       },
       { timeout: 60000 },
     );
     console.log(
-      `Готово: ${employeeInputs.length} сотрудников, ${showrooms.length} салона, ${customers.length} клиентов и 72 заказа.`,
+      `Готово: ${employeeInputs.length} сотрудников, ${showrooms.length} салона, ${customers.length} клиентов, 72 заказа и 2 записи ЧС.`,
     );
     console.log(`Вход администра: ${email}`);
   } finally {

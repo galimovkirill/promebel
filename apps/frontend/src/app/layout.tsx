@@ -74,6 +74,9 @@ export function AppLayout() {
             >
               Клиенты
             </NavLink>
+            <NavLink className="nav-link" to="/blacklist">
+              Чёрный список
+            </NavLink>
             {canAdminister(user?.role) && (
               <Popover
                 content={

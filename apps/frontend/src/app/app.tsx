@@ -52,6 +52,11 @@ const StatisticsPage = lazy(() =>
     default: module.StatisticsPage,
   })),
 );
+const BlacklistPage = lazy(() =>
+  import('../features/blacklist/blacklist-page').then((module) => ({
+    default: module.BlacklistPage,
+  })),
+);
 
 function Loading() {
   return (
@@ -117,6 +122,11 @@ function RefineApp() {
         { name: 'orders', list: '/orders', meta: { label: 'Заказы' } },
         { name: 'customers', list: '/clients', meta: { label: 'Клиенты' } },
         {
+          name: 'blacklist',
+          list: '/blacklist',
+          meta: { label: 'Чёрный список' },
+        },
+        {
           name: 'users',
           list: '/users',
           meta: { label: 'Пользователи' },
@@ -155,6 +165,7 @@ function RefineApp() {
               }
             />
             <Route path="/clients" element={<ClientsPage />} />
+            <Route path="/blacklist" element={<BlacklistPage />} />
             <Route
               path="/users"
               element={

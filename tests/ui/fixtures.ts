@@ -1,6 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import type {
   ContractPayment,
+  BlacklistEntry,
   Customer,
   FactorySettings,
   Order,
@@ -269,6 +270,22 @@ export class MockCrm {
   users: User[] = [];
   orders: Order[] = [structuredClone(fixtureOrder)];
   customers: Customer[] = [structuredClone(fixtureCustomer)];
+  blacklist: BlacklistEntry[] = [
+    {
+      id: '30000000-0000-4000-8000-000000000001',
+      customerId: null,
+      fullName: 'Сидоров Николай Павлович',
+      lastName: 'Сидоров',
+      firstName: 'Николай',
+      middleName: 'Павлович',
+      phoneNumber: '+7 999 555-44-33',
+      address: 'Москва, ул. Примерная, д. 10',
+      orderNumber: 'НШ2801',
+      reason: 'Попытка мошенничества',
+      createdBy: { id: '1', name: 'Тестовый сотрудник' },
+      createdAt: '2026-10-20T12:00:00.000Z',
+    },
+  ];
   showrooms: Showroom[] = [structuredClone(fixtureShowroom)];
   payments = new Map<string, ContractPayment[]>();
   attachments = new Map<string, OrderAttachment[]>();
@@ -473,6 +490,71 @@ export const test = base.extend<{ api: MockCrm }>({
             }
             if (path === '/api/v1/auth/csrf')
               return route.fulfill({ json: { csrfToken: 'fixture-token' } });
+            if (path === '/api/v1/blacklist/order-options') {
+              return route.fulfill({
+                json: {
+                  data: [
+                    ...new Set(
+                      api.blacklist.flatMap(({ orderNumber }) =>
+                        orderNumber === null ? [] : [orderNumber],
+                      ),
+                    ),
+                  ].sort((a, b) => a.localeCompare(b, 'ru-RU')),
+                },
+              });
+            }
+            if (path === '/api/v1/blacklist') {
+              const page = Number(searchParams.get('page') ?? 1);
+              const pageSize = Number(searchParams.get('pageSize') ?? 25);
+              const normalizePhone = (value: string | null | undefined) => {
+                const digits = value?.replace(/\D/g, '') ?? '';
+                if (digits.length === 10) return `7${digits}`;
+                if (digits.length === 11 && digits.startsWith('8'))
+                  return `7${digits.slice(1)}`;
+                return digits;
+              };
+              const moscowDate = (value: string) => {
+                const parts = new Intl.DateTimeFormat('ru-RU', {
+                  timeZone: 'Europe/Moscow',
+                  year: 'numeric',
+                  month: '2-digit',
+                  day: '2-digit',
+                }).formatToParts(new Date(value));
+                const part = (type: Intl.DateTimeFormatPartTypes) =>
+                  parts.find((item) => item.type === type)?.value ?? '';
+                return `${part('year')}-${part('month')}-${part('day')}`;
+              };
+              const createdFrom = searchParams.get('createdFrom');
+              const createdTo = searchParams.get('createdTo');
+              const fields = ['fullName', 'phone', 'orderNumber'] as const;
+              const entries = api.blacklist.filter((entry) => {
+                const matchesFields = fields.every((field) => {
+                  const needle = searchParams.get(field)?.toLocaleLowerCase();
+                  if (!needle) return true;
+                  const value =
+                    field === 'phone'
+                      ? normalizePhone(entry.phoneNumber)
+                      : entry[field]?.toLocaleLowerCase();
+                  const normalizedNeedle =
+                    field === 'phone' ? normalizePhone(needle) : needle;
+                  return value?.includes(normalizedNeedle);
+                });
+                const date = moscowDate(entry.createdAt);
+                return (
+                  matchesFields &&
+                  (!createdFrom || date >= createdFrom) &&
+                  (!createdTo || date <= createdTo)
+                );
+              });
+              return route.fulfill({
+                json: {
+                  data: entries.slice((page - 1) * pageSize, page * pageSize),
+                  total: entries.length,
+                  page,
+                  pageSize,
+                },
+              });
+            }
             if (path === '/api/v1/orders/filter-options') {
               const showroomMap = new Map(
                 api.orders
@@ -613,6 +695,42 @@ export const test = base.extend<{ api: MockCrm }>({
             attachment.displayName = body.displayName;
             api.mutations.push({ method, path, body });
             return route.fulfill({ json: attachment });
+          }
+          if (
+            api.allowMutations &&
+            method === 'POST' &&
+            path === '/api/v1/blacklist'
+          ) {
+            const body = request.postDataJSON();
+            const customer = api.customers.find(
+              (candidate) => candidate.id === body.customerId,
+            );
+            const order = api.orders.find(
+              (candidate) => candidate.id === body.orderId,
+            );
+            const entry: BlacklistEntry = {
+              id: `30000000-0000-4000-8000-${String(api.blacklist.length + 1).padStart(12, '0')}`,
+              customerId: customer?.id ?? null,
+              fullName: customer
+                ? [customer.lastName, customer.firstName, customer.middleName]
+                    .filter(Boolean)
+                    .join(' ')
+                : [body.lastName, body.firstName, body.middleName]
+                    .filter(Boolean)
+                    .join(' '),
+              lastName: customer?.lastName ?? body.lastName,
+              firstName: customer?.firstName ?? body.firstName,
+              middleName: customer?.middleName ?? body.middleName ?? null,
+              phoneNumber: customer?.phoneNumber ?? body.phoneNumber ?? null,
+              address: order?.address ?? null,
+              orderNumber: order?.number ?? null,
+              reason: body.reason,
+              createdBy: { id: user.id, name: user.name },
+              createdAt: '2026-10-27T12:00:00.000Z',
+            };
+            api.blacklist.unshift(entry);
+            api.mutations.push({ method, path, body });
+            return route.fulfill({ status: 201, json: entry });
           }
           if (
             api.allowMutations &&

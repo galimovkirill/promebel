@@ -5,9 +5,9 @@ completed migration proposals were removed from the active documentation. The
 committed SQL files under `apps/backend/prisma/migrations` remain the
 authoritative migration definitions.
 
-The running working database was migrated and inspected on 23 October 2026.
-Its Prisma ledger contained all 28 committed migrations through
-`202610230001_remove_order_number`, with no recorded rollback.
+The running working database was migrated and inspected on 28 October 2026.
+Its Prisma ledger contained all 31 committed migrations through
+`202610270002_blacklist_person_names`, with no recorded rollback.
 
 | Migration                                           | Applied         | Effect and recovery record                                                                                                                                                                                                 |
 | --------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -22,6 +22,8 @@ Its Prisma ledger contained all 28 committed migrations through
 | `202610200003_showrooms`                            | 20 October 2026 | Added the showroom directory and nullable order showroom relation. Existing orders remain unchanged with no showroom assigned.                                                                                             |
 | `202610210001_order_attachments`                    | 21 October 2026 | Added order attachment metadata and uploader relations. Existing orders and users remain unchanged; file contents are stored separately under `storage/order-attachments`. Backup: `backups/pre-migrations-20261021.dump`. |
 | `202610230001_remove_order_number`                  | 23 October 2026 | Removed the redundant `orders.number` column and its unique constraint. Orders retain their UUIDs and all contract-backed public numbers. Backup: `backups/promebel-20261023-140217.dump`.                                 |
+| `202610270001_blacklist_entries`                    | 27 October 2026 | Added independent blacklist entries, optional customer links with `SET NULL`, immutable identity/order snapshots, creator audit fields and indexes used for customer/phone checks. Existing records were unchanged.        |
+| `202610270002_blacklist_person_names`               | 28 October 2026 | Replaced the blacklist full-name column with required surname and first-name columns plus optional patronymic. Existing names were preserved by backfill. Backup: `backups/promebel-20261028-114816.dump`.                 |
 
 Other committed migrations add customer email, lifting and prepayment settings,
 installment limits and calculations, UUID hardening, the order/contract

@@ -20,6 +20,9 @@ export function canAccess(
       (action === 'delete' && role === 'admin')
     );
   }
+  if (resource === 'blacklist') {
+    return ['list', 'create'].includes(action);
+  }
   if (resource === 'users') {
     return ['list', 'create'].includes(action) && role === 'admin';
   }

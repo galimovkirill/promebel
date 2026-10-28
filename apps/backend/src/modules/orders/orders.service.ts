@@ -14,6 +14,7 @@ import { runSerializableTransaction } from '../../common/prisma-transaction';
 import { paymentTotal } from '../../common/payment-total';
 import { DocumentStorageService } from '../documents/document-storage.service';
 import { AttachmentStorageService } from '../attachments/attachment-storage.service';
+import { normalizePhone } from '../../common/phone';
 import { CUSTOMER_SELECT } from '../customers/customers.service';
 import { ORDER_INCLUDE, publicOrder } from './order.presenter';
 import type {
@@ -757,6 +758,22 @@ export class OrdersService {
           : null;
         if (customerId && !customer) {
           throw new BadRequestException('Invalid customer assignment.');
+        }
+        const customerChanged = customerId !== existing?.customerId;
+        if (customer && (!id || customerChanged)) {
+          const normalizedPhone = normalizePhone(customer.phoneNumber);
+          const blacklistEntry = await tx.blacklistEntry.findFirst({
+            where: {
+              OR: [
+                { customerId: customer.id },
+                ...(normalizedPhone ? [{ normalizedPhone }] : []),
+              ],
+            },
+            select: { id: true },
+          });
+          if (blacklistEntry) {
+            throw new ConflictException('Customer is blacklisted.');
+          }
         }
         const showroomId =
           input.showroomId !== undefined

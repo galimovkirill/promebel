@@ -1,10 +1,11 @@
 DOCKER ?= docker
 ENV_FILE ?= .docker/compose.env
 COMPOSE = $(DOCKER) compose --env-file $(ENV_FILE)
+DEV_COMPOSE = $(COMPOSE) -f compose.yaml -f compose.watch.yaml
 
 .DEFAULT_GOAL := help
 
-.PHONY: help require-env pull build deploy update status logs logs-backend backup deploy-migrations update-migrations
+.PHONY: help require-env pull build deploy update status logs logs-backend restart-frontend restart-backend backup deploy-migrations update-migrations
 
 help:
 	@echo "Promebel deployment commands:"
@@ -13,6 +14,8 @@ help:
 	@echo "  make status              Show all Compose service states"
 	@echo "  make logs                Follow backend and frontend logs"
 	@echo "  make logs-backend        Show the last 200 backend log lines"
+	@echo "  make restart-frontend    Restart only the existing frontend container"
+	@echo "  make restart-backend     Rebuild and recreate only the development backend"
 	@echo "  make backup              Create a timestamped PostgreSQL dump"
 	@echo "  make update-migrations DATABASE_CHANGES_APPROVED=yes"
 	@echo "                           Pull and deploy with approved migrations"
@@ -40,6 +43,13 @@ logs: require-env
 
 logs-backend: require-env
 	$(COMPOSE) logs --tail=200 backend
+
+restart-frontend: require-env
+	$(COMPOSE) restart frontend
+
+restart-backend: require-env
+	$(DEV_COMPOSE) build backend
+	$(DEV_COMPOSE) up -d --no-deps --wait --wait-timeout 120 backend
 
 backup: require-env
 	@mkdir -p backups && chmod 700 backups

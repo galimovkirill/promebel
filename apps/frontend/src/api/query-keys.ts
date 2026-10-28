@@ -24,4 +24,9 @@ export const queryKeys = {
     ['order-attachments', orderId] as const,
   paymentRecipients: ['payment-recipients'] as const,
   statistics: (query: string) => ['statistics', query] as const,
+  blacklist: {
+    all: ['blacklist'] as const,
+    orderOptions: ['blacklist', 'order-options'] as const,
+    page: (query: string) => ['blacklist', query] as const,
+  },
 };

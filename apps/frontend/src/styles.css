@@ -175,6 +175,7 @@ a {
 .users-page,
 .showrooms-page,
 .clients-page,
+.blacklist-page,
 .orders-page,
 .statistics-page {
   max-width: 1280px;
@@ -455,6 +456,19 @@ a {
 }
 .order-expand-button-open span {
   transform: rotate(90deg);
+}
+.blacklist-expand-button span {
+  display: block;
+  font-size: 22px;
+  line-height: 1;
+  transform: rotate(0deg);
+  transition: transform 160ms ease;
+}
+.blacklist-expand-button-open span {
+  transform: rotate(90deg);
+}
+.blacklist-details {
+  padding: 12px 16px 20px;
 }
 .order-details {
   display: grid;

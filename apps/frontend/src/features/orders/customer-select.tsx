@@ -14,6 +14,8 @@ export function CustomerSelect({
   onChange,
   initialCustomer,
   onCustomerChange,
+  allowedTypes,
+  allowCreate = true,
 }: {
   id?: string;
   enabled: boolean;
@@ -21,6 +23,8 @@ export function CustomerSelect({
   onChange?: (value?: string) => void;
   initialCustomer?: Customer | null;
   onCustomerChange?: (customer?: Customer) => void;
+  allowedTypes?: Customer['type'][];
+  allowCreate?: boolean;
 }) {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -39,15 +43,16 @@ export function CustomerSelect({
       ),
     enabled,
   });
-  const options = (query.data?.data ?? []).map((customer) => ({
+  const customers = (query.data?.data ?? []).filter(
+    (customer) => !allowedTypes || allowedTypes.includes(customer.type),
+  );
+  const options = customers.map((customer) => ({
     value: customer.id,
     label: customerSelectLabel(customer),
   }));
-  const selectedCustomer = [
-    selected,
-    initialCustomer,
-    ...(query.data?.data ?? []),
-  ].find((customer) => customer?.id === value);
+  const selectedCustomer = [selected, initialCustomer, ...customers].find(
+    (customer) => customer?.id === value,
+  );
   return (
     <>
       <Select
@@ -70,13 +75,13 @@ export function CustomerSelect({
         }
         onChange={(id?: string) => {
           setSelected(
-            query.data?.data.find((customer) => customer.id === id) ??
+            customers.find((customer) => customer.id === id) ??
               (selected?.id === id ? selected : undefined),
           );
           setSearch('');
           onChange?.(id);
           onCustomerChange?.(
-            query.data?.data.find((customer) => customer.id === id) ??
+            customers.find((customer) => customer.id === id) ??
               (selected?.id === id ? selected : undefined),
           );
         }}
@@ -89,22 +94,26 @@ export function CustomerSelect({
             'Заказчики не найдены'
           )
         }
-        popupRender={(menu) => (
-          <>
-            {menu}
-            <Divider style={{ margin: '8px 0' }} />
-            <Button
-              type="link"
-              block
-              onClick={() => {
-                setDropdownOpen(false);
-                setCreating(true);
-              }}
-            >
-              Создать заказчика
-            </Button>
-          </>
-        )}
+        popupRender={
+          allowCreate
+            ? (menu) => (
+                <>
+                  {menu}
+                  <Divider style={{ margin: '8px 0' }} />
+                  <Button
+                    type="link"
+                    block
+                    onClick={() => {
+                      setDropdownOpen(false);
+                      setCreating(true);
+                    }}
+                  >
+                    Создать заказчика
+                  </Button>
+                </>
+              )
+            : undefined
+        }
       />
       {query.isError && (
         <Alert
@@ -119,17 +128,19 @@ export function CustomerSelect({
           }
         />
       )}
-      <CustomerFormModal
-        open={creating}
-        onCancel={() => setCreating(false)}
-        onSaved={(customer) => {
-          setSelected(customer);
-          onChange?.(customer.id);
-          onCustomerChange?.(customer);
-          setSearch('');
-          setCreating(false);
-        }}
-      />
+      {allowCreate && (
+        <CustomerFormModal
+          open={creating}
+          onCancel={() => setCreating(false)}
+          onSaved={(customer) => {
+            setSelected(customer);
+            onChange?.(customer.id);
+            onCustomerChange?.(customer);
+            setSearch('');
+            setCreating(false);
+          }}
+        />
+      )}
     </>
   );
 }

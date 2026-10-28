@@ -452,6 +452,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/blacklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BlacklistController_list"];
+        put?: never;
+        post: operations["BlacklistController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blacklist/order-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BlacklistController_orderOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1033,6 +1065,47 @@ export interface components {
             byCreator: components["schemas"]["StatisticsBreakdownRowDto"][];
             largestBalances: components["schemas"]["StatisticsOrderBalanceDto"][];
             filters: components["schemas"]["StatisticsFiltersDto"];
+        };
+        BlacklistCreatorDto: {
+            id: string;
+            name: string;
+        };
+        BlacklistEntryDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            customerId: string | null;
+            fullName: string;
+            lastName: string;
+            firstName: string;
+            middleName: string | null;
+            phoneNumber: string | null;
+            address: string | null;
+            orderNumber: string | null;
+            reason: string;
+            createdBy: components["schemas"]["BlacklistCreatorDto"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        BlacklistEntryListDto: {
+            data: components["schemas"]["BlacklistEntryDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        BlacklistOrderOptionsDto: {
+            data: string[];
+        };
+        CreateBlacklistEntryDto: {
+            /** Format: uuid */
+            customerId?: string | null;
+            /** Format: uuid */
+            orderId?: string | null;
+            lastName?: string;
+            firstName?: string;
+            middleName?: string | null;
+            phoneNumber?: string | null;
+            reason: string;
         };
     };
     responses: never;
@@ -1904,6 +1977,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatisticsDto"];
+                };
+            };
+        };
+    };
+    BlacklistController_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                fullName?: string;
+                phone?: string;
+                orderNumber?: string;
+                createdFrom?: string;
+                createdTo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlacklistEntryListDto"];
+                };
+            };
+        };
+    };
+    BlacklistController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBlacklistEntryDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlacklistEntryDto"];
+                };
+            };
+        };
+    };
+    BlacklistController_orderOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlacklistOrderOptionsDto"];
                 };
             };
         };

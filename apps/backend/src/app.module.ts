@@ -11,6 +11,7 @@ import { SettingsModule } from './modules/settings/settings.module';
 import { ShowroomsModule } from './modules/showrooms/showrooms.module';
 import { StatisticsModule } from './modules/statistics/statistics.module';
 import { AttachmentsModule } from './modules/attachments/attachments.module';
+import { BlacklistModule } from './modules/blacklist/blacklist.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { AttachmentsModule } from './modules/attachments/attachments.module';
     ShowroomsModule,
     StatisticsModule,
     AttachmentsModule,
+    BlacklistModule,
   ],
   controllers: [HealthController],
 })
