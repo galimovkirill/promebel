@@ -61,7 +61,7 @@ test('employees add independent blacklist entries and blocked customers cannot c
         firstName: 'Анна',
         lastName: 'Иванова',
         middleName: 'Сергеевна',
-        phoneNumber: '+7 (999) 123-45-67',
+        phoneNumber: '+79991234567',
       },
     });
     customerIds.push(linkedCustomer.id);
@@ -94,7 +94,7 @@ test('employees add independent blacklist entries and blocked customers cannot c
     assert.equal(linkedEntry.body.lastName, 'Иванова');
     assert.equal(linkedEntry.body.firstName, 'Анна');
     assert.equal(linkedEntry.body.middleName, 'Сергеевна');
-    assert.equal(linkedEntry.body.phoneNumber, '+7 (999) 123-45-67');
+    assert.equal(linkedEntry.body.phoneNumber, '+79991234567');
     assert.equal(linkedEntry.body.address, 'Москва, ул. Тестовая, д. 1');
     assert.equal(linkedEntry.body.orderNumber, `ЧС-${suffix}-1`);
     assert.equal(linkedEntry.body.reason, 'Нарушение условий договора');
@@ -190,6 +190,7 @@ test('employees add independent blacklist entries and blocked customers cannot c
       .expect(201);
     blacklistIds.push(manualEntry.body.id);
     assert.equal(manualEntry.body.fullName, 'Петров Пётр Петрович');
+    assert.equal(manualEntry.body.phoneNumber, '+79001112233');
     assert.equal(manualEntry.body.address, null);
     assert.equal(manualEntry.body.orderNumber, null);
     const phoneCustomer = await prisma.customer.create({
@@ -197,7 +198,7 @@ test('employees add independent blacklist entries and blocked customers cannot c
         id: randomUUID(),
         firstName: 'Пётр',
         lastName: 'Петров',
-        phoneNumber: '+7 (900) 111-22-33',
+        phoneNumber: '+79001112233',
       },
     });
     customerIds.push(phoneCustomer.id);

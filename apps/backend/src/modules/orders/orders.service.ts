@@ -766,7 +766,7 @@ export class OrdersService {
             where: {
               OR: [
                 { customerId: customer.id },
-                ...(normalizedPhone ? [{ normalizedPhone }] : []),
+                ...(normalizedPhone ? [{ phoneNumber: normalizedPhone }] : []),
               ],
             },
             select: { id: true },

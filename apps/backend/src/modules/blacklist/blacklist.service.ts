@@ -1,7 +1,7 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { contractBaseNumber } from '../../common/contract-number';
-import { normalizePhone } from '../../common/phone';
+import { normalizePhoneSearch } from '../../common/phone';
 import { USER_NAME_SELECT, userDisplayName } from '../../common/user-name';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
@@ -94,8 +94,8 @@ export class BlacklistService {
         : {}),
       ...(query.phone
         ? {
-            normalizedPhone: {
-              contains: normalizePhone(query.phone) ?? query.phone,
+            phoneNumber: {
+              contains: normalizePhoneSearch(query.phone),
             },
           }
         : {}),
@@ -183,7 +183,6 @@ export class BlacklistService {
           firstName,
           middleName,
           phoneNumber,
-          normalizedPhone: normalizePhone(phoneNumber),
           address,
           orderNumber,
           reason: input.reason,

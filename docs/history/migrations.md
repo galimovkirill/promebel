@@ -6,8 +6,8 @@ committed SQL files under `apps/backend/prisma/migrations` remain the
 authoritative migration definitions.
 
 The running working database was migrated and inspected on 28 October 2026.
-Its Prisma ledger contained all 31 committed migrations through
-`202610270002_blacklist_person_names`, with no recorded rollback.
+Its Prisma ledger contained all 32 committed migrations through
+`202610280001_russian_phone_format`, with no recorded rollback.
 
 | Migration                                           | Applied         | Effect and recovery record                                                                                                                                                                                                 |
 | --------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -24,6 +24,7 @@ Its Prisma ledger contained all 31 committed migrations through
 | `202610230001_remove_order_number`                  | 23 October 2026 | Removed the redundant `orders.number` column and its unique constraint. Orders retain their UUIDs and all contract-backed public numbers. Backup: `backups/promebel-20261023-140217.dump`.                                 |
 | `202610270001_blacklist_entries`                    | 27 October 2026 | Added independent blacklist entries, optional customer links with `SET NULL`, immutable identity/order snapshots, creator audit fields and indexes used for customer/phone checks. Existing records were unchanged.        |
 | `202610270002_blacklist_person_names`               | 28 October 2026 | Replaced the blacklist full-name column with required surname and first-name columns plus optional patronymic. Existing names were preserved by backfill. Backup: `backups/promebel-20261028-114816.dump`.                 |
+| `202610280001_russian_phone_format`                 | 28 October 2026 | Canonicalized customer, showroom and blacklist phones as Russian E.164 `+7XXXXXXXXXX`, added format constraints and removed the redundant normalized-phone column. Backup: `backups/promebel-20261028-131512.dump`.        |
 
 Other committed migrations add customer email, lifting and prepayment settings,
 installment limits and calculations, UUID hardening, the order/contract

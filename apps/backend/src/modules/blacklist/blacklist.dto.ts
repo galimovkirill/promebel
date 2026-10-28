@@ -14,6 +14,7 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
+import { transformPhone } from '../../common/phone';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -75,15 +76,15 @@ export class CreateBlacklistEntryDto {
     type: String,
     required: false,
     nullable: true,
-    maxLength: 255,
-    pattern: '^(?:\\D*\\d){10,11}\\D*$',
+    maxLength: 12,
+    pattern: '^\\+7\\d{10}$',
   })
-  @Transform(trimNullable)
+  @Transform(transformPhone)
   @ValidateIf((input: CreateBlacklistEntryDto) => !input.customerId)
   @IsDefined()
   @IsString()
-  @Matches(/^(?:\D*\d){10,11}\D*$/)
-  @MaxLength(255)
+  @Matches(/^\+7\d{10}$/)
+  @MaxLength(12)
   phoneNumber?: string | null;
 
   @ApiProperty({ type: String, maxLength: 4000 })

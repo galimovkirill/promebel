@@ -1,4 +1,5 @@
 import type { Customer } from '../../api/types';
+import { formatPhoneNumber } from '../../components/phone-input';
 
 export const customerName = (customer: Customer) =>
   customer.type === 'legalEntity'
@@ -10,4 +11,4 @@ export const customerName = (customer: Customer) =>
 export const customerSelectLabel = (customer: Customer) =>
   customer.type === 'legalEntity'
     ? `${customer.legalName} · ИНН ${customer.inn}`
-    : `${customerName(customer)} · ${customer.phoneNumber}`;
+    : `${customerName(customer)} · ${formatPhoneNumber(customer.phoneNumber)}`;

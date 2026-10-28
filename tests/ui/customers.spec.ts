@@ -71,7 +71,9 @@ test('customer lookup, nested creation, validation and draft preservation', asyn
   await customer
     .getByRole('button', { name: 'Создать заказчика', exact: true })
     .click();
-  await expect(customer).toContainText('от 7 до 15 цифр');
+  await expect(customer).toContainText(
+    'Введите российский номер телефона полностью.',
+  );
   await customer
     .getByLabel('Номер телефона', { exact: true })
     .fill('+7 (999) 765-43-21');

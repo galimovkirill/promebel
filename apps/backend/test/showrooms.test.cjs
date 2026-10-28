@@ -74,6 +74,7 @@ test('showroom reads are authenticated and management is admin-only', async () =
     assert.equal(created.body.code, `MSK-${suffix.toUpperCase()}`);
     assert.equal(created.body.name, 'Салон на Ленинском');
     assert.equal(created.body.address, 'Москва');
+    assert.equal(created.body.phoneNumber, '+74950000000');
     assert.ok(!('email' in created.body));
 
     const order = await agents.admin

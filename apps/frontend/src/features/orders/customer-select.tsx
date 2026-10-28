@@ -57,6 +57,7 @@ export function CustomerSelect({
     <>
       <Select
         id={id}
+        aria-label="Заказчик"
         value={value ?? undefined}
         open={dropdownOpen}
         onOpenChange={setDropdownOpen}

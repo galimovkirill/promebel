@@ -1982,7 +1982,7 @@
           "phoneNumber": {
             "type": "string",
             "nullable": true,
-            "maxLength": 255
+            "maxLength": 12
           },
           "email": {
             "type": "string",
@@ -2073,7 +2073,7 @@
           "phoneNumber": {
             "type": "string",
             "nullable": true,
-            "maxLength": 255
+            "maxLength": 12
           },
           "email": {
             "type": "string",
@@ -3446,7 +3446,7 @@
           "phoneNumber": {
             "type": "string",
             "nullable": true,
-            "maxLength": 32
+            "maxLength": 12
           }
         },
         "required": [
@@ -3474,7 +3474,7 @@
           "phoneNumber": {
             "type": "string",
             "nullable": true,
-            "maxLength": 32
+            "maxLength": 12
           },
           "isActive": {
             "type": "boolean"
@@ -3977,8 +3977,8 @@
           "phoneNumber": {
             "type": "string",
             "nullable": true,
-            "maxLength": 255,
-            "pattern": "^(?:\\D*\\d){10,11}\\D*$"
+            "maxLength": 12,
+            "pattern": "^\\+7\\d{10}$"
           },
           "reason": {
             "type": "string",

@@ -24,7 +24,7 @@ test('admin creates, edits and archives showrooms', async ({
     code: 'SPB-01',
     name: 'Салон на Невском',
     address: 'Санкт-Петербург, Невский проспект, 1',
-    phoneNumber: '+7 812 000-00-00',
+    phoneNumber: '+7 (812) 000-00-00',
   });
   await expect(page.getByText('Салон на Невском')).toBeVisible();
 

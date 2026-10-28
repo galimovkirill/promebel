@@ -7,6 +7,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Prisma } from '../../generated/prisma/client';
+import { normalizePhoneSearch } from '../../common/phone';
 import type {
   CreateCustomerDto,
   CustomerDto,
@@ -140,8 +141,10 @@ export class CustomersService {
     const terms = query.search?.split(/\s+/).filter(Boolean) ?? [];
     // Fold Russian letters explicitly: PostgreSQL clusters using the C locale
     // do not case-fold Cyrillic. All search text remains bound SQL parameters.
-    const filters = terms.map(
-      (term) => Prisma.sql`
+    const filters = terms.map((term) => {
+      const escapedTerm = term.toLowerCase().replace(/[\\%_]/g, '\\$&');
+      const phoneTerm = /\d/.test(term) ? normalizePhoneSearch(term) : '';
+      return Prisma.sql`(
       lower(translate(
         coalesce(customer_last_name, '') || ' ' ||
         coalesce(customer_first_name, '') || ' ' ||
@@ -154,9 +157,10 @@ export class CustomersService {
         coalesce(bank_name, '') || ' ' || coalesce(director_name, ''),
         'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ',
         'абвгдеёжзийклмнопрстуфхцчшщъыьэюя'))
-      LIKE ${`%${term.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`}
-    `,
-    );
+      LIKE ${`%${escapedTerm}%`}
+      ${phoneTerm ? Prisma.sql`OR phone_number LIKE ${`%${phoneTerm}%`}` : Prisma.empty}
+    )`;
+    });
     const data = await this.prisma.$queryRaw<RawCustomer[]>(Prisma.sql`
       SELECT id,
         CASE WHEN type = 'legal_entity' THEN 'legalEntity' ELSE 'individual' END AS type,

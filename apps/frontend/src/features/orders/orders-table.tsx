@@ -20,6 +20,7 @@ import {
   type Order,
 } from '../../api/types';
 import { ActionIcon } from '../../components/action-icon';
+import { formatPhoneNumber } from '../../components/phone-input';
 import {
   PAGE_SIZE_OPTIONS,
   russianPaginationItemRender,
@@ -181,7 +182,7 @@ function OrderDetails({ order }: { order: Order }) {
               : 'Не указан'}
           </Descriptions.Item>
           <Descriptions.Item label="Телефон">
-            {customer?.phoneNumber ?? 'Не указан'}
+            {formatPhoneNumber(customer?.phoneNumber) || 'Не указан'}
           </Descriptions.Item>
           <Descriptions.Item label="Электронная почта">
             {customer?.email ?? 'Не указана'}

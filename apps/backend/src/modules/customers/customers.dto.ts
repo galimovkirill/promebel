@@ -14,6 +14,7 @@ import {
   Max,
   ValidateIf,
 } from 'class-validator';
+import { transformPhone } from '../../common/phone';
 
 export const CUSTOMER_TYPES = ['individual', 'legalEntity'] as const;
 export type CustomerType = (typeof CUSTOMER_TYPES)[number];
@@ -76,14 +77,14 @@ export class CreateCustomerDto {
     type: String,
     required: false,
     nullable: true,
-    maxLength: 255,
+    maxLength: 12,
   })
-  @Transform(trim)
+  @Transform(transformPhone)
   @ValidateIf((input: CreateCustomerDto) => input.type === 'individual')
   @IsDefined()
   @IsString()
-  @MaxLength(255)
-  @Matches(/^(?=(?:\D*\d){7,15}\D*$)\+?[\d()\s-]+$/)
+  @MaxLength(12)
+  @Matches(/^\+7\d{10}$/)
   phoneNumber?: string | null;
 
   @ApiProperty({

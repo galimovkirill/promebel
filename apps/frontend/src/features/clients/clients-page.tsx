@@ -19,6 +19,7 @@ import { ActionIcon } from '../../components/action-icon';
 import { customerName } from '../customers/customer-display';
 import { canDeleteCustomer } from '../../auth/permissions';
 import { queryKeys } from '../../api/query-keys';
+import { formatPhoneNumber } from '../../components/phone-input';
 import {
   PAGE_SIZE_OPTIONS,
   russianPaginationItemRender,
@@ -155,7 +156,7 @@ export function ClientsPage() {
             render={(_, customer) =>
               customer.type === 'legalEntity'
                 ? customer.inn
-                : customer.phoneNumber
+                : formatPhoneNumber(customer.phoneNumber)
             }
           />
           <Table.Column<Customer>

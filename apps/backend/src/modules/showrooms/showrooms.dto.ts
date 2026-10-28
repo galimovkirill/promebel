@@ -11,6 +11,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { transformPhone } from '../../common/phone';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -47,11 +48,12 @@ export class CreateShowroomDto {
   @MaxLength(1000)
   address?: string | null;
 
-  @ApiProperty({ type: String, required: false, nullable: true, maxLength: 32 })
-  @Transform(trimNullable)
+  @ApiProperty({ type: String, required: false, nullable: true, maxLength: 12 })
+  @Transform(transformPhone)
   @IsOptional()
   @IsString()
-  @MaxLength(32)
+  @MaxLength(12)
+  @Matches(/^\+7\d{10}$/)
   phoneNumber?: string | null;
 }
 

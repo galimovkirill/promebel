@@ -16,6 +16,7 @@ import {
 import { useState } from 'react';
 import type { CreateShowroom, Showroom, UpdateShowroom } from '../../api/types';
 import { ActionIcon } from '../../components/action-icon';
+import { formatPhoneNumber, PhoneInput } from '../../components/phone-input';
 import {
   PAGE_SIZE_OPTIONS,
   russianPaginationItemRender,
@@ -211,6 +212,7 @@ export function ShowroomsPage() {
           <Table.Column<Showroom>
             title="Телефон"
             dataIndex="phoneNumber"
+            render={(value: string | null) => formatPhoneNumber(value) || '—'}
             width={170}
           />
           <Table.Column<Showroom>
@@ -320,9 +322,14 @@ export function ShowroomsPage() {
           <Form.Item
             name="phoneNumber"
             label="Телефон"
-            rules={[{ max: 32, message: 'Введите не более 32 символов.' }]}
+            rules={[
+              {
+                pattern: /^(?:\+7\d{10}|\+7 \(\d{3}\) \d{3}-\d{2}-\d{2})$/,
+                message: 'Введите российский номер телефона полностью.',
+              },
+            ]}
           >
-            <Input maxLength={32} autoComplete="tel" />
+            <PhoneInput />
           </Form.Item>
           <Button
             type="primary"

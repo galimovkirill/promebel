@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { api } from '../../api/client';
 import type { Customer, CreateCustomer, UpdateCustomer } from '../../api/types';
 import { queryKeys } from '../../api/query-keys';
+import { PhoneInput } from '../../components/phone-input';
 
 export function CustomerFormModal({
   open,
@@ -218,19 +219,12 @@ export function CustomerFormModal({
               rules={[
                 { required: true, message: 'Введите номер телефона.' },
                 {
-                  pattern: /^(?=(?:\D*\d){7,15}\D*$)\+?[\d()\s-]+$/,
-                  transform: (value: string) => value?.trim(),
-                  message:
-                    'Введите номер телефона: от 7 до 15 цифр. Можно использовать +, пробелы, скобки и дефисы.',
+                  pattern: /^(?:\+7\d{10}|\+7 \(\d{3}\) \d{3}-\d{2}-\d{2})$/,
+                  message: 'Введите российский номер телефона полностью.',
                 },
               ]}
             >
-              <Input
-                type="tel"
-                autoComplete="tel"
-                maxLength={255}
-                placeholder="Например, +7 (999) 123-45-67"
-              />
+              <PhoneInput />
             </Form.Item>
             <Form.Item
               name="email"

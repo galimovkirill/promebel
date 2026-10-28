@@ -13,13 +13,20 @@ import type {
 } from '../../apps/frontend/src/api/types';
 
 type Failure = { status: number; message: string } | 'network';
+
+const canonicalPhone = (value: string | null | undefined) => {
+  if (!value) return null;
+  const digits = value.replace(/\D/g, '');
+  return `+7${digits.slice(-10)}`;
+};
+
 export const fixtureCustomer: Customer = {
   id: 'fixture-customer',
   type: 'individual',
   firstName: 'Анна',
   lastName: 'Иванова',
   middleName: 'Сергеевна',
-  phoneNumber: '+7 (999) 123-45-67',
+  phoneNumber: '+79991234567',
   email: null,
   passportNumber: null,
   passportIssuedBy: null,
@@ -40,7 +47,7 @@ export const fixtureShowroom: Showroom = {
   code: 'MSK-01',
   name: 'Салон на Ленинском',
   address: 'Москва, Ленинский проспект, 1',
-  phoneNumber: '+7 495 000-00-00',
+  phoneNumber: '+74950000000',
   isActive: true,
   version: 0,
   createdAt: '2026-10-20T00:00:00.000Z',
@@ -278,7 +285,7 @@ export class MockCrm {
       lastName: 'Сидоров',
       firstName: 'Николай',
       middleName: 'Павлович',
-      phoneNumber: '+7 999 555-44-33',
+      phoneNumber: '+79995554433',
       address: 'Москва, ул. Примерная, д. 10',
       orderNumber: 'НШ2801',
       reason: 'Попытка мошенничества',
@@ -721,7 +728,8 @@ export const test = base.extend<{ api: MockCrm }>({
               lastName: customer?.lastName ?? body.lastName,
               firstName: customer?.firstName ?? body.firstName,
               middleName: customer?.middleName ?? body.middleName ?? null,
-              phoneNumber: customer?.phoneNumber ?? body.phoneNumber ?? null,
+              phoneNumber:
+                customer?.phoneNumber ?? canonicalPhone(body.phoneNumber),
               address: order?.address ?? null,
               orderNumber: order?.number ?? null,
               reason: body.reason,
@@ -756,7 +764,7 @@ export const test = base.extend<{ api: MockCrm }>({
                 code: body.code,
                 name: body.name,
                 address: body.address || null,
-                phoneNumber: body.phoneNumber || null,
+                phoneNumber: canonicalPhone(body.phoneNumber),
                 isActive: true,
                 version: 0,
                 createdAt: '2026-10-20T12:00:00.000Z',
@@ -781,7 +789,10 @@ export const test = base.extend<{ api: MockCrm }>({
               ...showroom,
               ...body,
               address: body.address ?? showroom.address,
-              phoneNumber: body.phoneNumber ?? showroom.phoneNumber,
+              phoneNumber:
+                body.phoneNumber === null
+                  ? null
+                  : (canonicalPhone(body.phoneNumber) ?? showroom.phoneNumber),
               version: showroom.version + 1,
               updatedAt: '2026-10-20T12:00:00.000Z',
             };
@@ -1021,7 +1032,7 @@ export const test = base.extend<{ api: MockCrm }>({
               firstName: legal ? null : body.firstName,
               lastName: legal ? null : body.lastName,
               middleName: legal ? null : body.middleName || null,
-              phoneNumber: legal ? null : body.phoneNumber,
+              phoneNumber: legal ? null : canonicalPhone(body.phoneNumber),
               email: legal ? null : body.email?.trim() || null,
               passportNumber: legal
                 ? null

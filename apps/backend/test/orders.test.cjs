@@ -1299,7 +1299,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
             id: randomUUID(),
             firstName: 'Имя',
             lastName: 'Фамилия',
-            phoneNumber: suffix,
+            phoneNumber: '+70000000000',
           },
         });
         try {
@@ -1416,6 +1416,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
           customerIds.push(response.body.id);
           assert.deepEqual(response.body, {
             ...customerInput,
+            phoneNumber: '+79991234567',
             id: response.body.id,
             type: 'individual',
             firstName: `${role}-${suffix}`,

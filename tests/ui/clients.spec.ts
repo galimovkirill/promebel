@@ -423,7 +423,7 @@ test('client creation shares validation, recovers from failure and refreshes ord
   await expect(form).not.toBeVisible();
   await expect(
     page.getByRole('row').filter({ hasText: 'Абрамов Иван Петрович' }),
-  ).toContainText('+79997654321');
+  ).toContainText('+7 (999) 765-43-21');
   expect(api.mutations[0].body).toMatchObject({
     email: 'client@example.ru',
     passportNumber: '4510 123456',
@@ -447,7 +447,7 @@ test('client creation shares validation, recovers from failure and refreshes ord
     .fill('Абрамов');
   await page
     .locator('.ant-select-dropdown:visible')
-    .getByText('Абрамов Иван Петрович · +79997654321', { exact: true })
+    .getByText('Абрамов Иван Петрович · +7 (999) 765-43-21', { exact: true })
     .click();
   await expect(order).toContainText('Абрамов Иван Петрович');
 });

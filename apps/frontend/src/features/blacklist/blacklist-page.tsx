@@ -26,6 +26,7 @@ import type {
   OrderList,
 } from '../../api/types';
 import { FilterPanel } from '../../components/filter-panel';
+import { formatPhoneNumber, PhoneInput } from '../../components/phone-input';
 import {
   PAGE_SIZE_OPTIONS,
   russianPaginationItemRender,
@@ -82,7 +83,7 @@ function BlacklistDetails({ entry }: { entry: BlacklistEntry }) {
       <Descriptions size="small" column={{ xs: 1, sm: 2, lg: 3 }}>
         <Descriptions.Item label="ФИО">{entry.fullName}</Descriptions.Item>
         <Descriptions.Item label="Телефон">
-          {entry.phoneNumber ?? 'Не указан'}
+          {formatPhoneNumber(entry.phoneNumber) || 'Не указан'}
         </Descriptions.Item>
         <Descriptions.Item label="Дата добавления">
           {formatCreatedAt(entry.createdAt)}
@@ -230,7 +231,7 @@ export function BlacklistPage() {
               <Input allowClear maxLength={767} />
             </Form.Item>
             <Form.Item label="Телефон" name="phone">
-              <Input allowClear maxLength={255} />
+              <PhoneInput allowClear />
             </Form.Item>
             <Form.Item label="Номер заказа" name="orderNumber">
               <Select
@@ -336,7 +337,7 @@ export function BlacklistPage() {
             title="Телефон"
             dataIndex="phoneNumber"
             width={170}
-            render={(value) => value ?? '—'}
+            render={(value: string | null) => formatPhoneNumber(value) || '—'}
           />
           <Table.Column<BlacklistEntry>
             title="Причина"
@@ -482,20 +483,12 @@ export function BlacklistPage() {
                     message: 'Введите телефон.',
                   },
                   {
-                    validator: async (_, value: unknown) => {
-                      if (
-                        typeof value === 'string' &&
-                        /^(?:\D*\d){10,11}\D*$/.test(value)
-                      )
-                        return;
-                      throw new Error(
-                        'Введите телефон, содержащий 10 или 11 цифр.',
-                      );
-                    },
+                    pattern: /^(?:\+7\d{10}|\+7 \(\d{3}\) \d{3}-\d{2}-\d{2})$/,
+                    message: 'Введите российский номер телефона полностью.',
                   },
                 ]}
               >
-                <Input maxLength={255} autoComplete="tel" />
+                <PhoneInput />
               </Form.Item>
             </>
           )}

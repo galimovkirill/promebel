@@ -108,7 +108,7 @@ test('employees view, filter and manually add people to the blacklist', async ({
       lastName: 'Петров',
       firstName: 'Пётр',
       middleName: 'Петрович',
-      phoneNumber: '+7 900 111-22-33',
+      phoneNumber: '+7 (900) 111-22-33',
       reason: 'Систематическое нарушение договорённостей',
     },
   });
