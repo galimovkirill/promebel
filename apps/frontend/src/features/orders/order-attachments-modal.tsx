@@ -265,6 +265,7 @@ export function OrderAttachmentsModal({
         )}
         <Input
           aria-label="Новое название файла"
+          placeholder="Введите новое название"
           value={renameValue}
           maxLength={255}
           disabled={renamePending}

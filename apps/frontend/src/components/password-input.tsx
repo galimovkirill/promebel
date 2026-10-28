@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react';
 export function PasswordInput(props: ComponentProps<typeof Input.Password>) {
   return (
     <Input.Password
+      placeholder="Введите пароль"
       {...props}
       iconRender={(visible) => (
         <button

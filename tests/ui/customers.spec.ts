@@ -44,6 +44,17 @@ test('customer lookup, nested creation, validation and draft preservation', asyn
     name: 'Создать заказчика',
     exact: true,
   });
+  await expect(customer.getByLabel('Имя', { exact: true })).toHaveAttribute(
+    'placeholder',
+    'Например, Иван',
+  );
+  await expect(customer.getByLabel('Фамилия', { exact: true })).toHaveAttribute(
+    'placeholder',
+    'Например, Иванов',
+  );
+  await expect(
+    customer.getByLabel('Отчество', { exact: true }),
+  ).toHaveAttribute('placeholder', 'Например, Иванович');
   await customer.getByRole('button', { name: 'Отмена', exact: true }).click();
   await expect(customer).not.toBeVisible();
   await order.getByRole('tab', { name: 'Заказ', exact: true }).click();

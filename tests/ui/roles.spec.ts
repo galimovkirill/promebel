@@ -46,6 +46,14 @@ for (const role of ['senior_technologist', 'claims_manager'] as const) {
       name: 'Создать пользователя',
       exact: true,
     });
+    await expect(form.getByLabel('Фамилия', { exact: true })).toHaveAttribute(
+      'placeholder',
+      'Например, Иванов',
+    );
+    await expect(form.getByLabel('Пароль', { exact: true })).toHaveAttribute(
+      'placeholder',
+      'Введите пароль',
+    );
     await form.getByLabel('Фамилия', { exact: true }).fill('Сотрудник');
     await form.getByLabel('Имя', { exact: true }).fill('Новый');
     await form.getByLabel('Отчество', { exact: true }).fill('Тестович');

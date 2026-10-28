@@ -259,7 +259,11 @@ export function PaymentHistoryModal({
                       { required: true, message: 'Укажите время платежа.' },
                     ]}
                   >
-                    <DatePicker showTime style={{ width: '100%' }} />
+                    <DatePicker
+                      showTime
+                      placeholder="Выберите дату и время"
+                      style={{ width: '100%' }}
+                    />
                   </Form.Item>
                   <Form.Item
                     name="method"

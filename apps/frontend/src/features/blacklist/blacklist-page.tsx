@@ -228,7 +228,11 @@ export function BlacklistPage() {
         >
           <div className="filter-panel-grid">
             <Form.Item label="ФИО" name="fullName">
-              <Input allowClear maxLength={767} />
+              <Input
+                allowClear
+                maxLength={767}
+                placeholder="Фамилия, имя или отчество"
+              />
             </Form.Item>
             <Form.Item label="Телефон" name="phone">
               <PhoneInput allowClear />
@@ -252,7 +256,10 @@ export function BlacklistPage() {
               />
             </Form.Item>
             <Form.Item label="Дата добавления" name="createdAt">
-              <DatePicker.RangePicker format="DD.MM.YYYY" />
+              <DatePicker.RangePicker
+                format="DD.MM.YYYY"
+                placeholder={['С', 'По']}
+              />
             </Form.Item>
           </div>
         </FilterPanel>
@@ -454,7 +461,11 @@ export function BlacklistPage() {
                   },
                 ]}
               >
-                <Input maxLength={255} autoComplete="family-name" />
+                <Input
+                  maxLength={255}
+                  autoComplete="family-name"
+                  placeholder="Например, Иванов"
+                />
               </Form.Item>
               <Form.Item
                 label="Имя"
@@ -467,10 +478,18 @@ export function BlacklistPage() {
                   },
                 ]}
               >
-                <Input maxLength={255} autoComplete="given-name" />
+                <Input
+                  maxLength={255}
+                  autoComplete="given-name"
+                  placeholder="Например, Иван"
+                />
               </Form.Item>
               <Form.Item label="Отчество" name="middleName">
-                <Input maxLength={255} autoComplete="additional-name" />
+                <Input
+                  maxLength={255}
+                  autoComplete="additional-name"
+                  placeholder="Например, Иванович"
+                />
               </Form.Item>
               <Form.Item
                 label="Телефон"
@@ -499,7 +518,12 @@ export function BlacklistPage() {
               { required: true, whitespace: true, message: 'Укажите причину.' },
             ]}
           >
-            <Input.TextArea maxLength={4000} rows={4} showCount />
+            <Input.TextArea
+              maxLength={4000}
+              rows={4}
+              showCount
+              placeholder="Опишите причину добавления в чёрный список"
+            />
           </Form.Item>
           {error && (
             <Alert

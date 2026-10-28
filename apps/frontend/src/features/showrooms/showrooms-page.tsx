@@ -306,7 +306,11 @@ export function ShowroomsPage() {
               { max: 255, message: 'Введите не более 255 символов.' },
             ]}
           >
-            <Input maxLength={255} autoComplete="organization" />
+            <Input
+              maxLength={255}
+              autoComplete="organization"
+              placeholder="Например, Салон на Ленинском"
+            />
           </Form.Item>
           <Form.Item
             name="address"
@@ -317,6 +321,7 @@ export function ShowroomsPage() {
               rows={3}
               maxLength={1000}
               autoComplete="street-address"
+              placeholder="Город, улица, дом"
             />
           </Form.Item>
           <Form.Item

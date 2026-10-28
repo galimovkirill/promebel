@@ -21,11 +21,13 @@ const sellerFields = [
     name: 'sellerLegalName',
     label: 'Юридическое наименование продавца',
     message: 'Укажите юридическое наименование продавца.',
+    placeholder: 'Например, ООО «Мебельная фабрика»',
   },
   {
     name: 'sellerDirectorName',
     label: 'ФИО генерального директора',
     message: 'Укажите ФИО генерального директора.',
+    placeholder: 'Например, Иванов Иван Иванович',
   },
 ] as const;
 const installmentMaxValueName = 'installmentMaxValue';
@@ -120,7 +122,7 @@ function SettingsForm({
         disabled={saving || reloading}
         requiredMark={false}
       >
-        {sellerFields.map(({ name, label, message }) => (
+        {sellerFields.map(({ name, label, message, placeholder }) => (
           <Form.Item
             key={name}
             name={name}
@@ -133,7 +135,11 @@ function SettingsForm({
               },
             ]}
           >
-            <Input maxLength={255} autoComplete="off" />
+            <Input
+              maxLength={255}
+              autoComplete="off"
+              placeholder={placeholder}
+            />
           </Form.Item>
         ))}
         {fields.map(({ name, label }) => (
@@ -158,7 +164,12 @@ function SettingsForm({
               },
             ]}
           >
-            <Input inputMode="decimal" suffix="%" autoComplete="off" />
+            <Input
+              inputMode="decimal"
+              suffix="%"
+              autoComplete="off"
+              placeholder="Например, 70"
+            />
           </Form.Item>
         ))}
         <Form.Item

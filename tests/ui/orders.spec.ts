@@ -318,6 +318,9 @@ test('order totals expose contract breakdown and record contract payments', asyn
   await expect(summary.getByText('Остаток', { exact: true })).toBeVisible();
   await expect(summary).toContainText('125 000,50 ₽');
   await expect(summary).toContainText('0,00 ₽');
+  await expect(
+    dialog.getByLabel('Дата и время платежа', { exact: true }),
+  ).toHaveAttribute('placeholder', 'Выберите дату и время');
   await page.screenshot({
     path: info.outputPath('payment-summary.png'),
     fullPage: true,
@@ -484,6 +487,14 @@ test('order editing adds a mattress contract without installment controls', asyn
   await dialog
     .getByRole('button', { name: 'Добавить договор на матрас' })
     .click();
+  await expect(dialog.getByLabel('Серия')).toHaveAttribute(
+    'placeholder',
+    'Например, Комфорт',
+  );
+  await expect(dialog.getByLabel('Ширина (мм)')).toHaveAttribute(
+    'placeholder',
+    'Например, 1600',
+  );
   await dialog.getByLabel('Серия').fill('Privilege Mustang');
   await dialog.getByLabel('Чехол').fill('Jersey');
   await dialog.getByLabel('Ширина (мм)').fill('1800');
@@ -691,6 +702,10 @@ test('employee uploads, renames and downloads an order attachment', async ({
   const renameDialog = page.getByRole('dialog', {
     name: 'Переименовать файл',
   });
+  await expect(renameDialog.getByLabel('Новое название файла')).toHaveAttribute(
+    'placeholder',
+    'Введите новое название',
+  );
   await renameDialog.getByLabel('Новое название файла').fill('Финальный макет');
   await renameDialog.getByRole('button', { name: 'Сохранить' }).click();
   await expect(

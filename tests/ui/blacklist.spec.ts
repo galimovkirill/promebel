@@ -70,6 +70,11 @@ test('employees view, filter and manually add people to the blacklist', async ({
   await expect(page.getByText('Сидоров Николай Павлович')).toBeVisible();
   await page.getByRole('button', { name: 'Сбросить' }).click();
 
+  await expect(page.getByLabel('ФИО')).toHaveAttribute(
+    'placeholder',
+    'Фамилия, имя или отчество',
+  );
+
   await page.getByLabel('Телефон').fill('79995554433');
   await page.getByRole('button', { name: 'Применить' }).click();
   await expect(page.getByText('Сидоров Николай Павлович')).toBeVisible();
@@ -83,6 +88,14 @@ test('employees view, filter and manually add people to the blacklist', async ({
   await page.getByRole('button', { name: 'Добавить в ЧС' }).click();
   const modal = page.getByRole('dialog', { name: 'Добавить в чёрный список' });
   await modal.getByRole('tab', { name: 'Новый человек' }).click();
+  await expect(modal.getByLabel('Фамилия')).toHaveAttribute(
+    'placeholder',
+    'Например, Иванов',
+  );
+  await expect(modal.getByLabel('Причина')).toHaveAttribute(
+    'placeholder',
+    'Опишите причину добавления в чёрный список',
+  );
   await modal.getByLabel('Фамилия').fill('Петров');
   await modal.getByLabel('Имя', { exact: true }).fill('Пётр');
   await modal.getByLabel('Отчество').fill('Петрович');

@@ -12,6 +12,14 @@ test('admin creates, edits and archives showrooms', async ({
   await page.getByRole('button', { name: 'Создать салон' }).click();
   const createForm = page.getByRole('dialog', { name: 'Создать салон' });
   await expect(createForm.getByLabel('Электронная почта')).toHaveCount(0);
+  await expect(createForm.getByLabel('Название')).toHaveAttribute(
+    'placeholder',
+    'Например, Салон на Ленинском',
+  );
+  await expect(createForm.getByLabel('Адрес')).toHaveAttribute(
+    'placeholder',
+    'Город, улица, дом',
+  );
   await createForm.getByLabel('Код').fill('spb-01');
   await createForm.getByLabel('Название').fill('Салон на Невском');
   await createForm

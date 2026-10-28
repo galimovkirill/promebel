@@ -1130,6 +1130,7 @@ export function OrdersPage() {
                                     max={8}
                                     precision={0}
                                     suffix="мес."
+                                    placeholder="От 2 до 8"
                                     style={{ width: '100%' }}
                                   />
                                 </Form.Item>
@@ -1247,7 +1248,10 @@ export function OrdersPage() {
                                   },
                                 ]}
                               >
-                                <Input maxLength={255} />
+                                <Input
+                                  maxLength={255}
+                                  placeholder="Например, Комфорт"
+                                />
                               </Form.Item>
                               <Form.Item
                                 name={[field.name, 'cover']}
@@ -1260,7 +1264,10 @@ export function OrdersPage() {
                                   },
                                 ]}
                               >
-                                <Input maxLength={255} />
+                                <Input
+                                  maxLength={255}
+                                  placeholder="Например, трикотажный"
+                                />
                               </Form.Item>
                               <Form.Item
                                 name={[field.name, 'widthMm']}
@@ -1276,6 +1283,7 @@ export function OrdersPage() {
                                   min={1}
                                   max={10000}
                                   precision={0}
+                                  placeholder="Например, 1600"
                                   style={{ width: '100%' }}
                                 />
                               </Form.Item>
@@ -1293,6 +1301,7 @@ export function OrdersPage() {
                                   min={1}
                                   max={10000}
                                   precision={0}
+                                  placeholder="Например, 2000"
                                   style={{ width: '100%' }}
                                 />
                               </Form.Item>
@@ -1311,6 +1320,7 @@ export function OrdersPage() {
                                   min={1}
                                   max={1000}
                                   precision={0}
+                                  placeholder="Например, 1"
                                   style={{ width: '100%' }}
                                 />
                               </Form.Item>

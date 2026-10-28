@@ -193,7 +193,11 @@ export function UsersPage() {
               },
             ]}
           >
-            <Input autoComplete="family-name" maxLength={255} />
+            <Input
+              autoComplete="family-name"
+              maxLength={255}
+              placeholder="Например, Иванов"
+            />
           </Form.Item>
           <Form.Item
             name="firstName"
@@ -206,7 +210,11 @@ export function UsersPage() {
               },
             ]}
           >
-            <Input autoComplete="given-name" maxLength={255} />
+            <Input
+              autoComplete="given-name"
+              maxLength={255}
+              placeholder="Например, Иван"
+            />
           </Form.Item>
           <Form.Item
             name="middleName"
@@ -218,7 +226,11 @@ export function UsersPage() {
               },
             ]}
           >
-            <Input autoComplete="additional-name" maxLength={255} />
+            <Input
+              autoComplete="additional-name"
+              maxLength={255}
+              placeholder="Например, Иванович"
+            />
           </Form.Item>
           <Form.Item
             name="email"
@@ -231,7 +243,12 @@ export function UsersPage() {
               },
             ]}
           >
-            <Input type="email" autoComplete="off" maxLength={254} />
+            <Input
+              type="email"
+              autoComplete="off"
+              maxLength={254}
+              placeholder="name@company.ru"
+            />
           </Form.Item>
           <Form.Item
             name="password"

@@ -31,6 +31,14 @@ test('factory settings save decimal percentages and persist after reload', async
   await expect(page.getByLabel(labels[2], { exact: true })).toHaveValue('');
   await expect(page.getByLabel(labels[5], { exact: true })).toHaveValue('1,00');
   await expect(page.getByLabel(labels[6], { exact: true })).toHaveValue('0');
+  await expect(page.getByLabel(labels[0], { exact: true })).toHaveAttribute(
+    'placeholder',
+    'Например, ООО «Мебельная фабрика»',
+  );
+  await expect(page.getByLabel(labels[2], { exact: true })).toHaveAttribute(
+    'placeholder',
+    'Например, 70',
+  );
   await page.getByRole('button', { name: 'Сохранить настройки' }).click();
   await expect(page.getByText('Укажите процент.', { exact: true })).toHaveCount(
     3,

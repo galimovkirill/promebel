@@ -203,6 +203,13 @@ export function CustomerFormModal({
               >
                 <Input
                   maxLength={255}
+                  placeholder={
+                    name === 'firstName'
+                      ? 'Например, Иван'
+                      : name === 'lastName'
+                        ? 'Например, Иванов'
+                        : 'Например, Иванович'
+                  }
                   autoComplete={
                     name === 'firstName'
                       ? 'given-name'
@@ -305,7 +312,11 @@ export function CustomerFormModal({
                   },
                 ]}
               >
-                <Input inputMode="numeric" maxLength={length} />
+                <Input
+                  inputMode="numeric"
+                  maxLength={length}
+                  placeholder={`${length} цифр`}
+                />
               </Form.Item>
             ))}
             <Form.Item
@@ -320,7 +331,7 @@ export function CustomerFormModal({
                 { max: 255, message: 'Введите не более 255 символов.' },
               ]}
             >
-              <Input maxLength={255} />
+              <Input maxLength={255} placeholder="Например, ПАО Сбербанк" />
             </Form.Item>
             <Form.Item
               name="directorName"
@@ -334,7 +345,10 @@ export function CustomerFormModal({
                 { max: 255, message: 'Введите не более 255 символов.' },
               ]}
             >
-              <Input maxLength={255} />
+              <Input
+                maxLength={255}
+                placeholder="Например, Иванов Иван Иванович"
+              />
             </Form.Item>
           </>
         )}
