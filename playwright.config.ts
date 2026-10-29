@@ -5,7 +5,7 @@ if (
   process.env.PROMEBEL_DATABASE_CHANGES_APPROVED !== '1'
 ) {
   throw new Error(
-    'Database approval required: these browser checks create users, orders and sessions. Use pnpm test:e2e --allow-database-changes only after explicit user approval. For checks without a database, use pnpm test:ui.',
+    'Database approval required: these browser checks create users, orders and sessions. Use make verify SCOPE=e2e only after explicit user approval. For checks without a database, use make verify.',
   );
 }
 

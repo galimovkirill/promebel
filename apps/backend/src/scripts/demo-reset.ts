@@ -561,7 +561,7 @@ async function resetDemoData(email: string, password: string) {
 async function main() {
   if (process.env.PROMEBEL_DATABASE_CHANGES_APPROVED !== '1') {
     throw new Error(
-      'Database approval is required. Run the guarded pnpm docker:demo-reset command.',
+      'Database approval is required. Run make db ACTION=reset after approval.',
     );
   }
   const { email, password } = await readOptions();

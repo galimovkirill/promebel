@@ -2,33 +2,30 @@
 
 ## Start the CRM
 
-Database setup, full-stack operations and real-database verification require explicit user approval under [AGENTS.md](../../AGENTS.md). The `--allow-database-changes` flag acknowledges that approval; it does not grant permission. For UI-only changes, use `pnpm verify:ui` and `pnpm deploy:ui`; see [the scoped workflow](../workflow.md).
+Database setup, full-stack operations and real-database verification require explicit user approval under [AGENTS.md](../../AGENTS.md). Run the corresponding Make target only after approval. For UI-only changes, use `make verify` and `make deploy SCOPE=ui`; see [the scoped workflow](../workflow.md).
 
 The root `compose.yaml` builds and runs the complete application. Install Docker with Compose v2, then generate configuration once:
 
 ```sh
-node scripts/setup-docker.mjs --allow-database-changes
+make docker ACTION=setup
 ```
 
 Without host Node.js, run the same helper in a temporary container from the repository root:
 
 ```sh
-docker run --rm --user "$(id -u):$(id -g)" \
-  --mount "type=bind,src=$PWD,dst=/workspace" --workdir /workspace \
-  node:24-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 \
-  node scripts/setup-docker.mjs --allow-database-changes
+make docker ACTION=setup-container
 ```
 
-After approval, start and create the initial admin interactively. Raw Docker commands bypass the package-script guards and must still be approved:
+After approval, start and create the initial admin interactively:
 
 ```sh
-docker compose --env-file .docker/compose.env up --build -d --wait
-docker compose --env-file .docker/compose.env run --rm admin
+make docker ACTION=up
+make db ACTION=admin MODE=docker
 ```
 
 Open **http://localhost:8080**. Password entry is hidden. The bootstrap command refuses to create another admin if one already exists; subsequent users are created through the admin page. No default application accounts are shipped. The optional `admin` service runs only when explicitly invoked.
 
-If pnpm is installed, use `pnpm docker:setup --allow-database-changes`, `pnpm docker:up --allow-database-changes`, `pnpm docker:admin --allow-database-changes` and `pnpm docker:down --allow-database-changes`. A plain `docker compose` invocation does not load `.docker/compose.env`; always provide `--env-file`.
+Use `make docker ACTION=setup`, `make docker ACTION=up`, `make db ACTION=admin MODE=docker` and `make docker ACTION=down`. A plain `docker compose` invocation does not load `.docker/compose.env`; always provide `--env-file`.
 
 ## Reset a test stand with demo data
 
@@ -40,8 +37,8 @@ one transaction, so an error restores the previous database state. It does not
 delete physical files under `storage/`.
 
 ```sh
-make backup
-pnpm docker:demo-reset --allow-database-changes
+make db ACTION=backup
+make db ACTION=reset
 ```
 
 The command interactively asks for the new administrator email, a shared demo
@@ -164,7 +161,7 @@ Pinned digests make base images explicit. Refresh Node/Nginx/PostgreSQL digests 
 For development entirely in Docker on the existing local stack:
 
 ```sh
-pnpm docker:dev
+make docker ACTION=dev
 ```
 
 Open **http://localhost:8080** (or the configured `WEB_PORT`). This applies
@@ -180,7 +177,7 @@ source or database. Development and production images use separate tags.
 
 Changes inside `src` update without rebuilding. Frontend `index.html` and
 `vite.config.ts` are also mounted. After changing dependencies, Dockerfiles or
-backend compiler configuration or approved Prisma schema, rerun `pnpm docker:dev` to rebuild. Dev images install dependencies without requiring a production build; Vite development does not replace TypeScript checks before release. Do not run a
+backend compiler configuration or approved Prisma schema, rerun `make docker ACTION=dev` to rebuild. Dev images install dependencies without requiring a production build; Vite development does not replace TypeScript checks before release. Do not run a
 full Compose `up` with the watch override: use the app-only helper. UI checks and
 the normal database approval rule still apply to your code changes.
 
@@ -195,11 +192,11 @@ and recreate only the backend with the existing development overrides and
 To return both applications to their production builds:
 
 ```sh
-pnpm docker:prod
+make docker ACTION=prod
 ```
 
-This also starts only app services. `--no-build` reuses existing images;
-`--dry-run` prints the exact commands without running Docker. Both helpers
+This also starts only app services. Add `NO_BUILD=yes` to reuse existing images;
+`DRY_RUN=yes` prints the exact commands without running Docker. Both helpers
 require host Node.js/pnpm; with only Docker installed the development equivalent
 is:
 
@@ -222,7 +219,7 @@ and do not execute migrations. The original `compose.dev.yaml` remains the
 PostgreSQL-only option for apps running on the host, described in the root README.
 
 ```sh
-pnpm verify:docker --allow-database-changes
+make verify SCOPE=docker
 ```
 
-Verification creates its own Compose project, random credentials, random loopback port and fresh database volume. It builds the real images, checks startup and privileges, bootstraps an admin, verifies persistence after recreating all containers, and runs the browser admin/designer workflows against production assets. It also checks Secure-cookie issuance on the private HTTP hop used after HTTPS termination; it does not provision or test an external TLS server. It removes its temporary stack and secrets on completion. Browser checks require installed dependencies and Playwright Chromium or Google Chrome. Set `PLAYWRIGHT_CHANNEL=chrome` to select Chrome; the helper detects it on macOS. `node scripts/verify-docker.mjs --api-only --allow-database-changes` skips browser checks.
+Verification creates its own Compose project, random credentials, random loopback port and fresh database volume. It builds the real images, checks startup and privileges, bootstraps an admin, verifies persistence after recreating all containers, and runs the browser admin/designer workflows against production assets. It also checks Secure-cookie issuance on the private HTTP hop used after HTTPS termination; it does not provision or test an external TLS server. It removes its temporary stack and secrets on completion. Browser checks require installed dependencies and Playwright Chromium or Google Chrome. Set `PLAYWRIGHT_CHANNEL=chrome` to select Chrome; the helper detects it on macOS. Add `API_ONLY=yes` to skip browser checks.

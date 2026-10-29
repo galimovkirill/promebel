@@ -14,7 +14,7 @@ parser.add_argument('--api-only', action='store_true', help='Compatibility alias
 parser.add_argument('--allow-database-changes', action='store_true', help='Acknowledge prior user approval for disposable database creation, migrations, fixtures and cleanup.')
 args = parser.parse_args()
 if not args.allow_database_changes and os.environ.get('PROMEBEL_DATABASE_CHANGES_APPROVED') != '1':
-    parser.exit(1, 'Database approval required: verification creates temporary databases, applies existing migrations, writes test data and removes the temporary cluster.\nAGENTS.md requires explicit user approval first. After approval, pass --allow-database-changes; the flag does not grant permission.\n')
+    parser.exit(1, 'Database approval required: verification creates temporary databases, applies existing migrations, writes test data and removes the temporary cluster.\nAGENTS.md requires explicit user approval first. After approval, run the corresponding Make target.\n')
 scope = 'api' if args.api_only else args.scope
 project = Path(__file__).resolve().parent.parent
 pg_ctl = shutil.which('pg_ctl') or '/Library/PostgreSQL/17/bin/pg_ctl'
@@ -66,7 +66,7 @@ try:
          f'-F -k {socket_dir} -h 127.0.0.1 -p {pg_port} -c timezone=UTC', '-w', 'start'], quiet=True)
     started = True
     run([pg_bin / 'createdb', '-h', '127.0.0.1', '-p', pg_port, '-U', 'schema_check', 'promebel_test'])
-    run(['pnpm', 'db:deploy'])
+    run(['make', 'db', 'ACTION=deploy'])
     if scope in ['db', 'full']:
         run([pg_bin / 'createdb', '-h', '127.0.0.1', '-p', pg_port, '-U', 'schema_check', 'schema_document_test'])
         run([pg_bin / 'psql', '-X', '-h', '127.0.0.1', '-p', pg_port, '-U', 'schema_check', '-d', 'schema_document_test',
@@ -75,7 +75,7 @@ try:
              '--from-config-datasource', '--to-schema', 'prisma/schema.prisma', '--exit-code'])
         run(['pnpm', '--filter', '@promebel/backend', 'exec', 'node', '--test', 'test/orders-migration.test.cjs'])
     if scope in ['api', 'full']:
-        run(['pnpm', 'db:generate'])
+        run(['make', 'db', 'ACTION=generate'])
         # OpenAPI export compiles the backend once; subsequent API tests use that output.
         run(['pnpm', 'api:generate'])
         run(['pnpm', '--filter', '@promebel/backend', 'typecheck'])
@@ -94,12 +94,12 @@ try:
                  'dist/scripts/demo-reset.js'], overrides=demo_reset_environment)
     if scope == 'full':
         run(['pnpm', '--filter', '@promebel/frontend', 'build'], overrides={'NODE_ENV': 'production'})
-        run(['pnpm', 'admin:create'])
-        repeated = subprocess.run(['pnpm', 'admin:create'], cwd=project, env=test_env,
+        run(['make', 'db', 'ACTION=admin'])
+        repeated = subprocess.run(['make', 'db', 'ACTION=admin'], cwd=project, env=test_env,
                                   capture_output=True, text=True)
         if repeated.returncode == 0 or 'An admin already exists' not in repeated.stderr:
             raise RuntimeError('Repeated admin bootstrap did not refuse correctly.')
-        run(['pnpm', 'test:e2e'])
+        run(['make', 'verify', 'SCOPE=e2e'])
     print(f'PASS: {scope} verification completed against disposable PostgreSQL.', flush=True)
 finally:
     if started:

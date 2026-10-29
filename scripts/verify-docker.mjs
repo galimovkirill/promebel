@@ -229,7 +229,7 @@ try {
     console.log(
       'Testing admin/designer workflows against the containerized production frontend.',
     );
-    await run('pnpm', ['test:e2e'], {
+    await run('make', ['verify', 'SCOPE=e2e'], {
       env: {
         ...environment,
         E2E_BASE_URL: origin,

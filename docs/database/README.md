@@ -2,7 +2,7 @@
 
 [schema.sql](schema.sql) is the standalone PostgreSQL creation document for the first iteration. It creates `users`, `sessions`, `customers` and `orders`, their constraints, relationship indexes and database comments. It is intended for PostgreSQL 17 or later and an empty database.
 
-The application manages the current schema through [Prisma](../../apps/backend/prisma/schema.prisma) and committed migrations. The standalone SQL is the historical initial baseline, including the first provisional orders model but predating the current order APIs and contract aggregate. Prefer `pnpm db:deploy --allow-database-changes` to apply all committed migrations. Orders now have list/create/edit APIs and admin-only deletion; see [orders](../orders.md).
+The application manages the current schema through [Prisma](../../apps/backend/prisma/schema.prisma) and committed migrations. The standalone SQL is the historical initial baseline, including the first provisional orders model but predating the current order APIs and contract aggregate. Prefer `make db ACTION=deploy` to apply all committed migrations. Orders now have list/create/edit APIs and admin-only deletion; see [orders](../orders.md).
 
 Migration `202610110003_order_contracts` introduces the order/contract aggregate. It preserves legacy order columns during a compatibility period, derives a unique base order number, backfills each historical order into separate furniture and `/У` services contracts, and adds mattress details, installment plans, contract-specific payments, and document metadata. Migration `202610180001_order_contract_cleanup` verifies aggregate parity and removes the duplicated legacy order amounts. See the [approved aggregate design](../proposals/order-contract-aggregate.md).
 
@@ -43,7 +43,7 @@ If you used this exact current script and then adopt Prisma, record the initial 
 
 ```sh
 pnpm --filter @promebel/backend exec prisma migrate resolve --applied 202610060001_initial
-pnpm db:deploy --allow-database-changes
+make db ACTION=deploy
 ```
 
 Do this only after verifying that the database matches the initial migration. An older version of this script needs an actual migration, including decisions about emails and credentials for existing users. Do not simply mark a mismatched database as migrated.
@@ -136,6 +136,6 @@ Follow the exact checks and approval boundary in
 
 ## Verification
 
-`pnpm verify:local --allow-database-changes` applies this SQL document and the Prisma migration to separate disposable PostgreSQL databases, then verifies authentication and role boundaries against the migrated database. The verifier removes its temporary database cluster afterward. See the root [README](../../README.md) for setup and test instructions.
+`make verify SCOPE=local` applies this SQL document and the Prisma migration to separate disposable PostgreSQL databases, then verifies authentication and role boundaries against the migrated database. The verifier removes its temporary database cluster afterward. See the root [README](../../README.md) for setup and test instructions.
 
-For UI-only verification use `pnpm verify:ui`; database-dependent verification and maintenance require explicit user approval before passing `--allow-database-changes`. See [the scoped workflow](../workflow.md).
+For UI-only verification use `make verify`; database-dependent verification and maintenance require explicit user approval before running the Make target. See [the scoped workflow](../workflow.md).

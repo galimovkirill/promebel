@@ -32,7 +32,7 @@ Before changing code, tests or documentation, read the applicable guide below. F
 
 ## Verification and deployment
 
-- Small, isolated UI changes: `pnpm verify:ui --grep "actual affected test names"`; passing focused checks and desktop/mobile visual review suffice. Run the full suite for shared infrastructure, authentication, permissions, routing or unclear wider impact, as defined in `docs/workflow.md`.
-- Database-dependent checks require explicit approval; `--allow-database-changes` only acknowledges it. Never persist `PROMEBEL_DATABASE_CHANGES_APPROVED` globally.
-- Inspect active app image tags and preserve the selected Docker dev/production mode and Compose overrides. In production, validate before `pnpm deploy:ui`; use app-only `--no-deps` deployment. Do not start databases or migrations implicitly.
+- Small, isolated UI changes: `make verify GREP="actual affected test names"`; passing focused checks and desktop/mobile visual review suffice. Run the full suite for shared infrastructure, authentication, permissions, routing or unclear wider impact, as defined in `docs/workflow.md`.
+- Database-dependent checks require explicit approval before running the corresponding Make target. Never persist `PROMEBEL_DATABASE_CHANGES_APPROVED` globally.
+- Inspect active app image tags and preserve the selected Docker dev/production mode and Compose overrides. In production, validate before `make deploy SCOPE=ui`; use app-only `--no-deps` deployment. Do not start databases or migrations implicitly.
 - Make precise edits. Batch independent reads/checks, keep generated artifacts and dependent steps sequential, avoid repeating successful unrelated checks, and report results concisely.

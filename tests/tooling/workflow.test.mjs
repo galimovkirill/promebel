@@ -21,6 +21,51 @@ const execute = (script, args = []) =>
     env,
     encoding: 'utf8',
   });
+test('Docker, deployment and database entry points belong to the Makefile', () => {
+  const scripts = JSON.parse(
+    readFileSync(join(root, 'package.json'), 'utf8'),
+  ).scripts;
+  assert.deepEqual(
+    Object.keys(scripts).filter(
+      (name) =>
+        name.startsWith('docker:') ||
+        name === 'verify:docker' ||
+        name === 'deploy:ui' ||
+        [
+          'env:setup',
+          'db:generate',
+          'db:migrate',
+          'db:deploy',
+          'admin:create',
+          'test:api',
+          'test:e2e',
+          'verify:local',
+          'verify:api',
+          'verify:db',
+        ].includes(name),
+    ),
+    [],
+  );
+
+  const backendScripts = JSON.parse(
+    readFileSync(join(root, 'apps/backend/package.json'), 'utf8'),
+  ).scripts;
+  assert.deepEqual(
+    Object.keys(backendScripts).filter(
+      (name) =>
+        name.startsWith('db:') ||
+        name === 'admin:create' ||
+        name === 'test:api',
+    ),
+    [],
+  );
+
+  const makefile = readFileSync(join(root, 'Makefile'), 'utf8');
+  assert.deepEqual(
+    [...makefile.matchAll(/^([a-z][a-z-]*):/gm)].map((match) => match[1]),
+    ['help', 'docker', 'deploy', 'db', 'verify'],
+  );
+});
 
 test('database guard rejects an operation before spawning its child', () => {
   const directory = mkdtempSync(join(tmpdir(), 'promebel-guard-test-'));

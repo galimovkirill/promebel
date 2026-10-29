@@ -23,29 +23,29 @@ Prerequisites: Docker Engine/Desktop with Compose v2. No host Node.js, pnpm or P
 Obtain explicit user approval before database setup or full-stack startup. The acknowledgement flag below confirms prior approval.
 
 ```sh
-node scripts/setup-docker.mjs --allow-database-changes
-docker compose --env-file .docker/compose.env up --build -d --wait
-docker compose --env-file .docker/compose.env run --rm admin
+make docker ACTION=setup
+make docker ACTION=up
+make db ACTION=admin MODE=docker
 ```
 
-The first command needs Node.js once to generate private configuration and random secrets. If Node.js is unavailable, use the container-based setup command in the [Docker guide](docs/docker/README.md). With pnpm installed, the equivalent commands are `pnpm docker:setup --allow-database-changes`, `pnpm docker:up --allow-database-changes` and `pnpm docker:admin --allow-database-changes`.
+The first command needs Node.js once to generate private configuration and random secrets. If Node.js is unavailable, use `make docker ACTION=setup-container` instead.
 
 Open **http://localhost:8080** and sign in with the initial admin credentials you entered. The frontend serves the production React build and proxies `/api` to the backend. Only the frontend port is published, on loopback by default. PostgreSQL data and login sessions survive container recreation. Migrations run automatically before the API starts.
 
-See the [Docker guide](docs/docker/README.md) for architecture, configuration, development, backups, upgrades and HTTPS deployment. Stop with `pnpm docker:down --allow-database-changes` or `docker compose --env-file .docker/compose.env down`; data is retained.
+See the [Docker guide](docs/docker/README.md) for architecture, configuration, development, backups, upgrades and HTTPS deployment. Stop with `make docker ACTION=down`; data is retained.
 
 For routine server updates, the root `Makefile` provides short commands:
 
 ```sh
-make update   # Git pull, rebuild and recreate backend/frontend only
-make status
-make logs
-make backup
+make deploy PULL=yes   # Git pull, rebuild and recreate backend/frontend only
+make docker ACTION=status
+make docker ACTION=logs
+make db ACTION=backup
 ```
 
-`make update` uses `--no-deps`, so it does not start PostgreSQL or run
+`make deploy PULL=yes` uses `--no-deps`, so it does not start PostgreSQL or run
 migrations. For a reviewed release with approved migrations, back up first and
-run `make update-migrations DATABASE_CHANGES_APPROVED=yes`. Run `make help` for
+run `make deploy SCOPE=migrations PULL=yes`. Run `make help` for
 the complete list.
 
 ## Develop entirely in Docker
@@ -53,13 +53,13 @@ the complete list.
 On an already initialized local Docker stack with PostgreSQL running:
 
 ```sh
-pnpm docker:dev
+make docker ACTION=dev
 ```
 
 Open **http://localhost:8080**. Frontend runs Vite hot reload and backend runs Nest
 watch; saving source files updates the running applications. This uses the
 existing database and starts only the app containers, without database setup or
-migrations. Return to compiled production images with `pnpm docker:prod`.
+migrations. Return to compiled production images with `make docker ACTION=prod`.
 See [the Docker development guide](docs/docker/README.md#development-and-verification)
 for mounted paths, rebuilding dependencies and commands without host pnpm.
 
@@ -69,17 +69,17 @@ Prerequisites: Node.js 24+, pnpm 12.9.1 and PostgreSQL 17+ (or Docker Compose).
 
 ```sh
 pnpm install
-pnpm env:setup --allow-database-changes
-docker compose -f compose.dev.yaml up -d --wait
-pnpm db:generate
-pnpm db:deploy --allow-database-changes
-pnpm admin:create --allow-database-changes
+make db ACTION=setup
+make db ACTION=up
+make db ACTION=generate
+make db ACTION=deploy
+make db ACTION=admin
 pnpm dev
 ```
 
-`env:setup` creates a private, gitignored `.env` file with a random session secret and the development Compose database settings. It never overwrites an existing file. The separate `compose.dev.yaml` runs only PostgreSQL while the apps run locally with hot reload. For an existing PostgreSQL server, adjust `DATABASE_URL` in `.env` and skip the Docker step. If port 5432 is already occupied, change the development Compose port mapping and connection URL accordingly.
+`make db ACTION=setup` creates a private, gitignored `.env` file with a random session secret and the development Compose database settings. It never overwrites an existing file. The separate `compose.dev.yaml` runs only PostgreSQL while the apps run locally with hot reload. For an existing PostgreSQL server, adjust `DATABASE_URL` in `.env` and skip the Docker step. If port 5432 is already occupied, change the development Compose port mapping and connection URL accordingly.
 
-`admin:create` asks for the initial admin's email, last name, first name, optional middle name and password; password entry is hidden. It refuses to run if an admin already exists. Additional users are created through the admin page. For noninteractive bootstrap, provide `ADMIN_EMAIL`, `ADMIN_FIRST_NAME`, `ADMIN_LAST_NAME` and `ADMIN_PASSWORD` through the process environment or a secret manager; `ADMIN_MIDDLE_NAME` is optional. There are no built-in account credentials.
+`make db ACTION=admin` asks for the initial admin's email, last name, first name, optional middle name and password; password entry is hidden. It refuses to run if an admin already exists. Additional users are created through the admin page. For noninteractive bootstrap, provide `ADMIN_EMAIL`, `ADMIN_FIRST_NAME`, `ADMIN_LAST_NAME` and `ADMIN_PASSWORD` through the process environment or a secret manager; `ADMIN_MIDDLE_NAME` is optional. There are no built-in account credentials.
 
 Open **http://localhost:5173** and sign in. The backend listens on `127.0.0.1:3000`; Vite proxies `/api` requests. Development API documentation is at **http://localhost:3000/api/docs**.
 
@@ -89,7 +89,7 @@ The source model is [schema.prisma](apps/backend/prisma/schema.prisma). The comm
 
 [schema.sql](docs/database/schema.sql) is the initial baseline creation document; the orders migration upgrades it to the current model. Use Prisma migrations for the application; the [database guide](docs/database/README.md) explains the standalone alternative and its assumptions. Never apply both the SQL creation document and the initial migration to the same database without recording the appropriate migration baseline.
 
-After explicit approval of the database changes, edit the Prisma model and create a named migration with `pnpm --filter @promebel/backend exec prisma migrate dev --name <description>`. Named SQL check constraints must be updated explicitly when their permitted values change. Review migrations before applying them to production. `pnpm db:deploy --allow-database-changes` applies committed migrations.
+After explicit approval of the database changes, edit the Prisma model and create a named migration with `make db ACTION=migrate MIGRATION_NAME=<description>`. Named SQL check constraints must be updated explicitly when their permitted values change. Review migrations before applying them to production. `make db ACTION=deploy` applies committed migrations.
 
 ## API and role boundaries
 
@@ -117,7 +117,7 @@ To add further roles, first obtain explicit approval for the database change, th
 
 Use the [scoped verification and deployment workflow](docs/workflow.md).
 
-For UI-only work, run `pnpm verify:ui`, inspect the screenshots, then use `pnpm deploy:ui` to build and update only the frontend. UI checks use in-memory API fixtures and require no database or backend. API/database verification and maintenance commands require explicit user approval before execution; acknowledge prior approval with `--allow-database-changes`. The flag itself does not grant permission.
+For UI-only work, run `make verify`, inspect the screenshots, then use `make deploy SCOPE=ui` to build and update only the frontend. UI checks use in-memory API fixtures and require no database or backend. API/database verification and maintenance commands require explicit user approval before running the corresponding Make target.
 
 ```sh
 pnpm api:generate
@@ -133,21 +133,21 @@ For the full database/API/browser suite, install local PostgreSQL command-line t
 
 ```sh
 pnpm exec playwright install chromium
-pnpm verify:local --allow-database-changes
+make verify SCOPE=local
 ```
 
-After explicit approval, the full verifier creates temporary PostgreSQL databases, applies the standalone baseline and committed Prisma migrations separately, builds each application once, runs API tests, bootstraps an admin, and exercises the current role and order workflows in a fresh browser profile. It removes the temporary database cluster when finished. Use `pnpm verify:api --allow-database-changes` for backend/API checks or `pnpm verify:db --allow-database-changes` for migration/data-preservation checks. Set `PG_BIN` if PostgreSQL tools are outside `PATH`; the macOS PostgreSQL 17 installer directory is also detected. Python 3 is required only for this verification helper.
+After explicit approval, the full verifier creates temporary PostgreSQL databases, applies the standalone baseline and committed Prisma migrations separately, builds each application once, runs API tests, bootstraps an admin, and exercises the current role and order workflows in a fresh browser profile. It removes the temporary database cluster when finished. Use `make verify SCOPE=api` for backend/API checks or `make verify SCOPE=db` for migration/data-preservation checks. Set `PG_BIN` if PostgreSQL tools are outside `PATH`; the macOS PostgreSQL 17 installer directory is also detected. Python 3 is required only for this verification helper.
 
-On macOS with installed Google Chrome, the verifier automatically uses Chrome. To select an installed Chrome explicitly, use `PLAYWRIGHT_CHANNEL=chrome pnpm verify:local --allow-database-changes`; a bundled Chromium download is then unnecessary. `python3 scripts/verify-local.py --api-only --allow-database-changes` skips browser checks.
+On macOS with installed Google Chrome, the verifier automatically uses Chrome. To select an installed Chrome explicitly, use `PLAYWRIGHT_CHANNEL=chrome make verify SCOPE=local`; a bundled Chromium download is then unnecessary. `make verify SCOPE=api` skips browser checks.
 
 The API and browser suites cover the current five-role permission matrix, customer and order persistence, the contract aggregate, unique contract numbers, installments, payments, delivery details, Russian labels and error states, as well as credentials, sessions, user creation, validation, request tokens, rate limiting and password exclusion. The real-backend browser smoke test verifies the current order table and role-specific actions. To run API tests independently, supply `TEST_DATABASE_URL` pointing to an already-migrated dedicated database whose name ends in `_test`.
 
-`pnpm verify:docker --allow-database-changes` builds and exercises the complete Docker stack in an isolated Compose project. It verifies health, proxying, static assets, non-root execution, database permissions, persistent sessions after container recreation, and the same browser workflows against the production frontend. Its temporary database volume and secrets are removed afterward. Use `node scripts/verify-docker.mjs --api-only --allow-database-changes` to skip browser checks.
+`make verify SCOPE=docker` builds and exercises the complete Docker stack in an isolated Compose project. It verifies health, proxying, static assets, non-root execution, database permissions, persistent sessions after container recreation, and the same browser workflows against the production frontend. Its temporary database volume and secrets are removed afterward. Add `API_ONLY=yes` to skip browser checks.
 
 ## Production configuration
 
 The Docker stack uses production builds. For a public deployment, follow the [HTTPS configuration](docs/docker/README.md#https-deployment); TLS termination and backups must be configured for your server.
 
-For a deployment outside Docker, build with `pnpm build`, apply migrations with `pnpm db:deploy --allow-database-changes`, and run `pnpm --filter @promebel/backend start`. Serve the frontend's `dist` directory and proxy `/api` to the backend on the same HTTPS origin with SPA fallback to `index.html`. Set `NODE_ENV=production`, `APP_ORIGIN` to the exact HTTPS origin and `SESSION_SECRET` to a private random secret. Set `HOST=0.0.0.0` if listening inside a container. `DATABASE_URL_FILE` and `SESSION_SECRET_FILE` accept mounted secret files instead of the corresponding environment values. Set `TRUST_PROXY` to the exact trusted proxy count only when the backend is behind that proxy. Public production origins require HTTPS and Secure cookies by default. An isolated trusted network may explicitly opt in to unencrypted HTTP with `COOKIE_SECURE=false` and `ALLOW_INSECURE_HTTP=true`; credentials, sessions and business data then travel without transport encryption.
+For a deployment outside Docker, build with `pnpm build`, apply migrations with `make db ACTION=deploy`, and run `pnpm --filter @promebel/backend start`. Serve the frontend's `dist` directory and proxy `/api` to the backend on the same HTTPS origin with SPA fallback to `index.html`. Set `NODE_ENV=production`, `APP_ORIGIN` to the exact HTTPS origin and `SESSION_SECRET` to a private random secret. Set `HOST=0.0.0.0` if listening inside a container. `DATABASE_URL_FILE` and `SESSION_SECRET_FILE` accept mounted secret files instead of the corresponding environment values. Set `TRUST_PROXY` to the exact trusted proxy count only when the backend is behind that proxy. Public production origins require HTTPS and Secure cookies by default. An isolated trusted network may explicitly opt in to unencrypted HTTP with `COOKIE_SECURE=false` and `ALLOW_INSECURE_HTTP=true`; credentials, sessions and business data then travel without transport encryption.
 
 Creation and listing of users, customer lookup and creation, plus creation, listing, editing and admin-only deletion of orders are implemented. Account editing, deactivation, password reset, email delivery and other business resources will be scoped separately.

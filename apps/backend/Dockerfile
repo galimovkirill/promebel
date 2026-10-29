@@ -19,7 +19,7 @@ COPY tsconfig.base.json ./
 COPY apps/backend apps/backend
 FROM dependencies AS build
 RUN --mount=type=cache,id=promebel-pnpm,target=/pnpm/store \
-    pnpm --filter @promebel/backend db:generate \
+    pnpm --filter @promebel/backend exec prisma generate \
     && pnpm --filter @promebel/backend build \
     && pnpm --filter @promebel/backend deploy --prod --prefer-offline --frozen-lockfile --store-dir=/pnpm/store /out/backend
 
@@ -35,7 +35,7 @@ WORKDIR /workspace/apps/backend
 USER node
 HEALTHCHECK --interval=5s --timeout=5s --start-period=30s --retries=12 \
     CMD ["node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health', {signal: AbortSignal.timeout(3000)}).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
-CMD ["sh", "-c", "pnpm db:generate && exec pnpm dev"]
+CMD ["sh", "-c", "pnpm exec prisma generate && exec pnpm dev"]
 
 # Migration tools are separate from the running API image.
 FROM build AS tooling

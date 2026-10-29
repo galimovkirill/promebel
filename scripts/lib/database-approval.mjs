@@ -6,8 +6,8 @@ export function requireDatabaseApproval(impact, args = process.argv.slice(2)) {
     throw new Error(
       `Database approval required: ${impact}\n` +
         `AGENTS.md requires the user's explicit approval before database-related changes.\n` +
-        `After receiving approval for this scope, rerun with ${approvalFlag}. ` +
-        'This flag acknowledges approval; it does not grant permission.',
+        'After receiving approval for this scope, run the corresponding Make target. ' +
+        `${approvalFlag} is reserved for internal helpers. The acknowledgement does not grant permission.`,
     );
   }
   return args.filter((arg) => arg !== approvalFlag);

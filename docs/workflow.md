@@ -8,7 +8,7 @@ For small, isolated UI changes, start with focused verification:
 
 ```sh
 # Match actual browser test names covering the changed behavior.
-pnpm verify:ui --grep "assembly"
+make verify GREP="assembly"
 ```
 
 A passing focused run is sufficient when it covers the changed behavior, relevant Russian labels and important error states on desktop and mobile. Update or add relevant browser checks when needed. Keep both viewport projects enabled for initial verification; inspect the affected screenshots before packaging. Do not run the full browser suite solely to finish a small task.
@@ -16,7 +16,7 @@ A passing focused run is sufficient when it covers the changed behavior, relevan
 Run the full browser suite when changes affect authentication, permissions, routing, shared application state/providers, shared API infrastructure, UI libraries or layout used across pages. Also expand to the full suite when coverage is unclear or failures indicate wider impact:
 
 ```sh
-pnpm verify:ui
+make verify
 ```
 
 Both forms of the command run frontend and UI-test type checks, lint/format checks and tooling safeguards in parallel, then start only Vite and run the selected browser checks with two workers. `--grep` filters browser cases only; static checks and safeguards still run in full. Each browser case has independent in-memory fixtures and its own context. API responses are fixtures in memory. Unexpected API calls are blocked and fail the checks; the Vite proxy points to an unused local port, not the backend. Database connection and approval variables are removed from child environments. No PostgreSQL installation, backend process, migration or database fixture is required.
@@ -44,42 +44,42 @@ pnpm test:ui --project desktop --grep "compact actions"
 After checks and visual review, package and deploy only the frontend:
 
 ```sh
-pnpm deploy:ui
+make deploy SCOPE=ui
 ```
 
 This builds the frontend image once and starts only `frontend` with `--no-deps --wait`. It never starts migration or database services. Existing backend/database services must already be running. It retains `.docker/compose.env` and automatically includes `compose.dbeaver.yaml` when present.
 
-`pnpm deploy:ui --dry-run` prints the exact command plan without using Docker. If the final image has already been built from the same sources, use `pnpm deploy:ui --no-build` to avoid rebuilding. Rebuild if source files change.
+`make deploy SCOPE=ui DRY_RUN=yes` prints the exact command plan without using Docker. If the final image has already been built from the same sources, use `make deploy SCOPE=ui NO_BUILD=yes` to avoid rebuilding. Rebuild if source files change.
 
 ## API and database changes
 
 For development with live source updates in the existing local Docker stack,
-use `pnpm docker:dev`; return both apps to compiled images with `pnpm docker:prod`.
+use `make docker ACTION=dev`; return both apps to compiled images with `make docker ACTION=prod`.
 These app-only commands preserve Compose overrides and require PostgreSQL to be
 running. They use `--no-deps` and do not initialize or migrate the database.
 See [Docker development](docker/README.md#development-and-verification). The UI-only
-deployment command remains `pnpm deploy:ui` and updates only the production frontend.
+deployment command remains `make deploy SCOPE=ui` and updates only the production frontend.
 
-Explain the proposed database impact and obtain the user's explicit approval before changing models, migrations, database configuration or data. UI/API requests alone do not authorize those changes. Only after approval, acknowledge that approval with `--allow-database-changes`:
+Explain the proposed database impact and obtain the user's explicit approval before changing models, migrations, database configuration or data. UI/API requests alone do not authorize those changes. Run the corresponding Make target only after approval:
 
-| Command                                                                                  | Scope and database effects                                                                                                                                                                                                                        |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm verify:api --allow-database-changes`                                               | Creates disposable PostgreSQL, applies existing migrations as setup, generates OpenAPI/types, checks the backend and runs authentication/order API tests that write fixtures. Removes the cluster afterwards. No frontend build or browser tests. |
-| `pnpm verify:db --allow-database-changes`                                                | Creates disposable databases, verifies the standalone SQL baseline, migration/schema agreement and preservation of historical orders. Removes the cluster afterwards. No application build or API/browser tests.                                  |
-| `pnpm verify:local --allow-database-changes`                                             | Full local database, API and real-backend browser workflow. Builds the backend once for API export/tests and the frontend once. Removes the disposable cluster afterwards.                                                                        |
-| `pnpm verify:docker --allow-database-changes`                                            | Builds and verifies an isolated complete stack, initializes a disposable PostgreSQL volume, writes fixtures and removes that volume afterwards.                                                                                                   |
-| `pnpm db:migrate --allow-database-changes`                                               | Generates migration files and applies changes to the configured development database.                                                                                                                                                             |
-| `pnpm db:deploy --allow-database-changes`                                                | Applies committed migrations to the configured database.                                                                                                                                                                                          |
-| `pnpm admin:create --allow-database-changes`                                             | Creates an administrator in the configured database.                                                                                                                                                                                              |
-| `pnpm test:api --allow-database-changes`                                                 | Writes API fixtures to an already-migrated dedicated `TEST_DATABASE_URL` ending in `_test`.                                                                                                                                                       |
-| `pnpm test:e2e --allow-database-changes`                                                 | Writes users/orders/sessions through a real test API; use a dedicated test stack.                                                                                                                                                                 |
-| `pnpm env:setup --allow-database-changes` / `pnpm docker:setup --allow-database-changes` | Creates local database connection configuration or Docker database credentials/configuration.                                                                                                                                                     |
-| `pnpm docker:up --allow-database-changes`                                                | Starts the full stack and may initialize PostgreSQL/apply migrations. Retains the DBeaver override when present.                                                                                                                                  |
-| `pnpm docker:admin --allow-database-changes`                                             | Creates the initial administrator through Docker.                                                                                                                                                                                                 |
-| `pnpm docker:demo-reset --allow-database-changes`                                        | Transactionally deletes every application record, including users, sessions and factory settings, then creates deterministic demo employees, showrooms, customers, orders, contracts and payments. Keeps the schema and migration history.        |
-| `pnpm docker:down --allow-database-changes`                                              | Stops the full stack, including PostgreSQL; retains its volume.                                                                                                                                                                                   |
+| Command                                             | Scope and database effects                                                                                                                                                                                                                        |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make verify SCOPE=api`                             | Creates disposable PostgreSQL, applies existing migrations as setup, generates OpenAPI/types, checks the backend and runs authentication/order API tests that write fixtures. Removes the cluster afterwards. No frontend build or browser tests. |
+| `make verify SCOPE=db`                              | Creates disposable databases, verifies the standalone SQL baseline, migration/schema agreement and preservation of historical orders. Removes the cluster afterwards. No application build or API/browser tests.                                  |
+| `make verify SCOPE=local`                           | Full local database, API and real-backend browser workflow. Builds the backend once for API export/tests and the frontend once. Removes the disposable cluster afterwards.                                                                        |
+| `make verify SCOPE=docker`                          | Builds and verifies an isolated complete stack, initializes a disposable PostgreSQL volume, writes fixtures and removes that volume afterwards.                                                                                                   |
+| `make db ACTION=migrate MIGRATION_NAME=name`        | Generates a named migration and applies changes to the configured development database.                                                                                                                                                           |
+| `make db ACTION=deploy`                             | Applies committed migrations to the configured database.                                                                                                                                                                                          |
+| `make db ACTION=admin`                              | Creates an administrator in the configured database.                                                                                                                                                                                              |
+| `make verify SCOPE=test-api`                        | Writes API fixtures to an already-migrated dedicated `TEST_DATABASE_URL` ending in `_test`.                                                                                                                                                       |
+| `make verify SCOPE=e2e`                             | Writes users/orders/sessions through a real test API; use a dedicated test stack.                                                                                                                                                                 |
+| `make db ACTION=setup` / `make docker ACTION=setup` | Creates local database connection configuration or Docker database credentials/configuration.                                                                                                                                                     |
+| `make docker ACTION=up`                             | Starts the full stack and may initialize PostgreSQL/apply migrations. Retains the DBeaver override when present.                                                                                                                                  |
+| `make db ACTION=admin MODE=docker`                  | Creates the initial administrator through Docker.                                                                                                                                                                                                 |
+| `make db ACTION=reset`                              | Transactionally deletes every application record, including users, sessions and factory settings, then creates deterministic demo employees, showrooms, customers, orders, contracts and payments. Keeps the schema and migration history.        |
+| `make docker ACTION=down`                           | Stops the full stack, including PostgreSQL; retains its volume.                                                                                                                                                                                   |
 
-The acknowledgement flag does not grant permission. Guarded commands refuse before setup or child execution without that flag or an acknowledgement inherited from an approved parent command. The internal environment acknowledgement is `PROMEBEL_DATABASE_CHANGES_APPROVED=1`; do not set it globally or persist it in environment files.
+Make targets are the public entry points and pass the internal acknowledgement to guarded low-level helpers. The internal environment acknowledgement is `PROMEBEL_DATABASE_CHANGES_APPROVED=1`; do not set it globally or persist it in environment files.
 
 These guards protect the documented workflow; they are not database access control. Direct SQL, Prisma CLI, low-level workspace commands and raw Docker commands can bypass wrappers and remain subject to the approval rule. API tests that write data also guard direct execution. No database approval is needed for frontend checks or for generating a client from the existing approved Prisma schema; code generation does not connect to a database.
 
@@ -95,7 +95,7 @@ The detailed data contract is in
 Before any database execution, run the non-database checks:
 
 ```sh
-pnpm db:generate
+make db ACTION=generate
 pnpm --filter @promebel/backend typecheck
 pnpm --filter @promebel/backend build
 pnpm lint
@@ -109,9 +109,9 @@ run the reset twice. The first run proves migration/reset compatibility; the
 second proves that replacement of already populated demo data remains safe:
 
 ```sh
-make backup
-pnpm docker:demo-reset --allow-database-changes
-pnpm docker:demo-reset --allow-database-changes
+make db ACTION=backup
+make db ACTION=reset
+make db ACTION=reset
 ```
 
 After each run, sign in with the newly entered administrator credentials and

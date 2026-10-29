@@ -1,5 +1,5 @@
 # App-only override for the already running Docker stack; never run a full up.
-# Use pnpm docker:dev so PostgreSQL and migrate are excluded by --no-deps.
+# Use make docker ACTION=dev so PostgreSQL and migrate are excluded by --no-deps.
 services:
   backend:
     image: ${COMPOSE_PROJECT_NAME:-promebel}-backend:dev

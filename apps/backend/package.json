@@ -10,12 +10,7 @@
     "build": "nest build",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
-    "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy",
-    "admin:create": "tsx scripts/create-admin.ts",
-    "api:generate": "pnpm build && node scripts/generate-openapi.cjs",
-    "test:api": "pnpm build && node --test --test-concurrency=1 test/*.test.cjs"
+    "api:generate": "pnpm build && node scripts/generate-openapi.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.1.2",

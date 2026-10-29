@@ -64,7 +64,7 @@ NULL. Юридические лица и их реквизиты добавле�
 ответ заказа. Сведения о применении сохранены в
 [журнале миграций](history/migrations.md).
 
-Проверки: `pnpm verify:ui` и, после `pnpm --filter @promebel/backend build`,
+Проверки: `make verify` и, после `pnpm --filter @promebel/backend build`,
 `pnpm --filter @promebel/backend exec node --test test/customers-page.test.cjs`.
 Последняя команда проверяет HTTP-контракт, доступ всех ролей, ограничения
 пагинации, валидацию редактирования и ошибки удаления с подменой Prisma в памяти,
