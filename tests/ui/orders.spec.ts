@@ -149,7 +149,9 @@ test('orders page marks installment order numbers and loads data once', async ({
       .allTextContents(),
   ).toEqual(['Оплачено', 'Предоплата по изделию', 'Остаток']);
   await expect(details.getByText('График платежей по рассрочке')).toBeVisible();
-  await expect(details.locator(':scope > section').last()).toContainText(
+  const installmentSchedule = details.locator(':scope > section').last();
+  await expect(installmentSchedule).toHaveClass(/order-installment-schedule/);
+  await expect(installmentSchedule).toContainText(
     'График платежей по рассрочке',
   );
   await expect(

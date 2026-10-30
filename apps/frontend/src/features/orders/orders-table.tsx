@@ -187,7 +187,10 @@ function OrderDetails({
       </section>
 
       {order.hasInstallment && installmentPlan && (
-        <section aria-labelledby={`order-${order.id}-installments`}>
+        <section
+          className="order-installment-schedule"
+          aria-labelledby={`order-${order.id}-installments`}
+        >
           <Typography.Title level={5} id={`order-${order.id}-installments`}>
             График платежей по рассрочке
           </Typography.Title>
