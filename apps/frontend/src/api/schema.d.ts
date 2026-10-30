@@ -1621,6 +1621,8 @@ export interface operations {
                 hasInstallment?: boolean;
                 orderDateFrom?: string;
                 orderDateTo?: string;
+                installmentPaymentDateFrom?: string;
+                installmentPaymentDateTo?: string;
             };
             header?: never;
             path?: never;

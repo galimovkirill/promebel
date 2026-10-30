@@ -42,6 +42,8 @@ export const dataProvider: DataProvider = {
           hasInstallment: 'hasInstallment',
           orderDateFrom: 'orderDateFrom',
           orderDateTo: 'orderDateTo',
+          installmentPaymentDateFrom: 'installmentPaymentDateFrom',
+          installmentPaymentDateTo: 'installmentPaymentDateTo',
         }[filter.field];
         if (parameter) query.set(parameter, String(filter.value));
       }

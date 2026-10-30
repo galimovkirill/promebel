@@ -298,6 +298,18 @@ export class ListOrdersDto extends ListUsersDto {
   @Matches(/^(?!0000)\d{4}-\d{2}-\d{2}$/)
   @IsDateString({ strict: true })
   orderDateTo?: string;
+
+  @ApiProperty({ type: String, required: false, format: 'date' })
+  @IsOptional()
+  @Matches(/^(?!0000)\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  installmentPaymentDateFrom?: string;
+
+  @ApiProperty({ type: String, required: false, format: 'date' })
+  @IsOptional()
+  @Matches(/^(?!0000)\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  installmentPaymentDateTo?: string;
 }
 
 export class OrderFilterCreatorDto {

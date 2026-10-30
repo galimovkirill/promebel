@@ -686,6 +686,24 @@
               "format": "date",
               "type": "string"
             }
+          },
+          {
+            "name": "installmentPaymentDateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "installmentPaymentDateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
           }
         ],
         "responses": {

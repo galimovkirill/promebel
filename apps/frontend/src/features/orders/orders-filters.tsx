@@ -1,6 +1,6 @@
 import type { CrudFilter } from '@refinedev/core';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, DatePicker, Form, Input, Select } from 'antd';
+import { Alert, Button, DatePicker, Form, Input, Select, Tooltip } from 'antd';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 import { useEffect } from 'react';
@@ -16,6 +16,7 @@ type OrderFilterForm = {
   createdById?: string;
   hasInstallment?: 'true' | 'false';
   orderDate?: [Dayjs, Dayjs];
+  installmentPaymentDate?: [Dayjs, Dayjs];
 };
 
 function filterValue(filters: CrudFilter[], field: string) {
@@ -28,6 +29,14 @@ function filterValue(filters: CrudFilter[], field: string) {
 function formValues(filters: CrudFilter[]): OrderFilterForm {
   const orderDateFrom = filterValue(filters, 'orderDateFrom');
   const orderDateTo = filterValue(filters, 'orderDateTo');
+  const installmentPaymentDateFrom = filterValue(
+    filters,
+    'installmentPaymentDateFrom',
+  );
+  const installmentPaymentDateTo = filterValue(
+    filters,
+    'installmentPaymentDateTo',
+  );
   return {
     number: filterValue(filters, 'number'),
     customerId: filterValue(filters, 'customerId'),
@@ -38,6 +47,10 @@ function formValues(filters: CrudFilter[]): OrderFilterForm {
     orderDate:
       orderDateFrom && orderDateTo
         ? [dayjs(orderDateFrom), dayjs(orderDateTo)]
+        : undefined,
+    installmentPaymentDate:
+      installmentPaymentDateFrom && installmentPaymentDateTo
+        ? [dayjs(installmentPaymentDateFrom), dayjs(installmentPaymentDateTo)]
         : undefined,
   };
 }
@@ -54,7 +67,11 @@ function activeFilterCount(filters: CrudFilter[]) {
       'createdById',
       'hasInstallment',
     ].filter((field) => fields.has(field)).length +
-    (fields.has('orderDateFrom') || fields.has('orderDateTo') ? 1 : 0)
+    (fields.has('orderDateFrom') || fields.has('orderDateTo') ? 1 : 0) +
+    (fields.has('installmentPaymentDateFrom') ||
+    fields.has('installmentPaymentDateTo')
+      ? 1
+      : 0)
   );
 }
 
@@ -121,6 +138,18 @@ export function OrdersFilters({
         value: values.orderDate[1].format('YYYY-MM-DD'),
       });
     }
+    if (values.installmentPaymentDate) {
+      next.push({
+        field: 'installmentPaymentDateFrom',
+        operator: 'gte',
+        value: values.installmentPaymentDate[0].format('YYYY-MM-DD'),
+      });
+      next.push({
+        field: 'installmentPaymentDateTo',
+        operator: 'lte',
+        value: values.installmentPaymentDate[1].format('YYYY-MM-DD'),
+      });
+    }
     onChange(next);
   };
 
@@ -132,6 +161,7 @@ export function OrdersFilters({
       createdById: undefined,
       hasInstallment: undefined,
       orderDate: undefined,
+      installmentPaymentDate: undefined,
     });
     onChange([]);
   };
@@ -227,6 +257,50 @@ export function OrdersFilters({
               format="DD.MM.YYYY"
               placeholder={['С', 'По']}
               aria-label="Диапазон дат оформления"
+            />
+          </Form.Item>
+          <Form.Item
+            className="installment-payment-date-filter"
+            label={
+              <span className="filter-label-with-tooltip">
+                Дата предстоящего платежа
+                <Tooltip
+                  trigger={['hover', 'focus']}
+                  styles={{
+                    root: {
+                      width: 320,
+                      maxWidth: 'calc(100vw - 32px)',
+                    },
+                  }}
+                  title={
+                    <div className="installment-payment-date-tooltip">
+                      <p>
+                        Отображает в таблице заказы, у которых есть неоплаченные
+                        платежи в эти даты.
+                      </p>
+                      <p>
+                        <strong>Только для заказов в рассрочку.</strong>
+                      </p>
+                    </div>
+                  }
+                >
+                  <button
+                    type="button"
+                    className="filter-label-tooltip-icon"
+                    aria-label="Описание фильтра даты предстоящего платежа"
+                  >
+                    i
+                  </button>
+                </Tooltip>
+              </span>
+            }
+            name="installmentPaymentDate"
+          >
+            <DatePicker.RangePicker
+              allowClear
+              format="DD.MM.YYYY"
+              placeholder={['С', 'По']}
+              aria-label="Диапазон дат предстоящего платежа"
             />
           </Form.Item>
         </div>

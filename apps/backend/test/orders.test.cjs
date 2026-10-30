@@ -1323,6 +1323,76 @@ test('employees manage orders; only administrators may delete', async (t) => {
         assert.equal(updatedSchedule[1].paidAmount, '18749.87');
         assert.equal(updatedSchedule[1].balance, '12500.25');
         assert.equal(updatedSchedule[1].status, 'partial');
+        const fullyPaidPaymentDate = await agents.claims_manager
+          .get('/api/v1/orders?pageSize=100')
+          .query({
+            installmentPaymentDateFrom: '2028-02-29',
+            installmentPaymentDateTo: '2028-02-29',
+          })
+          .expect(200);
+        assert.ok(
+          !fullyPaidPaymentDate.body.data.some(
+            (order) => order.id === response.body.id,
+          ),
+        );
+        const partiallyPaidPaymentDate = await agents.claims_manager
+          .get('/api/v1/orders?pageSize=100')
+          .query({
+            installmentPaymentDateFrom: '2028-03-31',
+            installmentPaymentDateTo: '2028-03-31',
+          })
+          .expect(200);
+        assert.ok(
+          partiallyPaidPaymentDate.body.data.some(
+            (order) => order.id === response.body.id,
+          ),
+        );
+        const combinedPaymentDateFilters = await agents.claims_manager
+          .get('/api/v1/orders?pageSize=1')
+          .query({
+            number: response.body.contractNumber,
+            createdById: users.designer.id.toString(),
+            hasInstallment: true,
+            orderDateFrom: '2028-01-31',
+            orderDateTo: '2028-01-31',
+            installmentPaymentDateFrom: '2028-03-31',
+            installmentPaymentDateTo: '2028-03-31',
+          })
+          .expect(200);
+        assert.equal(combinedPaymentDateFilters.body.total, 1);
+        assert.equal(combinedPaymentDateFilters.body.data.length, 1);
+        assert.equal(
+          combinedPaymentDateFilters.body.data[0].id,
+          response.body.id,
+        );
+        const incompatibleInstallmentFilter = await agents.claims_manager
+          .get('/api/v1/orders?pageSize=100')
+          .query({
+            hasInstallment: false,
+            installmentPaymentDateFrom: '2028-03-31',
+            installmentPaymentDateTo: '2028-03-31',
+          })
+          .expect(200);
+        assert.equal(incompatibleInstallmentFilter.body.total, 0);
+        const missingPaymentDate = await agents.claims_manager
+          .get('/api/v1/orders?pageSize=100')
+          .query({
+            installmentPaymentDateFrom: '2028-03-01',
+            installmentPaymentDateTo: '2028-03-30',
+          })
+          .expect(200);
+        assert.ok(
+          !missingPaymentDate.body.data.some(
+            (order) => order.id === response.body.id,
+          ),
+        );
+        await agents.claims_manager
+          .get('/api/v1/orders')
+          .query({
+            installmentPaymentDateFrom: '2028-03-01',
+            installmentPaymentDateTo: '2028-02-29',
+          })
+          .expect(400);
         const unrelatedEdit = await update('admin', response.body.id, {
           ...input,
           contractNumber: response.body.contractNumber,
@@ -1354,6 +1424,18 @@ test('employees manage orders; only administrators may delete', async (t) => {
         ).installmentPlan.schedule;
         assert.equal(restoredSchedule[0].paidAmount, '0.00');
         assert.equal(restoredSchedule[1].paidAmount, '0.00');
+        const refundedPaymentDate = await agents.claims_manager
+          .get('/api/v1/orders?pageSize=100')
+          .query({
+            installmentPaymentDateFrom: '2028-02-29',
+            installmentPaymentDateTo: '2028-02-29',
+          })
+          .expect(200);
+        assert.ok(
+          refundedPaymentDate.body.data.some(
+            (order) => order.id === response.body.id,
+          ),
+        );
         assert.equal(
           reversed.body.contracts.find(
             (contract) => contract.kind === 'furniture',

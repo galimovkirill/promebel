@@ -198,6 +198,95 @@ function normalizeMattresses(input: MattressInputDto[] | undefined) {
   return [...grouped.values()];
 }
 
+function installmentPaymentOrderConditions(query: ListOrdersDto) {
+  const conditions: Prisma.Sql[] = [];
+  if (query.number) {
+    conditions.push(Prisma.sql`
+      EXISTS (
+        SELECT 1
+        FROM contracts AS number_contract
+        WHERE number_contract.order_id = order_row.id
+          AND number_contract.number ILIKE ${`%${query.number}%`}
+      )
+    `);
+  }
+  if (query.customerId) {
+    conditions.push(
+      Prisma.sql`order_row.customer_id = ${query.customerId}::uuid`,
+    );
+  }
+  if (query.showroomId) {
+    conditions.push(
+      Prisma.sql`order_row.showroom_id = ${query.showroomId}::uuid`,
+    );
+  }
+  if (query.createdById) {
+    conditions.push(
+      Prisma.sql`order_row.created_by_id = ${query.createdById}::bigint`,
+    );
+  }
+  if (query.hasInstallment !== undefined) {
+    const installmentExists = Prisma.sql`
+      EXISTS (
+        SELECT 1
+        FROM contracts AS installment_contract
+        WHERE installment_contract.order_id = order_row.id
+          AND installment_contract.kind = 'furniture'
+          AND installment_contract.payment_scheme = 'installment'
+      )
+    `;
+    conditions.push(
+      query.hasInstallment
+        ? installmentExists
+        : Prisma.sql`NOT (${installmentExists})`,
+    );
+  }
+  if (query.orderDateFrom) {
+    conditions.push(
+      Prisma.sql`order_row.order_date >= ${query.orderDateFrom}::date`,
+    );
+  }
+  if (query.orderDateTo) {
+    conditions.push(
+      Prisma.sql`order_row.order_date <= ${query.orderDateTo}::date`,
+    );
+  }
+  conditions.push(Prisma.sql`
+    EXISTS (
+      SELECT 1
+      FROM installment_schedule_items AS schedule_item
+      INNER JOIN contracts AS payment_contract
+        ON payment_contract.id = schedule_item.contract_id
+      WHERE payment_contract.order_id = order_row.id
+        AND payment_contract.kind = 'furniture'
+        AND payment_contract.payment_scheme = 'installment'
+        ${
+          query.installmentPaymentDateFrom
+            ? Prisma.sql`AND schedule_item.due_date >= ${query.installmentPaymentDateFrom}::date`
+            : Prisma.empty
+        }
+        ${
+          query.installmentPaymentDateTo
+            ? Prisma.sql`AND schedule_item.due_date <= ${query.installmentPaymentDateTo}::date`
+            : Prisma.empty
+        }
+        AND schedule_item.amount > COALESCE((
+          SELECT SUM(
+            CASE payment.direction
+              WHEN 'refund' THEN -allocation.amount
+              ELSE allocation.amount
+            END
+          )
+          FROM installment_payment_allocations AS allocation
+          INNER JOIN contract_payments AS payment
+            ON payment.id = allocation.payment_id
+          WHERE allocation.schedule_item_id = schedule_item.id
+        ), 0)
+    )
+  `);
+  return Prisma.join(conditions, ' AND ');
+}
+
 @Injectable()
 export class OrdersService {
   constructor(
@@ -218,26 +307,45 @@ export class OrdersService {
         'Order date range start cannot be later than its end.',
       );
     }
-    const where: Prisma.OrderWhereInput = {
+    if (
+      query.installmentPaymentDateFrom &&
+      query.installmentPaymentDateTo &&
+      query.installmentPaymentDateFrom > query.installmentPaymentDateTo
+    ) {
+      throw new BadRequestException(
+        'Installment payment date range start cannot be later than its end.',
+      );
+    }
+    if (query.installmentPaymentDateFrom || query.installmentPaymentDateTo) {
+      return this.listByInstallmentPaymentDate(query);
+    }
+    const contractFilters: Prisma.OrderWhereInput[] = [
       ...(query.number
-        ? {
-            contracts: {
-              some: {
-                number: { contains: query.number, mode: 'insensitive' },
+        ? [
+            {
+              contracts: {
+                some: {
+                  number: { contains: query.number, mode: 'insensitive' },
+                },
               },
-            },
-          }
-        : {}),
+            } satisfies Prisma.OrderWhereInput,
+          ]
+        : []),
+      ...(query.hasInstallment !== undefined
+        ? [
+            {
+              contracts: query.hasInstallment
+                ? { some: { kind: 'furniture', paymentScheme: 'installment' } }
+                : { none: { kind: 'furniture', paymentScheme: 'installment' } },
+            } satisfies Prisma.OrderWhereInput,
+          ]
+        : []),
+    ];
+    const where: Prisma.OrderWhereInput = {
+      ...(contractFilters.length > 0 ? { AND: contractFilters } : {}),
       ...(query.customerId ? { customerId: query.customerId } : {}),
       ...(query.showroomId ? { showroomId: query.showroomId } : {}),
       ...(query.createdById ? { createdById: BigInt(query.createdById) } : {}),
-      ...(query.hasInstallment !== undefined
-        ? {
-            contracts: query.hasInstallment
-              ? { some: { kind: 'furniture', paymentScheme: 'installment' } }
-              : { none: { kind: 'furniture', paymentScheme: 'installment' } },
-          }
-        : {}),
       ...(query.orderDateFrom || query.orderDateTo
         ? {
             orderDate: {
@@ -267,6 +375,44 @@ export class OrdersService {
       page: query.page,
       pageSize: query.pageSize,
     };
+  }
+
+  private async listByInstallmentPaymentDate(query: ListOrdersDto) {
+    return runSerializableTransaction(this.prisma, async (transaction) => {
+      const conditions = installmentPaymentOrderConditions(query);
+      const offset = (query.page - 1) * query.pageSize;
+      const page = await transaction.$queryRaw<Array<{ id: string }>>(
+        Prisma.sql`
+          SELECT order_row.id
+          FROM orders AS order_row
+          WHERE ${conditions}
+          ORDER BY order_row.created_at DESC, order_row.id DESC
+          OFFSET ${offset}
+          LIMIT ${query.pageSize}
+        `,
+      );
+      const [{ total }] = await transaction.$queryRaw<
+        Array<{ total: number }>
+      >(Prisma.sql`
+        SELECT COUNT(*)::integer AS total
+        FROM orders AS order_row
+        WHERE ${conditions}
+      `);
+      const orders =
+        page.length === 0
+          ? []
+          : await transaction.order.findMany({
+              where: { id: { in: page.map((order) => order.id) } },
+              include: ORDER_INCLUDE,
+              orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            });
+      return {
+        data: orders.map(publicOrder),
+        total,
+        page: query.page,
+        pageSize: query.pageSize,
+      };
+    });
   }
 
   async filterOptions() {

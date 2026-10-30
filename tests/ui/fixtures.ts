@@ -679,8 +679,31 @@ export const test = base.extend<{ api: MockCrm }>({
               const hasInstallment = searchParams.get('hasInstallment');
               const orderDateFrom = searchParams.get('orderDateFrom');
               const orderDateTo = searchParams.get('orderDateTo');
-              const orders = api.orders.filter(
-                (order) =>
+              const installmentPaymentDateFrom = searchParams.get(
+                'installmentPaymentDateFrom',
+              );
+              const installmentPaymentDateTo = searchParams.get(
+                'installmentPaymentDateTo',
+              );
+              const orders = api.orders.filter((order) => {
+                const unpaidInstallments = order.hasInstallment
+                  ? (order.contracts
+                      .find((contract) => contract.kind === 'furniture')
+                      ?.installmentPlan?.schedule.filter(
+                        (item) => Number(item.balance) > 0,
+                      ) ?? [])
+                  : [];
+                const matchesInstallmentPaymentDate =
+                  !installmentPaymentDateFrom && !installmentPaymentDateTo
+                    ? true
+                    : unpaidInstallments.some(
+                        (item) =>
+                          (!installmentPaymentDateFrom ||
+                            item.dueDate >= installmentPaymentDateFrom) &&
+                          (!installmentPaymentDateTo ||
+                            item.dueDate <= installmentPaymentDateTo),
+                      );
+                return (
                   (!number ||
                     order.number.toLocaleLowerCase().includes(number)) &&
                   (!customerId || order.customer?.id === customerId) &&
@@ -689,8 +712,10 @@ export const test = base.extend<{ api: MockCrm }>({
                   (hasInstallment === null ||
                     order.hasInstallment === (hasInstallment === 'true')) &&
                   (!orderDateFrom || order.orderDate >= orderDateFrom) &&
-                  (!orderDateTo || order.orderDate <= orderDateTo),
-              );
+                  (!orderDateTo || order.orderDate <= orderDateTo) &&
+                  matchesInstallmentPaymentDate
+                );
+              });
               return route.fulfill({
                 json: {
                   data: orders.slice((page - 1) * pageSize, page * pageSize),

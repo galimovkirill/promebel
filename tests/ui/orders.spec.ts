@@ -397,6 +397,11 @@ test('orders can be filtered by number, customer name, showroom, creator, instal
     inn: '7801234567',
   };
   api.orders = [structuredClone(fixtureOrder), secondOrder];
+  const paidInstallment =
+    api.orders[0].contracts[0].installmentPlan!.schedule[0];
+  paidInstallment.paidAmount = paidInstallment.amount;
+  paidInstallment.balance = '0.00';
+  paidInstallment.status = 'paid';
 
   await page.goto('/orders');
   const filters = page.getByRole('region', { name: 'Фильтры' });
@@ -408,6 +413,51 @@ test('orders can be filtered by number, customer name, showroom, creator, instal
   await expect(
     filters.getByText('Дата оформления', { exact: true }),
   ).toBeVisible();
+  await expect(filters.locator('#installmentPaymentDate')).toBeVisible();
+  await filters
+    .getByLabel('Описание фильтра даты предстоящего платежа')
+    .hover();
+  const paymentDateTooltip = page.getByRole('tooltip');
+  await expect(
+    paymentDateTooltip.getByText(
+      'Отображает в таблице заказы, у которых есть неоплаченные платежи в эти даты.',
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(paymentDateTooltip.locator('strong')).toHaveText(
+    'Только для заказов в рассрочку.',
+  );
+  const paymentDateTooltipPopup = page.locator('.ant-tooltip:visible');
+  await expect(paymentDateTooltipPopup).toBeVisible();
+  await expect
+    .poll(async () => (await paymentDateTooltipPopup.boundingBox())?.width ?? 0)
+    .toBeGreaterThan(300);
+  await paymentDateTooltipPopup.screenshot({
+    path: testInfo.outputPath('orders-payment-date-tooltip.png'),
+    animations: 'disabled',
+  });
+  await page.mouse.move(0, 0);
+  await expect(paymentDateTooltip).toBeHidden();
+  const paymentDateHelp = filters.getByLabel(
+    'Описание фильтра даты предстоящего платежа',
+  );
+  await filters.getByLabel('Диапазон дат предстоящего платежа').first().focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(paymentDateHelp).toBeFocused();
+  await expect(paymentDateTooltip).toBeVisible();
+  const paymentDateTooltipId = await paymentDateTooltip.getAttribute('id');
+  if (!paymentDateTooltipId) throw new Error('У подсказки отсутствует id.');
+  await expect(paymentDateHelp).toHaveAttribute(
+    'aria-describedby',
+    paymentDateTooltipId,
+  );
+  await page.screenshot({
+    path: testInfo.outputPath('orders-payment-date-tooltip-focus.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+  await filters.getByLabel('Базовый номер договора').focus();
+  await expect(paymentDateTooltip).toBeHidden();
 
   await filters.getByLabel('Базовый номер договора').fill('2801');
   await filters.getByLabel('Заказчик').click();
@@ -432,9 +482,10 @@ test('orders can be filtered by number, customer name, showroom, creator, instal
     .locator('.ant-select-dropdown:visible .ant-select-item-option')
     .filter({ hasText: fixtureOrder.createdBy.name })
     .click();
-  await filters.getByPlaceholder('С').fill('01.10.2026');
-  await filters.getByPlaceholder('По').fill('10.10.2026');
-  await filters.getByPlaceholder('По').press('Enter');
+  const orderDateInputs = filters.getByLabel('Диапазон дат оформления');
+  await orderDateInputs.first().fill('01.10.2026');
+  await orderDateInputs.last().fill('10.10.2026');
+  await orderDateInputs.last().press('Enter');
   await filters.getByRole('button', { name: 'Применить' }).click();
 
   await expect(page.getByText('Заказов: 1', { exact: true })).toBeVisible();
@@ -474,6 +525,45 @@ test('orders can be filtered by number, customer name, showroom, creator, instal
   await expect(
     page.getByRole('cell', { name: secondOrder.number, exact: true }),
   ).toBeVisible();
+
+  const paymentDateInputs = filters.getByLabel(
+    'Диапазон дат предстоящего платежа',
+  );
+  await paymentDateInputs.first().fill('01.11.2026');
+  await paymentDateInputs.last().fill('10.11.2026');
+  await paymentDateInputs.last().press('Enter');
+  await filters.getByRole('button', { name: 'Применить' }).click();
+  await expect(page.getByText('Заказов: 0', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('cell', {
+      name: `${fixtureOrder.number}/Р`,
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(page.getByText(secondOrder.number, { exact: true })).toHaveCount(
+    0,
+  );
+  expect(api.orderQueries.at(-1)).toContain(
+    'installmentPaymentDateFrom=2026-11-01',
+  );
+  expect(api.orderQueries.at(-1)).toContain(
+    'installmentPaymentDateTo=2026-11-10',
+  );
+
+  await paymentDateInputs.first().fill('01.12.2026');
+  await paymentDateInputs.last().fill('10.12.2026');
+  await paymentDateInputs.last().press('Enter');
+  await filters.getByRole('button', { name: 'Применить' }).click();
+  await expect(page.getByText('Заказов: 1', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('cell', {
+      name: `${fixtureOrder.number}/Р`,
+      exact: true,
+    }),
+  ).toBeVisible();
+
+  await filters.getByRole('button', { name: 'Сбросить' }).click();
+  await expect(page.getByText('Заказов: 2', { exact: true })).toBeVisible();
 
   await filters.getByLabel('Рассрочка').click();
   await page
