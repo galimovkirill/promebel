@@ -414,6 +414,8 @@ export class OrderDto {
   @ApiProperty({ type: String, nullable: true }) installmentSum!: string | null;
   @ApiProperty({ type: String, nullable: true }) installmentMonthlyPayment!:
     string | null;
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  installmentFirstPaymentDate!: string | null;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: string;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: string;
   @ApiProperty({ type: String }) totalCost!: string;
@@ -445,6 +447,26 @@ export class InstallmentPlanDto {
   @ApiProperty({ type: Number }) period!: number;
   @ApiProperty({ type: String }) financedAmount!: string;
   @ApiProperty({ type: String }) monthlyPayment!: string;
+  @ApiProperty({ type: Boolean }) isLocked!: boolean;
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  firstPaymentDate!: string | null;
+  @ApiProperty({ type: () => [InstallmentScheduleItemDto] })
+  schedule!: InstallmentScheduleItemDto[];
+}
+
+export class InstallmentScheduleItemDto {
+  @ApiProperty({ type: String, format: 'uuid' }) id!: string;
+  @ApiProperty({ type: Number }) sequence!: number;
+  @ApiProperty({ type: String, format: 'date' }) dueDate!: string;
+  @ApiProperty({ type: String }) amount!: string;
+  @ApiProperty({ type: String }) paidAmount!: string;
+  @ApiProperty({ type: String }) balance!: string;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  lastPaymentAt!: string | null;
+  @ApiProperty({
+    enum: ['upcoming', 'partial', 'due_today', 'overdue', 'paid'],
+  })
+  status!: 'upcoming' | 'partial' | 'due_today' | 'overdue' | 'paid';
 }
 
 export class LatestContractDocumentDto {

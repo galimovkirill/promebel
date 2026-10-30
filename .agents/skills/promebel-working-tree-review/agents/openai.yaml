@@ -1,0 +1,6 @@
+interface:
+  display_name: 'Promebel working-tree review'
+  short_description: 'Independent review with fix-ready report'
+  default_prompt: 'Use $promebel-working-tree-review to review all current uncommitted changes and produce a fix-ready report.'
+policy:
+  allow_implicit_invocation: false

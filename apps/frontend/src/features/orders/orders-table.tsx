@@ -87,6 +87,14 @@ function money(value: string) {
   return rubleFormatter.format(Number(value));
 }
 
+const installmentStatusLabels = {
+  upcoming: 'Ожидается',
+  partial: 'Частично оплачен',
+  due_today: 'Срок сегодня',
+  overdue: 'Просрочен',
+  paid: 'Оплачен',
+} as const;
+
 function ContractPaymentHistory({ contract }: { contract: Contract }) {
   const query = useQuery({
     queryKey: queryKeys.contractPayments(contract.id),
@@ -158,8 +166,19 @@ function ContractPaymentHistory({ contract }: { contract: Contract }) {
   );
 }
 
-function OrderDetails({ order }: { order: Order }) {
+function OrderDetails({
+  order,
+  canGenerateSchedule,
+  onGenerateSchedule,
+}: {
+  order: Order;
+  canGenerateSchedule: boolean;
+  onGenerateSchedule: (order: Order) => void;
+}) {
   const customer = order.customer;
+  const installmentPlan = order.contracts.find(
+    (contract) => contract.kind === 'furniture',
+  )?.installmentPlan;
 
   return (
     <div
@@ -215,6 +234,81 @@ function OrderDetails({ order }: { order: Order }) {
           </Descriptions.Item>
         </Descriptions>
       </section>
+
+      {order.hasInstallment && installmentPlan && (
+        <section aria-labelledby={`order-${order.id}-installments`}>
+          <Typography.Title level={5} id={`order-${order.id}-installments`}>
+            График платежей по рассрочке
+          </Typography.Title>
+          {installmentPlan.firstPaymentDate ? (
+            <Table
+              className="installment-schedule-table"
+              rowKey="id"
+              rowClassName={(record) =>
+                `installment-schedule-row installment-schedule-row-${record.status}`
+              }
+              size="small"
+              pagination={false}
+              scroll={{ x: 820 }}
+              dataSource={installmentPlan.schedule}
+              columns={[
+                { title: '№', dataIndex: 'sequence', width: 56 },
+                {
+                  title: 'Дата платежа',
+                  dataIndex: 'dueDate',
+                  render: (value: string) => formatOrderDate(value),
+                },
+                {
+                  title: 'По графику',
+                  dataIndex: 'amount',
+                  align: 'right',
+                  render: money,
+                },
+                {
+                  title: 'Оплачено',
+                  dataIndex: 'paidAmount',
+                  align: 'right',
+                  render: money,
+                },
+                {
+                  title: 'Остаток',
+                  dataIndex: 'balance',
+                  align: 'right',
+                  render: money,
+                },
+                {
+                  title: 'Дата оплаты',
+                  dataIndex: 'lastPaymentAt',
+                  render: (value: string | null) =>
+                    value
+                      ? new Intl.DateTimeFormat(UI_LOCALE, {
+                          dateStyle: 'medium',
+                        }).format(new Date(value))
+                      : '—',
+                },
+                {
+                  title: 'Статус',
+                  dataIndex: 'status',
+                  render: (value: keyof typeof installmentStatusLabels) =>
+                    installmentStatusLabels[value],
+                },
+              ]}
+            />
+          ) : (
+            <Alert
+              type="warning"
+              message="График платежей не задан."
+              action={
+                canGenerateSchedule ? (
+                  <Button onClick={() => onGenerateSchedule(order)}>
+                    Сформировать график
+                  </Button>
+                ) : undefined
+              }
+            />
+          )}
+        </section>
+      )}
 
       <section aria-labelledby={`order-${order.id}-delivery`}>
         <Typography.Title level={5} id={`order-${order.id}-delivery`}>
@@ -357,6 +451,7 @@ export function OrdersTable({
   onDownloadContract,
   onDownloadMandatoryContract,
   onDelete,
+  onGenerateInstallmentSchedule,
 }: {
   orders: Order[];
   total: number;
@@ -373,6 +468,7 @@ export function OrdersTable({
   onDownloadContract: (contract: Contract) => void;
   onDownloadMandatoryContract: (contract: Contract) => void;
   onDelete: (order: Order) => void;
+  onGenerateInstallmentSchedule: (order: Order) => void;
 }) {
   const [downloadOrderId, setDownloadOrderId] = useState<string>();
   const [attachmentOrderId, setAttachmentOrderId] = useState<string>();
@@ -440,7 +536,13 @@ export function OrdersTable({
         expandable={{
           columnTitle: <span className="visually-hidden">Подробности</span>,
           columnWidth: 48,
-          expandedRowRender: (order) => <OrderDetails order={order} />,
+          expandedRowRender: (order) => (
+            <OrderDetails
+              order={order}
+              canGenerateSchedule={canCreate}
+              onGenerateSchedule={onGenerateInstallmentSchedule}
+            />
+          ),
           expandIcon: ({ expanded, onExpand, record }) => (
             <Tooltip
               title={expanded ? 'Скрыть подробности' : 'Показать подробности'}

@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Promebel change handoff'
+  short_description: 'Prepare a verified change handoff'
+  default_prompt: 'Use $promebel-change-handoff to prepare the completed change for review.'

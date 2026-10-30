@@ -343,6 +343,66 @@ a {
 .order-installment .ant-form-item {
   margin-bottom: 12px;
 }
+.installment-schedule-table
+  .ant-table-tbody
+  > tr.installment-schedule-row-upcoming
+  > td {
+  background: #f7f8f6;
+}
+.installment-schedule-table
+  .ant-table-tbody
+  > tr.installment-schedule-row-partial
+  > td {
+  background: #eef6fc;
+}
+.installment-schedule-table
+  .ant-table-tbody
+  > tr.installment-schedule-row-due_today
+  > td {
+  background: #fff8e6;
+}
+.installment-schedule-table
+  .ant-table-tbody
+  > tr.installment-schedule-row-overdue
+  > td {
+  background: #fff0f0;
+}
+.installment-schedule-table
+  .ant-table-tbody
+  > tr.installment-schedule-row-paid
+  > td {
+  background: #edf8f1;
+}
+.installment-schedule-table
+  .ant-table-tbody
+  > tr.installment-schedule-row-upcoming:hover
+  > td {
+  background: #f0f3ef;
+}
+.installment-schedule-table
+  .ant-table-tbody
+  > tr.installment-schedule-row-partial:hover
+  > td {
+  background: #e3f0fa;
+}
+.installment-schedule-table
+  .ant-table-tbody
+  > tr.installment-schedule-row-due_today:hover
+  > td {
+  background: #fff1c9;
+}
+.installment-schedule-table
+  .ant-table-tbody
+  > tr.installment-schedule-row-overdue:hover
+  > td {
+  background: #ffe2e2;
+}
+.installment-schedule-table
+  .ant-table-tbody
+  > tr.installment-schedule-row-paid:hover
+  > td {
+  background: #dff2e6;
+}
 .order-form-tabs .ant-tabs-nav {
   margin-bottom: 20px;
 }

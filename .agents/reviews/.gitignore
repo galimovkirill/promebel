@@ -1,0 +1,2 @@
+# Review reports are local handoff artifacts and must not pollute the change set.
+*.md

@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Promebel implementation strategy'
+  short_description: 'Plan cross-layer Promebel changes'
+  default_prompt: 'Use $promebel-implementation-strategy to assess this requested change before implementation.'

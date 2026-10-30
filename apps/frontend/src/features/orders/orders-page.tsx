@@ -125,6 +125,11 @@ export function OrdersPage() {
   const hasInstallment = Form.useWatch('hasInstallment', form) ?? false;
   const isLegalEntity = selectedCustomer?.type === 'legalEntity';
   const installmentPeriod = Form.useWatch('installmentPeriod', form);
+  const orderDate = Form.useWatch('orderDate', form);
+  const installmentScheduleLocked = Boolean(
+    editing?.contracts.find((contract) => contract.kind === 'furniture')
+      ?.installmentPlan?.isLocked,
+  );
   const prepaymentSettings = useQuery({
     queryKey: queryKeys.factorySettings.all,
     queryFn: () => api<FactorySettings>('/factory-settings'),
@@ -214,6 +219,7 @@ export function OrdersPage() {
     installmentSum,
     installmentPeriod,
   );
+  const firstPaymentDate = orderDate?.add(1, 'month');
   useEffect(() => {
     form.setFieldsValue({
       ...(hasInstallment ? {} : { installmentPeriod: null }),
@@ -368,6 +374,21 @@ export function OrdersPage() {
           : 'Не удалось скачать договор.',
       );
       return false;
+    }
+  };
+  const generateInstallmentSchedule = async (order: Order) => {
+    try {
+      await api(`/orders/${order.id}/installment-schedule`, {
+        method: 'POST',
+      });
+      await tableQuery.refetch();
+      void message.success('График платежей сформирован.');
+    } catch (requestError) {
+      void message.error(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Не удалось сформировать график платежей.',
+      );
     }
   };
   const downloadOrGenerateContract = async (contract: Contract) => {
@@ -593,6 +614,9 @@ export function OrdersPage() {
             setDeleteError(undefined);
             setDeleteTarget(order);
           }}
+          onGenerateInstallmentSchedule={(order) =>
+            void generateInstallmentSchedule(order)
+          }
         />
       </div>
       <Modal
@@ -835,12 +859,22 @@ export function OrdersPage() {
                 forceRender: true,
                 children: (
                   <div className="order-form-grid">
+                    {installmentScheduleLocked && (
+                      <Alert
+                        className="order-form-full"
+                        type="info"
+                        showIcon
+                        message="После внесения первого платежа по рассрочке условия и график изменить нельзя."
+                      />
+                    )}
                     <Form.Item
                       name="hasFurniture"
                       valuePropName="checked"
                       className="order-form-full"
                     >
-                      <Checkbox>Добавить договор на изделие</Checkbox>
+                      <Checkbox disabled={installmentScheduleLocked}>
+                        Добавить договор на изделие
+                      </Checkbox>
                     </Form.Item>
                     <Form.Item
                       name="contractNumber"
@@ -913,6 +947,7 @@ export function OrdersPage() {
                         allowClear={false}
                         placeholder="Выберите дату"
                         style={{ width: '100%' }}
+                        disabled={installmentScheduleLocked}
                         prevIcon={<span aria-label="Предыдущий месяц">‹</span>}
                         nextIcon={<span aria-label="Следующий месяц">›</span>}
                         superPrevIcon={
@@ -958,7 +993,7 @@ export function OrdersPage() {
                         className="order-form-full"
                         rules={moneyRules('стоимость изделия')}
                       >
-                        <MoneyInput />
+                        <MoneyInput readOnly={installmentScheduleLocked} />
                       </Form.Item>
                     )}
                     <div className="order-cost-grid order-form-full">
@@ -1076,6 +1111,7 @@ export function OrdersPage() {
                               ]}
                             >
                               <MoneyInput
+                                readOnly={installmentScheduleLocked}
                                 onInput={() => {
                                   manualPrepayment.current = true;
                                 }}
@@ -1104,7 +1140,9 @@ export function OrdersPage() {
                               name="hasInstallment"
                               valuePropName="checked"
                             >
-                              <Checkbox>Рассрочка</Checkbox>
+                              <Checkbox disabled={installmentScheduleLocked}>
+                                Рассрочка
+                              </Checkbox>
                             </Form.Item>
                             {hasInstallment && (
                               <div className="order-payment-grid">
@@ -1132,6 +1170,7 @@ export function OrdersPage() {
                                     suffix="мес."
                                     placeholder="От 2 до 8"
                                     style={{ width: '100%' }}
+                                    disabled={installmentScheduleLocked}
                                   />
                                 </Form.Item>
                                 <Form.Item
@@ -1176,6 +1215,15 @@ export function OrdersPage() {
                                   ]}
                                 >
                                   <MoneyInput readOnly />
+                                </Form.Item>
+                                <Form.Item label="Дата первого платежа по рассрочке">
+                                  <DatePicker
+                                    value={firstPaymentDate}
+                                    format="DD.MM.YYYY"
+                                    disabled
+                                    style={{ width: '100%' }}
+                                    aria-label="Дата первого платежа по рассрочке"
+                                  />
                                 </Form.Item>
                               </div>
                             )}

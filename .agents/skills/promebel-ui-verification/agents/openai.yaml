@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Promebel UI verification'
+  short_description: 'Run scoped UI checks and review'
+  default_prompt: 'Use $promebel-ui-verification to verify the current frontend changes.'

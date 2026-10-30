@@ -322,6 +322,21 @@ test('employees manage orders; only administrators may delete', async (t) => {
             recordedById: users.designer.id.toString(),
           })
           .expect(400);
+        await agents.designer
+          .post(`/api/v1/contracts/${mattress.id}/payments`)
+          .set('X-CSRF-Token', agents.designer.token)
+          .send({
+            amount: '1',
+            receivedAt: '2026-10-11T12:00:00.000Z',
+            method: 'Наличные',
+          })
+          .expect(400);
+        assert.equal(
+          await prisma.contractPayment.count({
+            where: { contractId: mattress.id },
+          }),
+          0,
+        );
         const payment = await agents.admin
           .post(`/api/v1/contracts/${mattress.id}/payments`)
           .set('X-CSRF-Token', agents.admin.token)
@@ -337,6 +352,16 @@ test('employees manage orders; only administrators may delete', async (t) => {
         assert.equal('note' in payment.body, false);
         assert.equal(payment.body.recordedById, users.designer.id.toString());
         assert.equal(payment.body.recordedBy.name, users.designer.name);
+        await agents.designer
+          .post(`/api/v1/contracts/${mattress.id}/payments`)
+          .set('X-CSRF-Token', agents.designer.token)
+          .send({
+            amount: '1',
+            receivedAt: '2026-10-11T12:05:00.000Z',
+            method: 'Наличные',
+            purpose: 'Предоплата',
+          })
+          .expect(409);
         assert.equal(
           (
             await agents.designer
@@ -394,6 +419,16 @@ test('employees manage orders; only administrators may delete', async (t) => {
           ).body.paidAmount,
           '0.00',
         );
+        await agents.designer
+          .post(`/api/v1/contracts/${mattress.id}/payments`)
+          .set('X-CSRF-Token', agents.designer.token)
+          .send({
+            amount: '1000',
+            receivedAt: '2026-10-11T13:30:00.000Z',
+            method: 'Наличные',
+            purpose: 'Доплата',
+          })
+          .expect(400);
 
         await prisma.factorySettings.update({
           where: { id: 1 },
@@ -1139,6 +1174,360 @@ test('employees manage orders; only administrators may delete', async (t) => {
         }).expect(201);
         ids.push(long.body.id);
         assert.equal(long.body.contractNumber.length, 255);
+      },
+    );
+    await t.test(
+      'installment schedules use calendar months, allocate overpayments to the final month and lock terms',
+      async () => {
+        const response = await create('designer', {
+          ...input,
+          contractNumber: `График-${suffix}`,
+          orderDate: '2028-01-31',
+          hasInstallment: true,
+          installmentPeriod: 2,
+        }).expect(201);
+        ids.push(response.body.id);
+        assert.equal(response.body.installmentFirstPaymentDate, '2028-02-29');
+        const furniture = response.body.contracts.find(
+          (contract) => contract.kind === 'furniture',
+        );
+        assert.deepEqual(
+          furniture.installmentPlan.schedule.map((item) => [
+            item.dueDate,
+            item.amount,
+            item.status,
+          ]),
+          [
+            ['2028-02-29', '31250.13', 'upcoming'],
+            ['2028-03-31', '31250.12', 'upcoming'],
+          ],
+        );
+        await agents.designer
+          .post(`/api/v1/contracts/${furniture.id}/payments`)
+          .set('X-CSRF-Token', agents.designer.token)
+          .send({
+            amount: '1000.00',
+            receivedAt: '2028-01-31T09:00:00.000Z',
+            method: 'QR-код',
+            purpose: 'Доплата',
+          })
+          .expect(400);
+        for (const receivedAt of [
+          '2028-01-31T10:00:00.000Z',
+          '2028-01-31T11:00:00.000Z',
+        ]) {
+          await agents.designer
+            .post(`/api/v1/contracts/${furniture.id}/payments`)
+            .set('X-CSRF-Token', agents.designer.token)
+            .send({
+              amount: '500.00',
+              receivedAt,
+              method: 'QR-код',
+              purpose: 'Предоплата',
+            })
+            .expect(201);
+        }
+        await agents.designer
+          .post(`/api/v1/contracts/${furniture.id}/payments`)
+          .set('X-CSRF-Token', agents.designer.token)
+          .send({
+            amount: '62000.00',
+            receivedAt: '2028-01-31T12:00:00.000Z',
+            method: 'QR-код',
+            purpose: 'Предоплата',
+          })
+          .expect(400);
+        await agents.designer
+          .post(`/api/v1/contracts/${furniture.id}/payments`)
+          .set('X-CSRF-Token', agents.designer.token)
+          .send({
+            amount: '1000.00',
+            receivedAt: '2028-01-31T12:05:00.000Z',
+            method: 'QR-код',
+            purpose: 'Доплата',
+          })
+          .expect(400);
+        await agents.designer
+          .post(`/api/v1/contracts/${furniture.id}/payments`)
+          .set('X-CSRF-Token', agents.designer.token)
+          .send({
+            amount: '50000.00',
+            receivedAt: '2028-02-01T10:00:00.000Z',
+            method: 'QR-код',
+            purpose: 'Рассрочка',
+            installmentScheduleItemId: furniture.installmentPlan.schedule[1].id,
+          })
+          .expect(400);
+        await agents.designer
+          .post(`/api/v1/contracts/${furniture.id}/payments`)
+          .set('X-CSRF-Token', agents.designer.token)
+          .send({
+            amount: '61500.25',
+            receivedAt: '2028-01-31T12:10:00.000Z',
+            method: 'QR-код',
+            purpose: 'Предоплата',
+          })
+          .expect(201);
+        await agents.designer
+          .post(`/api/v1/contracts/${furniture.id}/payments`)
+          .set('X-CSRF-Token', agents.designer.token)
+          .send({
+            amount: '1.00',
+            receivedAt: '2028-01-31T12:15:00.000Z',
+            method: 'QR-код',
+            purpose: 'Предоплата',
+          })
+          .expect(409);
+        await agents.designer
+          .post(`/api/v1/contracts/${furniture.id}/payments`)
+          .set('X-CSRF-Token', agents.designer.token)
+          .send({
+            amount: '1000.00',
+            receivedAt: '2028-01-31T12:20:00.000Z',
+            method: 'QR-код',
+            purpose: 'Доплата',
+          })
+          .expect(400);
+        await agents.designer
+          .post(`/api/v1/contracts/${furniture.id}/payments`)
+          .set('X-CSRF-Token', agents.designer.token)
+          .send({
+            amount: '100.00',
+            receivedAt: '2028-02-01T10:00:00.000Z',
+            method: 'QR-код',
+            purpose: 'Рассрочка',
+            installmentScheduleItemId: furniture.installmentPlan.schedule[0].id,
+          })
+          .expect(400);
+        const payment = await agents.designer
+          .post(`/api/v1/contracts/${furniture.id}/payments`)
+          .set('X-CSRF-Token', agents.designer.token)
+          .send({
+            amount: '50000.00',
+            receivedAt: '2028-02-01T10:00:00.000Z',
+            method: 'QR-код',
+            purpose: 'Рассрочка',
+            installmentScheduleItemId: furniture.installmentPlan.schedule[0].id,
+          })
+          .expect(201);
+        assert.equal(payment.body.installmentDueDate, '2028-02-29');
+        const updatedOrder = await agents.admin
+          .get(`/api/v1/orders/${response.body.id}`)
+          .expect(200);
+        const updatedSchedule = updatedOrder.body.contracts.find(
+          (contract) => contract.kind === 'furniture',
+        ).installmentPlan.schedule;
+        assert.equal(updatedSchedule[0].paidAmount, '31250.13');
+        assert.equal(updatedSchedule[0].balance, '0.00');
+        assert.equal(updatedSchedule[0].status, 'paid');
+        assert.equal(updatedSchedule[1].paidAmount, '18749.87');
+        assert.equal(updatedSchedule[1].balance, '12500.25');
+        assert.equal(updatedSchedule[1].status, 'partial');
+        const unrelatedEdit = await update('admin', response.body.id, {
+          ...input,
+          contractNumber: response.body.contractNumber,
+          orderDate: '2028-01-31',
+          productionDays: 30,
+          hasInstallment: true,
+          installmentPeriod: 2,
+          version: updatedOrder.body.version,
+        }).expect(200);
+        assert.equal(unrelatedEdit.body.productionDays, 30);
+        await update('admin', response.body.id, {
+          ...input,
+          contractNumber: response.body.contractNumber,
+          orderDate: '2028-02-01',
+          hasInstallment: true,
+          installmentPeriod: 2,
+          version: unrelatedEdit.body.version,
+        }).expect(409);
+        await agents.admin
+          .post(`/api/v1/payments/${payment.body.id}/reverse`)
+          .set('X-CSRF-Token', agents.admin.token)
+          .send({ receivedAt: '2028-02-02T10:00:00.000Z' })
+          .expect(201);
+        const reversed = await agents.admin
+          .get(`/api/v1/orders/${response.body.id}`)
+          .expect(200);
+        const restoredSchedule = reversed.body.contracts.find(
+          (contract) => contract.kind === 'furniture',
+        ).installmentPlan.schedule;
+        assert.equal(restoredSchedule[0].paidAmount, '0.00');
+        assert.equal(restoredSchedule[1].paidAmount, '0.00');
+        assert.equal(
+          reversed.body.contracts.find(
+            (contract) => contract.kind === 'furniture',
+          ).installmentPlan.isLocked,
+          true,
+        );
+      },
+    );
+    await t.test(
+      'only administrators and designers generate a legacy installment schedule once',
+      async () => {
+        const legacy = await prisma.order.create({
+          data: {
+            id: randomUUID(),
+            orderDate: new Date('2026-01-31T00:00:00.000Z'),
+            createdById: users.admin.id,
+            contracts: {
+              create: {
+                id: randomUUID(),
+                kind: 'furniture',
+                number: `Старый-график-${suffix}/Р`,
+                contractDate: new Date('2026-01-31T00:00:00.000Z'),
+                totalAmount: '100000.00',
+                requiredPrepayment: '50000.00',
+                paymentScheme: 'installment',
+                installmentPlan: {
+                  create: {
+                    period: 2,
+                    financedAmount: '50000.00',
+                    monthlyPayment: '25000.00',
+                  },
+                },
+              },
+            },
+          },
+          include: { contracts: true },
+        });
+        ids.push(legacy.id);
+        const activeAdditionalId = randomUUID();
+        const reversedAdditionalId = randomUUID();
+        await prisma.contractPayment.createMany({
+          data: [
+            {
+              id: randomUUID(),
+              contractId: legacy.contracts[0].id,
+              amount: '50000.00',
+              direction: 'receipt',
+              receivedAt: new Date('2026-01-31T10:00:00.000Z'),
+              purpose: 'Предоплата',
+              recordedById: users.admin.id,
+            },
+            {
+              id: activeAdditionalId,
+              contractId: legacy.contracts[0].id,
+              amount: '10000.00',
+              direction: 'receipt',
+              receivedAt: new Date('2026-02-01T10:00:00.000Z'),
+              purpose: 'Доплата',
+              recordedById: users.admin.id,
+            },
+            {
+              id: reversedAdditionalId,
+              contractId: legacy.contracts[0].id,
+              amount: '5000.00',
+              direction: 'receipt',
+              receivedAt: new Date('2026-02-02T10:00:00.000Z'),
+              purpose: 'Доплата',
+              recordedById: users.admin.id,
+            },
+          ],
+        });
+        await prisma.contractPayment.create({
+          data: {
+            id: randomUUID(),
+            contractId: legacy.contracts[0].id,
+            amount: '5000.00',
+            direction: 'refund',
+            receivedAt: new Date('2026-02-03T10:00:00.000Z'),
+            purpose: 'Отмена платежа',
+            recordedById: users.admin.id,
+            reversesId: reversedAdditionalId,
+          },
+        });
+        await agents.technologist
+          .post(`/api/v1/orders/${legacy.id}/installment-schedule`)
+          .set('X-CSRF-Token', agents.technologist.token)
+          .expect(403);
+        const generated = await agents.designer
+          .post(`/api/v1/orders/${legacy.id}/installment-schedule`)
+          .set('X-CSRF-Token', agents.designer.token)
+          .expect(201);
+        assert.equal(generated.body.installmentFirstPaymentDate, '2026-02-28');
+        assert.equal(
+          generated.body.contracts[0].installmentPlan.schedule.length,
+          2,
+        );
+        assert.equal(
+          generated.body.contracts[0].installmentPlan.schedule[0].paidAmount,
+          '10000.00',
+        );
+        assert.equal(
+          generated.body.contracts[0].installmentPlan.schedule[1].paidAmount,
+          '0.00',
+        );
+        assert.equal(
+          await prisma.installmentPaymentAllocation.count({
+            where: { paymentId: activeAdditionalId },
+          }),
+          1,
+        );
+        assert.equal(
+          await prisma.installmentPaymentAllocation.count({
+            where: { paymentId: reversedAdditionalId },
+          }),
+          0,
+        );
+        await agents.admin
+          .post(`/api/v1/orders/${legacy.id}/installment-schedule`)
+          .set('X-CSRF-Token', agents.admin.token)
+          .expect(409);
+      },
+    );
+    await t.test(
+      'legacy schedule generation rejects ambiguous receipts without changing data',
+      async () => {
+        const legacy = await prisma.order.create({
+          data: {
+            id: randomUUID(),
+            orderDate: new Date('2026-01-31T00:00:00.000Z'),
+            createdById: users.admin.id,
+            contracts: {
+              create: {
+                id: randomUUID(),
+                kind: 'furniture',
+                number: `Неоднозначный-график-${suffix}/Р`,
+                contractDate: new Date('2026-01-31T00:00:00.000Z'),
+                totalAmount: '100000.00',
+                requiredPrepayment: '50000.00',
+                paymentScheme: 'installment',
+                installmentPlan: {
+                  create: {
+                    period: 2,
+                    financedAmount: '50000.00',
+                    monthlyPayment: '25000.00',
+                  },
+                },
+              },
+            },
+          },
+          include: { contracts: true },
+        });
+        ids.push(legacy.id);
+        await prisma.contractPayment.create({
+          data: {
+            id: randomUUID(),
+            contractId: legacy.contracts[0].id,
+            amount: '10000.00',
+            direction: 'receipt',
+            receivedAt: new Date('2026-02-01T10:00:00.000Z'),
+            purpose: null,
+            recordedById: users.admin.id,
+          },
+        });
+
+        await agents.admin
+          .post(`/api/v1/orders/${legacy.id}/installment-schedule`)
+          .set('X-CSRF-Token', agents.admin.token)
+          .expect(409);
+        const unchanged = await prisma.installmentPlan.findUniqueOrThrow({
+          where: { contractId: legacy.contracts[0].id },
+          include: { scheduleItems: true },
+        });
+        assert.equal(unchanged.firstPaymentDate, null);
+        assert.equal(unchanged.scheduleItems.length, 0);
       },
     );
     await t.test(

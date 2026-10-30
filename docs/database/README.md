@@ -17,6 +17,13 @@ Migration `202610240001_remove_payment_note` removes the unused free-text
 refund amounts, dates, methods, purposes, recipients and reversal links remain
 unchanged.
 
+Migration `202610290001_installment_payment_schedule` adds the nullable first
+payment date for legacy compatibility, immutable installment schedule rows and
+auditable payment allocations. Existing orders and payments are preserved;
+legacy installment plans remain without a schedule until an administrator or
+designer generates one. Deferred database constraints verify schedule totals
+and payment allocation integrity.
+
 The working database migration ledger was inspected on 28 October 2026 and
 contained all 32 committed migrations through
 `202610280001_russian_phone_format`, with no recorded rollback. See the compact
@@ -62,7 +69,7 @@ The orders migration makes `customer_id` nullable so customer selection remains 
 | Contracts          | Furniture, mattress and services contracts are the source of truth for contractual numbers and amounts. Main and mandatory documents have independent immutable revision histories.               |
 | Payments           | Receipts and refunds belong to individual contracts and retain the recording employee.                                                                                                            |
 | Costs              | Decimal strings in the API and `NUMERIC(12,2)` in PostgreSQL. Services cost is derived from delivery plus assembly; lifting remains separate.                                                     |
-| Installments       | Furniture-only, 2–8 months, with constrained financed amount and half-up monthly payment.                                                                                                         |
+| Installments       | Furniture-only, 2–8 months, with constrained financed amount, calendar schedule rows, payment allocations and locked terms after the first installment receipt.                                   |
 | Factory settings   | Singleton record containing seller details, prepayment/assembly/lifting percentages, installment maximum, optimistic version and update time; see [settings](../settings.md).                     |
 | Blacklist          | Independent historical person entries with optional customer linkage, identity/order snapshots, creator audit data and canonical-phone matching for new orders; see [blacklist](../blacklist.md). |
 

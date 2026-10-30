@@ -10,7 +10,26 @@ import { contractBaseNumber } from '../../common/contract-number';
 const CONTRACT_INCLUDE = {
   mattressDetails: true,
   serviceLines: { orderBy: { kind: 'asc' } },
-  installmentPlan: true,
+  installmentPlan: {
+    include: {
+      scheduleItems: {
+        orderBy: { sequence: 'asc' as const },
+        include: {
+          allocations: {
+            include: {
+              payment: {
+                select: {
+                  direction: true,
+                  receivedAt: true,
+                  reversal: { select: { id: true } },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
   payments: { select: { amount: true, direction: true } },
   documents: {
     orderBy: [{ kind: 'asc' as const }, { revision: 'desc' as const }],
@@ -92,11 +111,68 @@ function publicContract(contract: StoredOrder['contracts'][number]) {
       lineTotal: line.lineTotal.toFixed(2),
     })),
     installmentPlan: contract.installmentPlan
-      ? {
-          period: contract.installmentPlan.period,
-          financedAmount: contract.installmentPlan.financedAmount.toFixed(2),
-          monthlyPayment: contract.installmentPlan.monthlyPayment.toFixed(2),
-        }
+      ? (() => {
+          const today = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Europe/Moscow',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+          }).format(new Date());
+          return {
+            period: contract.installmentPlan.period,
+            financedAmount: contract.installmentPlan.financedAmount.toFixed(2),
+            monthlyPayment: contract.installmentPlan.monthlyPayment.toFixed(2),
+            isLocked: contract.installmentPlan.scheduleItems.some((item) =>
+              item.allocations.some(
+                ({ payment }) => payment.direction === 'receipt',
+              ),
+            ),
+            firstPaymentDate:
+              contract.installmentPlan.firstPaymentDate
+                ?.toISOString()
+                .slice(0, 10) ?? null,
+            schedule: contract.installmentPlan.scheduleItems.map((item) => {
+              const paidAmount = item.allocations.reduce(
+                (total, allocation) =>
+                  allocation.payment.direction === 'refund'
+                    ? total.minus(allocation.amount)
+                    : total.plus(allocation.amount),
+                new Prisma.Decimal(0),
+              );
+              const balance = Prisma.Decimal.max(
+                item.amount.minus(paidAmount),
+                0,
+              );
+              const dueDate = item.dueDate.toISOString().slice(0, 10);
+              const receiptDates = item.allocations
+                .filter(
+                  ({ payment }) =>
+                    payment.direction === 'receipt' && !payment.reversal,
+                )
+                .map(({ payment }) => payment.receivedAt)
+                .sort((left, right) => right.getTime() - left.getTime());
+              const status = balance.isZero()
+                ? 'paid'
+                : dueDate < today
+                  ? 'overdue'
+                  : dueDate === today
+                    ? 'due_today'
+                    : paidAmount.greaterThan(0)
+                      ? 'partial'
+                      : 'upcoming';
+              return {
+                id: item.id,
+                sequence: item.sequence,
+                dueDate,
+                amount: item.amount.toFixed(2),
+                paidAmount: paidAmount.toFixed(2),
+                balance: balance.toFixed(2),
+                lastPaymentAt: receiptDates[0]?.toISOString() ?? null,
+                status,
+              };
+            }),
+          };
+        })()
       : null,
   };
 }
@@ -157,6 +233,10 @@ export function publicOrder(order: StoredOrder) {
       furniture?.installmentPlan?.financedAmount.toFixed(2) ?? null,
     installmentMonthlyPayment:
       furniture?.installmentPlan?.monthlyPayment.toFixed(2) ?? null,
+    installmentFirstPaymentDate:
+      furniture?.installmentPlan?.firstPaymentDate
+        ?.toISOString()
+        .slice(0, 10) ?? null,
     totalCost: totalCost.toFixed(2),
     paidAmount: paidAmount.toFixed(2),
     balance: totalCost.minus(paidAmount).toFixed(2),

@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Promebel API contract sync'
+  short_description: 'Propagate API contracts across layers'
+  default_prompt: 'Use $promebel-api-contract-sync to propagate this API contract change through the project.'

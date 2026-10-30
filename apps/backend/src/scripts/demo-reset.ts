@@ -4,6 +4,7 @@ import { createInterface } from 'node:readline/promises';
 import { hash } from 'bcryptjs';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { addCalendarMonths } from '../common/installment-schedule';
 
 const CONFIRMATION = 'УДАЛИТЬ ВСЕ ДАННЫЕ';
 const MOSCOW_TIME_ZONE = 'Europe/Moscow';
@@ -311,6 +312,7 @@ async function resetDemoData(email: string, password: string) {
       async (tx) => {
         await tx.session.deleteMany();
         await tx.blacklistEntry.deleteMany();
+        await tx.installmentPaymentAllocation.deleteMany();
         await tx.contractPayment.deleteMany({ where: { direction: 'refund' } });
         await tx.contractPayment.deleteMany();
         await tx.contractDocument.deleteMany();
@@ -350,6 +352,10 @@ async function resetDemoData(email: string, password: string) {
         const mattressDetails: Prisma.MattressContractDetailsCreateManyInput[] =
           [];
         const installmentPlans: Prisma.InstallmentPlanCreateManyInput[] = [];
+        const scheduleItems: Prisma.InstallmentScheduleItemCreateManyInput[] =
+          [];
+        const paymentAllocations: Prisma.InstallmentPaymentAllocationCreateManyInput[] =
+          [];
         const payments: Prisma.ContractPaymentCreateManyInput[] = [];
         const refunds: Prisma.ContractPaymentCreateManyInput[] = [];
         const sellerSnapshot = {
@@ -411,12 +417,52 @@ async function resetDemoData(email: string, password: string) {
             if (installment) {
               const period = 2 + (index % 7);
               const financed = money(total.minus(prepayment));
+              const monthlyPayment = money(financed.div(period));
               installmentPlans.push({
                 contractId: furnitureId,
                 period,
                 financedAmount: financed,
-                monthlyPayment: money(financed.div(period)),
+                monthlyPayment,
+                firstPaymentDate: addCalendarMonths(orderDate, 1),
               });
+              for (
+                let scheduleIndex = 0;
+                scheduleIndex < period;
+                scheduleIndex += 1
+              ) {
+                scheduleItems.push({
+                  id: uuid(13, index * 10 + scheduleIndex + 1),
+                  contractId: furnitureId,
+                  sequence: scheduleIndex + 1,
+                  dueDate: addCalendarMonths(orderDate, scheduleIndex + 1),
+                  amount:
+                    scheduleIndex === period - 1
+                      ? financed.minus(monthlyPayment.mul(period - 1))
+                      : monthlyPayment,
+                });
+              }
+              const hasActiveFullPrepayment =
+                index % 3 !== 1 && index % 19 !== 0;
+              if (index % 8 === 0 && hasActiveFullPrepayment) {
+                const installmentReceiptId = uuid(14, index + 1);
+                payments.push({
+                  id: installmentReceiptId,
+                  contractId: furnitureId,
+                  amount: monthlyPayment,
+                  direction: 'receipt',
+                  receivedAt: addCalendarMonths(orderDate, 1),
+                  method: 'QR-код',
+                  purpose: 'Рассрочка',
+                  recordedById: designers[index % designers.length].id,
+                  createdAt: addCalendarMonths(orderDate, 1),
+                });
+                paymentAllocations.push({
+                  paymentId: installmentReceiptId,
+                  scheduleItemId: uuid(13, index * 10 + 1),
+                  amount: monthlyPayment,
+                  selected: true,
+                });
+              }
             }
             if (index % 3 !== 1) {
               const receiptId = uuid(8, index + 1);
@@ -517,8 +563,12 @@ async function resetDemoData(email: string, password: string) {
         await tx.serviceContractLine.createMany({ data: serviceLines });
         await tx.mattressContractDetails.createMany({ data: mattressDetails });
         await tx.installmentPlan.createMany({ data: installmentPlans });
+        await tx.installmentScheduleItem.createMany({ data: scheduleItems });
         await tx.contractPayment.createMany({ data: payments });
         await tx.contractPayment.createMany({ data: refunds });
+        await tx.installmentPaymentAllocation.createMany({
+          data: paymentAllocations,
+        });
         await tx.blacklistEntry.createMany({
           data: [
             {

@@ -15,6 +15,10 @@ import { paymentTotal } from '../../common/payment-total';
 import { DocumentStorageService } from '../documents/document-storage.service';
 import { AttachmentStorageService } from '../attachments/attachment-storage.service';
 import { normalizePhone } from '../../common/phone';
+import {
+  buildInstallmentSchedule,
+  firstInstallmentDate,
+} from '../../common/installment-schedule';
 import { CUSTOMER_SELECT } from '../customers/customers.service';
 import { ORDER_INCLUDE, publicOrder } from './order.presenter';
 import type {
@@ -53,6 +57,51 @@ function assertTotalCoversPayments(
       'Contract total cannot be less than the recorded paid amount.',
     );
   }
+}
+
+function buildHistoricalInstallmentAllocations(
+  schedule: Array<{ id: string; amount: Prisma.Decimal }>,
+  payments: Array<{
+    id: string;
+    amount: Prisma.Decimal;
+    purpose: string | null;
+  }>,
+) {
+  const balances = new Map(schedule.map((item) => [item.id, item.amount]));
+  const allocations: Prisma.InstallmentPaymentAllocationCreateManyInput[] = [];
+
+  for (const payment of payments) {
+    let remaining = payment.amount;
+    const selected = schedule.find((item) => !balances.get(item.id)!.isZero());
+    const totalRemaining = [...balances.values()].reduce(
+      (total, balance) => total.plus(balance),
+      new Prisma.Decimal(0),
+    );
+    if (!selected || remaining.greaterThan(totalRemaining)) {
+      throw new ConflictException(
+        'Legacy payment history cannot be reconciled with the installment schedule.',
+      );
+    }
+    const allocate = (item: (typeof schedule)[number], isSelected: boolean) => {
+      const balance = balances.get(item.id)!;
+      if (remaining.isZero() || balance.isZero()) return;
+      const amount = Prisma.Decimal.min(remaining, balance);
+      allocations.push({
+        paymentId: payment.id,
+        scheduleItemId: item.id,
+        amount,
+        selected: isSelected,
+      });
+      balances.set(item.id, balance.minus(amount));
+      remaining = remaining.minus(amount);
+    };
+    allocate(selected, true);
+    for (const item of [...schedule].reverse()) {
+      if (item.id !== selected.id) allocate(item, false);
+    }
+  }
+
+  return allocations;
 }
 
 function currentMoscowDate() {
@@ -287,6 +336,104 @@ export class OrdersService {
     return this.save(input, id);
   }
 
+  async generateInstallmentSchedule(id: string) {
+    return runSerializableTransaction(this.prisma, async (tx) => {
+      const order = await tx.order.findUnique({
+        where: { id },
+        select: {
+          orderDate: true,
+          contracts: {
+            where: { kind: 'furniture', paymentScheme: 'installment' },
+            select: {
+              id: true,
+              requiredPrepayment: true,
+              payments: {
+                orderBy: [
+                  { receivedAt: 'asc' },
+                  { createdAt: 'asc' },
+                  { id: 'asc' },
+                ],
+                select: {
+                  id: true,
+                  amount: true,
+                  direction: true,
+                  purpose: true,
+                  reversal: { select: { id: true } },
+                },
+              },
+              installmentPlan: {
+                include: { scheduleItems: { select: { id: true }, take: 1 } },
+              },
+            },
+          },
+        },
+      });
+      if (!order) throw new NotFoundException('Order not found.');
+      const contract = order.contracts[0];
+      const plan = contract?.installmentPlan;
+      if (!contract || !plan) {
+        throw new BadRequestException(
+          'Order does not have an installment plan.',
+        );
+      }
+      if (plan.firstPaymentDate || plan.scheduleItems.length > 0) {
+        throw new ConflictException('Installment schedule already exists.');
+      }
+      const schedule = buildInstallmentSchedule(
+        contract.id,
+        order.orderDate,
+        plan.period,
+        plan.financedAmount,
+        plan.monthlyPayment,
+      );
+      const activeReceipts = contract.payments.filter(
+        (payment) =>
+          payment.direction === 'receipt' && payment.reversal === null,
+      );
+      const paidPrepayment = activeReceipts
+        .filter((payment) => payment.purpose === 'Предоплата')
+        .reduce(
+          (total, payment) => total.plus(payment.amount),
+          new Prisma.Decimal(0),
+        );
+      const financedReceipts = activeReceipts.filter(
+        (payment) => payment.purpose === 'Доплата',
+      );
+      if (
+        paidPrepayment.greaterThan(contract.requiredPrepayment) ||
+        activeReceipts.some(
+          (payment) =>
+            payment.purpose !== 'Предоплата' && payment.purpose !== 'Доплата',
+        )
+      ) {
+        throw new ConflictException(
+          'Legacy payment history cannot be reconciled with the installment schedule.',
+        );
+      }
+      const allocations = buildHistoricalInstallmentAllocations(
+        schedule,
+        financedReceipts,
+      );
+      await tx.installmentPlan.update({
+        where: { contractId: contract.id },
+        data: {
+          firstPaymentDate: firstInstallmentDate(order.orderDate),
+        },
+      });
+      await tx.installmentScheduleItem.createMany({ data: schedule });
+      if (allocations.length > 0) {
+        await tx.installmentPaymentAllocation.createMany({
+          data: allocations,
+        });
+      }
+      const updated = await tx.order.findUniqueOrThrow({
+        where: { id },
+        include: ORDER_INCLUDE,
+      });
+      return publicOrder(updated);
+    });
+  }
+
   async delete(id: string) {
     try {
       const references = await runSerializableTransaction(
@@ -517,8 +664,15 @@ export class OrdersService {
     const existingFurniture = await tx.contract.findFirst({
       where: { orderId, kind: 'furniture' },
       include: {
-        installmentPlan: true,
-        payments: { select: { amount: true, direction: true } },
+        installmentPlan: { include: { scheduleItems: true } },
+        payments: {
+          select: {
+            amount: true,
+            direction: true,
+            purpose: true,
+            installmentAllocations: { select: { scheduleItemId: true } },
+          },
+        },
       },
     });
     if (!hasFurniture) {
@@ -532,6 +686,20 @@ export class OrdersService {
       }
       const scheme = hasInstallment ? 'installment' : 'regular';
       const plan = existingFurniture?.installmentPlan;
+      const installmentTermsChanged = existingFurniture
+        ? !(
+            existingFurniture.contractDate.getTime() ===
+              contractDate.getTime() &&
+            existingFurniture.totalAmount.equals(productCost) &&
+            existingFurniture.requiredPrepayment.equals(prepayment) &&
+            existingFurniture.paymentScheme === scheme &&
+            ((!hasInstallment && !plan) ||
+              (hasInstallment &&
+                plan?.period === installmentPeriod &&
+                plan.financedAmount.equals(installmentSum!) &&
+                plan.monthlyPayment.equals(installmentMonthlyPayment!)))
+          )
+        : true;
       const furnitureChanged = existingFurniture
         ? !(
             existingFurniture.number === contractNumber &&
@@ -579,7 +747,24 @@ export class OrdersService {
             },
         select: { id: true },
       });
-      if (furnitureChanged && hasInstallment) {
+      if (installmentTermsChanged && hasInstallment) {
+        if (
+          existingFurniture?.payments.some(
+            (payment) =>
+              payment.purpose === 'Рассрочка' ||
+              payment.installmentAllocations.length > 0,
+          )
+        ) {
+          throw new ConflictException(
+            'Installment schedule cannot be changed after an installment payment.',
+          );
+        }
+        const generateSchedule = !plan || plan.firstPaymentDate !== null;
+        if (generateSchedule && plan?.scheduleItems.length) {
+          await tx.installmentScheduleItem.deleteMany({
+            where: { contractId: furniture.id },
+          });
+        }
         await tx.installmentPlan.upsert({
           where: { contractId: furniture.id },
           create: {
@@ -587,14 +772,42 @@ export class OrdersService {
             period: installmentPeriod!,
             financedAmount: installmentSum!,
             monthlyPayment: installmentMonthlyPayment!,
+            firstPaymentDate: generateSchedule
+              ? firstInstallmentDate(contractDate)
+              : null,
           },
           update: {
             period: installmentPeriod!,
             financedAmount: installmentSum!,
             monthlyPayment: installmentMonthlyPayment!,
+            firstPaymentDate: generateSchedule
+              ? firstInstallmentDate(contractDate)
+              : null,
           },
         });
-      } else if (furnitureChanged) {
+        if (generateSchedule) {
+          await tx.installmentScheduleItem.createMany({
+            data: buildInstallmentSchedule(
+              furniture.id,
+              contractDate,
+              installmentPeriod!,
+              installmentSum!,
+              installmentMonthlyPayment!,
+            ),
+          });
+        }
+      } else if (installmentTermsChanged) {
+        if (
+          existingFurniture?.payments.some(
+            (payment) =>
+              payment.purpose === 'Рассрочка' ||
+              payment.installmentAllocations.length > 0,
+          )
+        ) {
+          throw new ConflictException(
+            'Installment schedule cannot be changed after an installment payment.',
+          );
+        }
         await tx.installmentPlan.deleteMany({
           where: { contractId: furniture.id },
         });

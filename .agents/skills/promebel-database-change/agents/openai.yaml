@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Promebel database change'
+  short_description: 'Guide approved schema changes safely'
+  default_prompt: 'Use $promebel-database-change to plan this schema change and its data impact.'

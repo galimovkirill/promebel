@@ -1,10 +1,28 @@
 import { test, expect, fixtureCustomer, fixtureOrder } from './fixtures';
 import type { Locator } from '@playwright/test';
-import type { Role } from '../../apps/frontend/src/api/types';
+import type { ContractPayment, Role } from '../../apps/frontend/src/api/types';
 import { ROLE_LABELS } from '../../apps/frontend/src/api/types';
 
 const selectOrderTab = (dialog: Locator) =>
   dialog.getByRole('tab', { name: 'Заказ', exact: true }).click();
+
+const activePrepayment = (
+  contractId: string,
+  amount = '1000.00',
+): ContractPayment => ({
+  id: 'fixture-active-prepayment',
+  contractId,
+  amount,
+  direction: 'receipt',
+  receivedAt: '2026-10-10T10:30:00.000Z',
+  method: 'QR-код',
+  purpose: 'Предоплата',
+  installmentDueDate: null,
+  reversesId: null,
+  recordedById: fixtureOrder.createdBy.id,
+  recordedBy: fixtureOrder.createdBy,
+  createdAt: '2026-10-10T10:30:00.000Z',
+});
 
 test('orders page marks installment order numbers and loads data once', async ({
   page,
@@ -24,6 +42,7 @@ test('orders page marks installment order numbers and loads data once', async ({
       receivedAt: '2026-10-09T10:30:00.000Z',
       method: 'QR-код',
       purpose: 'Предоплата',
+      installmentDueDate: null,
       reversesId: null,
       recordedById: fixtureOrder.createdBy.id,
       recordedBy: fixtureOrder.createdBy,
@@ -68,6 +87,11 @@ test('orders page marks installment order numbers and loads data once', async ({
   await expect(details.getByText('Иванова Анна Сергеевна')).toBeVisible();
   await expect(details.getByText('Салон на Ленинском (MSK-01)')).toBeVisible();
   await expect(details.getByText('Стоимость и оплата')).toBeVisible();
+  await expect(details.getByText('График платежей по рассрочке')).toBeVisible();
+  await expect(
+    details.getByRole('columnheader', { name: 'Дата платежа' }),
+  ).toBeVisible();
+  await expect(details.getByText('15 625,07 ₽').first()).toBeVisible();
   await expect(details.getByText('Договоры')).toBeVisible();
   await expect(details.getByText('История платежей')).toBeVisible();
   const contracts = details.locator('.order-contracts-grid');
@@ -100,6 +124,188 @@ test('orders page marks installment order numbers and loads data once', async ({
     fullPage: true,
     animations: 'disabled',
   });
+});
+
+test('installment schedule highlights rows by status', async ({
+  page,
+  api,
+}, testInfo) => {
+  const schedule = api.orders[0].contracts[0].installmentPlan!.schedule;
+  schedule[0].status = 'paid';
+  schedule[1].status = 'overdue';
+  schedule[2].status = 'due_today';
+  schedule[3].status = 'partial';
+
+  await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Показать подробности заказа ${fixtureOrder.number}`,
+    })
+    .click();
+
+  const rows = page.locator(
+    '.installment-schedule-table tbody tr.installment-schedule-row',
+  );
+  await expect(rows.nth(0)).toHaveClass(/installment-schedule-row-paid/);
+  await expect(rows.nth(1)).toHaveClass(/installment-schedule-row-overdue/);
+  await expect(rows.nth(2)).toHaveClass(/installment-schedule-row-due_today/);
+  await expect(rows.nth(3)).toHaveClass(/installment-schedule-row-partial/);
+  await page.screenshot({
+    path: testInfo.outputPath('installment-status-highlights.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+});
+
+test('installment payment selects a schedule date and allows an early overpayment', async ({
+  page,
+  api,
+}) => {
+  api.allowMutations = true;
+  const furnitureContract = api.orders[0].contracts[0];
+  api.payments.set(furnitureContract.id, [
+    activePrepayment(furnitureContract.id, '62500.25'),
+  ]);
+  await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Открыть платежи заказа ${fixtureOrder.number}`,
+    })
+    .click();
+  const dialog = page.getByRole('dialog', {
+    name: `Платежи по заказу ${fixtureOrder.number}`,
+  });
+  await dialog.getByLabel('Сумма').fill('1000');
+  await dialog.getByLabel('Способ оплаты').click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: 'QR-код' })
+    .click();
+  await dialog.getByLabel('Назначение платежа').click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: 'Рассрочка' })
+    .click();
+  await expect(dialog.getByLabel('Платёж по графику')).toBeDisabled();
+  await expect(dialog.getByLabel('Платёж по графику')).toHaveValue(
+    'Платёж №1 — 9 ноября 2026 г.',
+  );
+  await expect(dialog).toContainText('Минимальная сумма платежа — 15 625,06 ₽');
+  await expect(dialog).toContainText(
+    'Сумма платежа должна быть не меньше 15 625,06 ₽.',
+  );
+  await dialog.getByLabel('Сумма').fill('20000');
+  await dialog.getByLabel('Принял оплату').click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: 'Тестовый сотрудник — Администратор' })
+    .click();
+  await dialog.getByRole('button', { name: 'Записать платёж' }).click();
+  await expect(dialog).not.toBeVisible();
+  expect(api.mutations.at(-1)).toMatchObject({
+    body: {
+      amount: '20000',
+      purpose: 'Рассрочка',
+      installmentScheduleItemId: '20000000-0000-4000-8000-000000000001',
+    },
+  });
+});
+
+test('additional and installment purposes require the full prepayment', async ({
+  page,
+}) => {
+  await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Открыть платежи заказа ${fixtureOrder.number}`,
+    })
+    .click();
+  const dialog = page.getByRole('dialog', {
+    name: `Платежи по заказу ${fixtureOrder.number}`,
+  });
+  await expect(dialog).toContainText(
+    'Сначала полностью внесите обязательную предоплату.',
+  );
+  await dialog.getByLabel('Назначение платежа').click();
+  const options = page.locator(
+    '.ant-select-dropdown:visible .ant-select-item-option',
+  );
+  await expect(options.filter({ hasText: /^Предоплата$/ })).not.toHaveClass(
+    /ant-select-item-option-disabled/,
+  );
+  await expect(options.filter({ hasText: /^Доплата$/ })).toHaveCount(0);
+  await expect(options.filter({ hasText: /^Рассрочка$/ })).toHaveClass(
+    /ant-select-item-option-disabled/,
+  );
+});
+
+test('prepayment purpose fills its remainder and becomes disabled when fully paid', async ({
+  page,
+  api,
+}, testInfo) => {
+  const furnitureContract = api.orders[0].contracts[0];
+  api.payments.set(furnitureContract.id, [
+    activePrepayment(furnitureContract.id),
+  ]);
+  await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Открыть платежи заказа ${fixtureOrder.number}`,
+    })
+    .click();
+  let dialog = page.getByRole('dialog', {
+    name: `Платежи по заказу ${fixtureOrder.number}`,
+  });
+  await dialog.getByLabel('Назначение платежа').click();
+  let options = page.locator(
+    '.ant-select-dropdown:visible .ant-select-item-option',
+  );
+  await expect(options.filter({ hasText: /^Предоплата$/ })).not.toHaveClass(
+    /ant-select-item-option-disabled/,
+  );
+  await expect(options.filter({ hasText: /^Доплата$/ })).toHaveCount(0);
+  await expect(options.filter({ hasText: /^Рассрочка$/ })).toHaveClass(
+    /ant-select-item-option-disabled/,
+  );
+  await options.filter({ hasText: /^Предоплата$/ }).click();
+  await expect(dialog.getByLabel('Сумма')).toHaveValue('61.500,25');
+  await expect(dialog).toContainText('Остаток по предоплате — 61 500,25 ₽');
+  await dialog.getByRole('button', { name: 'Закрыть' }).click();
+
+  api.payments.set(furnitureContract.id, [
+    activePrepayment(furnitureContract.id, '62500.25'),
+  ]);
+  await page
+    .getByRole('button', {
+      name: `Открыть платежи заказа ${fixtureOrder.number}`,
+    })
+    .click();
+  dialog = page.getByRole('dialog', {
+    name: `Платежи по заказу ${fixtureOrder.number}`,
+  });
+  await dialog.getByLabel('Назначение платежа').scrollIntoViewIfNeeded();
+  await dialog.getByLabel('Назначение платежа').click();
+  options = page.locator(
+    '.ant-select-dropdown:visible .ant-select-item-option',
+  );
+  await expect(options.filter({ hasText: /^Предоплата$/ })).toHaveClass(
+    /ant-select-item-option-disabled/,
+  );
+  await expect(options.filter({ hasText: /^Доплата$/ })).toHaveCount(0);
+  await expect(options.filter({ hasText: /^Рассрочка$/ })).not.toHaveClass(
+    /ant-select-item-option-disabled/,
+  );
+  await page.screenshot({
+    path: testInfo.outputPath('installment-payment-purposes.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+  await page
+    .locator('.ant-select-dropdown:visible .rc-virtual-list-holder-inner')
+    .screenshot({
+      path: testInfo.outputPath('installment-payment-purpose-options.png'),
+      animations: 'disabled',
+    });
 });
 
 test('expanded order retries payment history after a load error', async ({
@@ -414,6 +620,10 @@ test('services payments hide purpose and use the generic purpose', async ({
 test('designer records payments for themself', async ({ page, api }) => {
   api.role = 'designer';
   api.allowMutations = true;
+  const furnitureContract = api.orders[0].contracts[0];
+  api.payments.set(furnitureContract.id, [
+    activePrepayment(furnitureContract.id, '62500.25'),
+  ]);
   await page.goto('/orders');
   await page
     .getByRole('button', {
@@ -440,14 +650,16 @@ test('designer records payments for themself', async ({ page, api }) => {
   await dialog.getByLabel('Назначение платежа').click();
   await page
     .locator('.ant-select-dropdown:visible .ant-select-item-option')
-    .filter({ hasText: /^Доплата$/ })
+    .filter({ hasText: /^Рассрочка$/ })
     .click();
+  await dialog.getByLabel('Сумма').fill('20000');
   await dialog.getByRole('button', { name: 'Записать платёж' }).click();
   await expect(dialog).not.toBeVisible();
   expect(api.mutations.at(-1)?.body).toMatchObject({
-    amount: '500',
+    amount: '20000',
     method: 'Наличные',
-    purpose: 'Доплата',
+    purpose: 'Рассрочка',
+    installmentScheduleItemId: '20000000-0000-4000-8000-000000000001',
     recordedById: '1',
   });
 });

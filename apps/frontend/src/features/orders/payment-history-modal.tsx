@@ -5,6 +5,7 @@ import {
   DatePicker,
   Divider,
   Form,
+  Input,
   List,
   Modal,
   Select,
@@ -28,9 +29,18 @@ import { MoneyInput } from '../../components/money-input';
 import { UI_LOCALE } from '../../config/locale';
 import {
   calculateAdditionalPayment,
+  formatKopecks,
   moneyRules,
+  moneyToKopecks,
   rubleFormatter,
 } from './money';
+
+function formatScheduleDate(value: string) {
+  return new Intl.DateTimeFormat(UI_LOCALE, {
+    dateStyle: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(`${value}T00:00:00Z`));
+}
 
 const CONTRACT_KIND_LABELS: Record<Contract['kind'], string> = {
   furniture: 'Изделие',
@@ -66,8 +76,10 @@ export function PaymentHistoryModal({
     receivedAt: Dayjs;
     method?: string;
     purpose?: string;
+    installmentScheduleItemId?: string;
     recordedById?: string;
   }>();
+  const purpose = Form.useWatch('purpose', form);
   const canCreate = canCreatePayment(currentUser?.role);
   const isAdmin = currentUser?.role === 'admin';
 
@@ -102,12 +114,76 @@ export function PaymentHistoryModal({
   const selected = order?.contracts.find(
     (contract) => contract.id === contractId,
   );
+  const nextInstallment = selected?.installmentPlan?.schedule.find(
+    (item) => Number(item.balance) > 0,
+  );
+  const reversedPaymentIds = new Set(
+    (query.data?.data ?? [])
+      .filter((payment) => payment.direction === 'refund')
+      .map((payment) => payment.reversesId)
+      .filter((paymentId): paymentId is string => Boolean(paymentId)),
+  );
+  const paidPrepaymentKopecks = (query.data?.data ?? []).reduce(
+    (total, payment) => {
+      if (
+        payment.direction !== 'receipt' ||
+        payment.purpose !== 'Предоплата' ||
+        reversedPaymentIds.has(payment.id)
+      )
+        return total;
+      return total + (moneyToKopecks(payment.amount) ?? 0n);
+    },
+    0n,
+  );
+  const requiredPrepaymentKopecks =
+    moneyToKopecks(selected?.requiredPrepayment) ?? 0n;
+  const prepaymentRemainingKopecks =
+    requiredPrepaymentKopecks > paidPrepaymentKopecks
+      ? requiredPrepaymentKopecks - paidPrepaymentKopecks
+      : 0n;
+  const isPrepaymentPaid = prepaymentRemainingKopecks === 0n;
+  const prepaymentRemaining = formatKopecks(prepaymentRemainingKopecks);
+  const paymentPurposeOptions =
+    selected?.paymentScheme === 'installment'
+      ? [
+          {
+            value: 'Предоплата',
+            label: 'Предоплата',
+            disabled: isPrepaymentPaid,
+          },
+          ...(selected.installmentPlan?.firstPaymentDate
+            ? [
+                {
+                  value: 'Рассрочка',
+                  label: 'Рассрочка',
+                  disabled: !isPrepaymentPaid || !nextInstallment,
+                },
+              ]
+            : []),
+        ]
+      : PAYMENT_PURPOSE_OPTIONS.map((option) => ({
+          ...option,
+          disabled:
+            option.value === 'Предоплата'
+              ? isPrepaymentPaid
+              : !isPrepaymentPaid,
+        }));
+
+  useEffect(() => {
+    if (purpose === 'Предоплата') {
+      form.setFieldValue('amount', prepaymentRemaining);
+    }
+    if (purpose === 'Рассрочка') {
+      void form.validateFields(['amount']).catch(() => undefined);
+    }
+  }, [form, prepaymentRemaining, purpose]);
 
   const submitPayment = async (values: {
     amount: string;
     receivedAt: Dayjs;
     method?: string;
     purpose?: string;
+    installmentScheduleItemId?: string;
     recordedById?: string;
   }) => {
     if (!contractId || saving) return;
@@ -118,6 +194,8 @@ export function PaymentHistoryModal({
         method: 'POST',
         body: JSON.stringify({
           ...values,
+          installmentScheduleItemId:
+            values.purpose === 'Рассрочка' ? nextInstallment?.id : undefined,
           receivedAt: values.receivedAt.toISOString(),
         }),
       });
@@ -159,6 +237,10 @@ export function PaymentHistoryModal({
             onChange={(value) => {
               setContractId(value);
               setError(undefined);
+              form.setFieldsValue({
+                purpose: undefined,
+                installmentScheduleItemId: undefined,
+              });
             }}
             aria-label="Договор"
             style={{ width: '100%', marginBottom: 16 }}
@@ -222,7 +304,7 @@ export function PaymentHistoryModal({
                     timeStyle: 'short',
                   }).format(
                     new Date(payment.receivedAt),
-                  )}${payment.method ? ` · ${payment.method}` : ''}${payment.purpose ? ` · ${payment.purpose}` : ''} · Принял: ${payment.recordedBy.name}`}
+                  )}${payment.method ? ` · ${payment.method}` : ''}${payment.purpose ? ` · ${payment.purpose}` : ''}${payment.installmentDueDate ? ` · По графику: ${new Intl.DateTimeFormat(UI_LOCALE, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${payment.installmentDueDate}T00:00:00Z`))}` : ''} · Принял: ${payment.recordedBy.name}`}
                 />
               </List.Item>
             )}
@@ -248,7 +330,50 @@ export function PaymentHistoryModal({
                   <Form.Item
                     name="amount"
                     label="Сумма"
-                    rules={moneyRules('сумму платежа')}
+                    extra={
+                      purpose === 'Предоплата'
+                        ? `Остаток по предоплате — ${rubleFormatter.format(Number(prepaymentRemaining))}`
+                        : purpose === 'Рассрочка' && nextInstallment
+                          ? `Минимальная сумма платежа — ${rubleFormatter.format(Number(nextInstallment.balance))}`
+                          : undefined
+                    }
+                    rules={[
+                      ...moneyRules('сумму платежа'),
+                      {
+                        validator: async (_, value: unknown) => {
+                          if (purpose === 'Предоплата' && value != null) {
+                            const valueKopecks = moneyToKopecks(String(value));
+                            if (
+                              valueKopecks != null &&
+                              valueKopecks > prepaymentRemainingKopecks
+                            ) {
+                              throw new Error(
+                                `Сумма не может превышать остаток предоплаты ${rubleFormatter.format(Number(prepaymentRemaining))}.`,
+                              );
+                            }
+                          }
+                          if (
+                            purpose !== 'Рассрочка' ||
+                            !nextInstallment ||
+                            value == null
+                          )
+                            return;
+                          const valueKopecks = moneyToKopecks(String(value));
+                          const minimumKopecks = moneyToKopecks(
+                            nextInstallment.balance,
+                          );
+                          if (
+                            valueKopecks != null &&
+                            minimumKopecks != null &&
+                            valueKopecks < minimumKopecks
+                          ) {
+                            throw new Error(
+                              `Сумма платежа должна быть не меньше ${rubleFormatter.format(Number(nextInstallment.balance))}.`,
+                            );
+                          }
+                        },
+                      },
+                    ]}
                   >
                     <MoneyInput />
                   </Form.Item>
@@ -286,6 +411,11 @@ export function PaymentHistoryModal({
                       name="purpose"
                       label="Назначение платежа"
                       preserve={false}
+                      extra={
+                        !isPrepaymentPaid
+                          ? 'Сначала полностью внесите обязательную предоплату.'
+                          : undefined
+                      }
                       rules={[
                         {
                           required: true,
@@ -296,7 +426,20 @@ export function PaymentHistoryModal({
                       <Select
                         allowClear
                         placeholder="Выберите назначение платежа"
-                        options={PAYMENT_PURPOSE_OPTIONS}
+                        options={paymentPurposeOptions}
+                      />
+                    </Form.Item>
+                  )}
+                  {purpose === 'Рассрочка' && nextInstallment && (
+                    <Form.Item
+                      label="Платёж по графику"
+                      htmlFor="installment-schedule-payment"
+                    >
+                      <Input
+                        id="installment-schedule-payment"
+                        aria-label="Платёж по графику"
+                        value={`Платёж №${nextInstallment.sequence} — ${formatScheduleDate(nextInstallment.dueDate)}`}
+                        disabled
                       />
                     </Form.Item>
                   )}

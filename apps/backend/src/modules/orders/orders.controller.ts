@@ -77,6 +77,19 @@ export class OrdersController {
     return this.orders.get(id);
   }
 
+  @Post(':id/installment-schedule')
+  @Roles('admin', 'designer')
+  @ApiCreatedResponse({ type: OrderDto })
+  generateInstallmentSchedule(
+    @Param(
+      'id',
+      new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND }),
+    )
+    id: string,
+  ) {
+    return this.orders.generateInstallmentSchedule(id);
+  }
+
   @Patch(':id')
   @ApiOkResponse({ type: OrderDto })
   update(

@@ -806,6 +806,41 @@
         ]
       }
     },
+    "/api/v1/orders/{id}/installment-schedule": {
+      "post": {
+        "operationId": "OrdersController_generateInstallmentSchedule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/api/v1/orders/{orderId}/attachments": {
       "get": {
         "operationId": "AttachmentsController_list",
@@ -2328,6 +2363,56 @@
           "lineTotal"
         ]
       },
+      "InstallmentScheduleItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sequence": {
+            "type": "number"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "paidAmount": {
+            "type": "string"
+          },
+          "balance": {
+            "type": "string"
+          },
+          "lastPaymentAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "upcoming",
+              "partial",
+              "due_today",
+              "overdue",
+              "paid"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "sequence",
+          "dueDate",
+          "amount",
+          "paidAmount",
+          "balance",
+          "lastPaymentAt",
+          "status"
+        ]
+      },
       "InstallmentPlanDto": {
         "type": "object",
         "properties": {
@@ -2339,12 +2424,29 @@
           },
           "monthlyPayment": {
             "type": "string"
+          },
+          "isLocked": {
+            "type": "boolean"
+          },
+          "firstPaymentDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "schedule": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InstallmentScheduleItemDto"
+            }
           }
         },
         "required": [
           "period",
           "financedAmount",
-          "monthlyPayment"
+          "monthlyPayment",
+          "isLocked",
+          "firstPaymentDate",
+          "schedule"
         ]
       },
       "ContractDto": {
@@ -2563,6 +2665,11 @@
             "type": "string",
             "nullable": true
           },
+          "installmentFirstPaymentDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -2611,6 +2718,7 @@
           "installmentPeriod",
           "installmentSum",
           "installmentMonthlyPayment",
+          "installmentFirstPaymentDate",
           "createdAt",
           "updatedAt",
           "totalCost",
@@ -3113,6 +3221,11 @@
             "type": "string",
             "nullable": true
           },
+          "installmentDueDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
           "reversesId": {
             "type": "string",
             "nullable": true
@@ -3136,6 +3249,7 @@
           "receivedAt",
           "method",
           "purpose",
+          "installmentDueDate",
           "reversesId",
           "recordedById",
           "recordedBy",
@@ -3183,8 +3297,14 @@
             "type": "string",
             "enum": [
               "Предоплата",
-              "Доплата"
-            ]
+              "Доплата",
+              "Рассрочка"
+            ],
+            "description": "Required for furniture and mattress contracts; omitted for services contracts, which are stored as «Оплата»."
+          },
+          "installmentScheduleItemId": {
+            "type": "string",
+            "format": "uuid"
           },
           "recordedById": {
             "type": "string",

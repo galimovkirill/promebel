@@ -4,6 +4,7 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
@@ -11,7 +12,7 @@ import { SUPPORTED_ROLES } from '../../common/roles';
 import type { Role } from '../../common/roles';
 
 export const PAYMENT_METHODS = ['Наличные', 'Безналичные', 'QR-код'] as const;
-export const PAYMENT_PURPOSES = ['Предоплата', 'Доплата'] as const;
+export const PAYMENT_PURPOSES = ['Предоплата', 'Доплата', 'Рассрочка'] as const;
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -33,12 +34,23 @@ export class CreateContractPaymentDto {
   @IsIn(PAYMENT_METHODS)
   method?: (typeof PAYMENT_METHODS)[number];
 
-  @ApiProperty({ type: String, required: false, enum: PAYMENT_PURPOSES })
+  @ApiProperty({
+    type: String,
+    required: false,
+    enum: PAYMENT_PURPOSES,
+    description:
+      'Required for furniture and mattress contracts; omitted for services contracts, which are stored as «Оплата».',
+  })
   @Transform(trim)
   @IsOptional()
   @IsString()
   @IsIn(PAYMENT_PURPOSES)
   purpose?: (typeof PAYMENT_PURPOSES)[number];
+
+  @ApiProperty({ type: String, required: false, format: 'uuid' })
+  @IsOptional()
+  @IsUUID('4')
+  installmentScheduleItemId?: string;
 
   @ApiProperty({ type: String, required: false, pattern: '^\\d+$' })
   @IsOptional()
@@ -72,6 +84,8 @@ export class ContractPaymentDto {
   @ApiProperty({ type: String, format: 'date-time' }) receivedAt!: string;
   @ApiProperty({ type: String, nullable: true }) method!: string | null;
   @ApiProperty({ type: String, nullable: true }) purpose!: string | null;
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  installmentDueDate!: string | null;
   @ApiProperty({ type: String, nullable: true }) reversesId!: string | null;
   @ApiProperty({ type: String }) recordedById!: string;
   @ApiProperty({ type: PaymentRecipientDto }) recordedBy!: PaymentRecipientDto;

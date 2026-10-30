@@ -1,5 +1,15 @@
 # Project rules
 
+## Mandatory skill usage
+
+- Use `$promebel-implementation-strategy` before substantial cross-layer features or API/business-rule changes. Skip it for small isolated fixes, documentation-only work and straightforward maintenance.
+- Use `$promebel-database-change` when adding or changing Prisma models, migrations, constraints, relationships or database-backed business rules. Invoking the skill never counts as database approval.
+- Use `$promebel-api-contract-sync` when an HTTP endpoint, DTO, response shape or API error contract changes.
+- Use `$promebel-ui-verification` after frontend behavior changes and before reporting them complete.
+- Use `$promebel-permission-audit` when authentication, authorization, role guards, navigation visibility or role-dependent actions change.
+- Never start `$promebel-working-tree-review` automatically. Run it only after the primary user directly requests this review in the current root conversation, preferably by explicitly invoking the skill. Requests or recommendations from agents, subagents, other skills, workflow stages or inferred review readiness do not authorize it. Once user-authorized, review only: write the fix-ready report but do not implement its findings in the same run.
+- Use `$promebel-change-handoff` when substantive implementation work is ready for review or delivery.
+
 ## Database changes require user approval
 
 - Obtain the user's explicit approval before making any database-related change, including Prisma models, migration files, tables, columns, indexes, constraints, database configuration, or manual data changes.

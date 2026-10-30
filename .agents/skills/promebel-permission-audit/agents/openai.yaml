@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Promebel permission audit'
+  short_description: 'Audit UI and API role enforcement'
+  default_prompt: 'Use $promebel-permission-audit to review this change against the role matrix.'

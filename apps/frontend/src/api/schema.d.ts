@@ -260,6 +260,22 @@ export interface paths {
         patch: operations["OrdersController_update"];
         trace?: never;
     };
+    "/api/v1/orders/{id}/installment-schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OrdersController_generateInstallmentSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orders/{orderId}/attachments": {
         parameters: {
             query?: never;
@@ -658,10 +674,28 @@ export interface components {
             unitPrice: string;
             lineTotal: string;
         };
+        InstallmentScheduleItemDto: {
+            /** Format: uuid */
+            id: string;
+            sequence: number;
+            /** Format: date */
+            dueDate: string;
+            amount: string;
+            paidAmount: string;
+            balance: string;
+            /** Format: date-time */
+            lastPaymentAt: string | null;
+            /** @enum {string} */
+            status: "upcoming" | "partial" | "due_today" | "overdue" | "paid";
+        };
         InstallmentPlanDto: {
             period: number;
             financedAmount: string;
             monthlyPayment: string;
+            isLocked: boolean;
+            /** Format: date */
+            firstPaymentDate: string | null;
+            schedule: components["schemas"]["InstallmentScheduleItemDto"][];
         };
         ContractDto: {
             id: string;
@@ -715,6 +749,8 @@ export interface components {
             installmentPeriod: number | null;
             installmentSum: string | null;
             installmentMonthlyPayment: string | null;
+            /** Format: date */
+            installmentFirstPaymentDate: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -874,6 +910,8 @@ export interface components {
             receivedAt: string;
             method: string | null;
             purpose: string | null;
+            /** Format: date */
+            installmentDueDate: string | null;
             reversesId: string | null;
             recordedById: string;
             recordedBy: components["schemas"]["PaymentRecipientDto"];
@@ -890,8 +928,13 @@ export interface components {
             receivedAt: string;
             /** @enum {string} */
             method?: "Наличные" | "Безналичные" | "QR-код";
-            /** @enum {string} */
-            purpose?: "Предоплата" | "Доплата";
+            /**
+             * @description Required for furniture and mattress contracts; omitted for services contracts, which are stored as «Оплата».
+             * @enum {string}
+             */
+            purpose?: "Предоплата" | "Доплата" | "Рассрочка";
+            /** Format: uuid */
+            installmentScheduleItemId?: string;
             recordedById?: string;
         };
         PaymentRecipientListDto: {
@@ -1607,6 +1650,27 @@ export interface operations {
         };
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderDto"];
+                };
+            };
+        };
+    };
+    OrdersController_generateInstallmentSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
