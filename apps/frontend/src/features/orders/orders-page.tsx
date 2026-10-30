@@ -754,7 +754,6 @@ export function OrdersPage() {
               {
                 key: 'customer',
                 label: 'Клиент',
-                forceRender: true,
                 children: (
                   <section aria-label="Клиент" className="order-customer-grid">
                     <Form.Item
@@ -1254,7 +1253,6 @@ export function OrdersPage() {
                 key: 'mattresses',
                 label: 'Матрасы',
                 disabled: isLegalEntity,
-                forceRender: true,
                 children: (
                   <Form.List name="mattresses">
                     {(fields, { add, remove }) => (

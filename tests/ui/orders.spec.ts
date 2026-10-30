@@ -1795,6 +1795,49 @@ test('technologist empty orders list has no creation invitation', async ({
   expect(api.mutations).toEqual([]);
 });
 
+test('editing from the customer tab preserves unvisited order values', async ({
+  page,
+  api,
+}, info) => {
+  api.allowMutations = true;
+  await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Редактировать заказ ${fixtureOrder.contractNumber}`,
+      exact: true,
+    })
+    .click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Редактировать заказ',
+    exact: true,
+  });
+  await expect(
+    dialog.getByRole('tab', { name: 'Клиент', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await dialog.getByLabel('Адрес', { exact: true }).fill('Москва, Тверская, 1');
+  await dialog.screenshot({
+    path: info.outputPath('order-edit-customer-tab.png'),
+    animations: 'disabled',
+  });
+  await dialog
+    .getByRole('button', { name: 'Сохранить изменения', exact: true })
+    .click();
+  await expect(dialog).not.toBeVisible();
+  expect(api.mutations).toHaveLength(1);
+  expect(api.mutations[0]).toMatchObject({
+    method: 'PATCH',
+    path: `/api/v1/orders/${fixtureOrder.id}`,
+    body: {
+      address: 'Москва, Тверская, 1',
+      contractNumber: 'НШ2801',
+      orderDate: fixtureOrder.orderDate,
+      productCost: fixtureOrder.productCost,
+      prepayment: fixtureOrder.prepayment,
+      version: fixtureOrder.version,
+    },
+  });
+});
+
 test('editing preserves values on errors and refreshes the computed total', async ({
   page,
   api,
@@ -1988,7 +2031,7 @@ test('delete error permits retry and creation opens a fresh form afterwards', as
     .click();
   await expect(create).not.toBeVisible();
   await expect(
-    page.getByRole('cell', { name: 'НШ2803', exact: true }),
+    page.getByRole('cell', { name: 'НШ2803/Р', exact: true }),
   ).toBeVisible();
   for (const key of ['status', 'designerId', 'techId', 'installationAt']) {
     expect(api.mutations.at(-1)?.body).not.toHaveProperty(key);

@@ -10,7 +10,7 @@ import {
   Tooltip,
   Typography,
 } from 'antd';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { api } from '../../api/client';
 import { queryKeys } from '../../api/query-keys';
 import {
@@ -435,24 +435,7 @@ function OrderDetails({
   );
 }
 
-export function OrdersTable({
-  orders,
-  total,
-  currentPage,
-  pageSize,
-  loading,
-  loadFailed,
-  canCreate,
-  canDelete,
-  generatingContractId,
-  onPageChange,
-  onEdit,
-  onOpenPayments,
-  onDownloadContract,
-  onDownloadMandatoryContract,
-  onDelete,
-  onGenerateInstallmentSchedule,
-}: {
+type OrdersTableProps = {
   orders: Order[];
   total: number;
   currentPage: number;
@@ -469,7 +452,26 @@ export function OrdersTable({
   onDownloadMandatoryContract: (contract: Contract) => void;
   onDelete: (order: Order) => void;
   onGenerateInstallmentSchedule: (order: Order) => void;
-}) {
+};
+
+export const OrdersTable = memo(function OrdersTable({
+  orders,
+  total,
+  currentPage,
+  pageSize,
+  loading,
+  loadFailed,
+  canCreate,
+  canDelete,
+  generatingContractId,
+  onPageChange,
+  onEdit,
+  onOpenPayments,
+  onDownloadContract,
+  onDownloadMandatoryContract,
+  onDelete,
+  onGenerateInstallmentSchedule,
+}: OrdersTableProps) {
   const [downloadOrderId, setDownloadOrderId] = useState<string>();
   const [attachmentOrderId, setAttachmentOrderId] = useState<string>();
   const downloadOrder = orders.find((order) => order.id === downloadOrderId);
@@ -754,5 +756,24 @@ export function OrdersTable({
         onClose={() => setAttachmentOrderId(undefined)}
       />
     </div>
+  );
+}, areOrdersTablePropsEqual);
+
+function areOrdersTablePropsEqual(
+  previous: OrdersTableProps,
+  next: OrdersTableProps,
+) {
+  // Event handlers do not affect the rendered table and are recreated by the
+  // page whenever watched form values change.
+  return (
+    previous.orders === next.orders &&
+    previous.total === next.total &&
+    previous.currentPage === next.currentPage &&
+    previous.pageSize === next.pageSize &&
+    previous.loading === next.loading &&
+    previous.loadFailed === next.loadFailed &&
+    previous.canCreate === next.canCreate &&
+    previous.canDelete === next.canDelete &&
+    previous.generatingContractId === next.generatingContractId
   );
 }
