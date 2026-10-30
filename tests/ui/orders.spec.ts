@@ -33,6 +33,7 @@ test('orders page marks installment order numbers and loads data once', async ({
   api.orders[0].balance = '130251.74';
   furnitureContract.paidAmount = '1000.00';
   furnitureContract.balance = '124000.50';
+  api.orders[0].customer!.email = 'anna@example.test';
   api.payments.set(furnitureContract.id, [
     {
       id: 'fixture-payment',
@@ -87,28 +88,64 @@ test('orders page marks installment order numbers and loads data once', async ({
   });
   await expect(hideDetailsButton).toHaveAttribute('aria-expanded', 'true');
   await expect(details).toBeVisible();
-  await expect(details.getByText('Иванова Анна Сергеевна')).toBeVisible();
-  await expect(details.getByText('Салон на Ленинском (MSK-01)')).toBeVisible();
-  await expect(details.getByText('Стоимость и оплата')).toBeVisible();
+  const contractDetails = details.locator(':scope > section').first();
+  await expect(
+    contractDetails.getByRole('heading', { name: 'Договор', exact: true }),
+  ).toBeVisible();
+  expect(
+    await contractDetails
+      .locator('.ant-descriptions-item-label')
+      .allTextContents(),
+  ).toEqual([
+    'Заказчик',
+    'Электронная почта',
+    'Дата',
+    'Тип заказчика',
+    'Салон',
+    'Срок изготовления',
+  ]);
+  await expect(contractDetails).toContainText('Иванова Анна Сергеевна');
+  await expect(contractDetails).toContainText('anna@example.test');
+  await expect(contractDetails).toContainText('09.10.2026');
+  await expect(contractDetails).toContainText('Физ.лицо');
+  await expect(contractDetails).toContainText('Салон на Ленинском (MSK-01)');
+  await expect(contractDetails).toContainText('25 раб. дн.');
+  const costDetails = details.locator(
+    `[aria-labelledby="order-${fixtureOrder.id}-costs"]`,
+  );
+  await expect(costDetails.getByText('Стоимость и оплата')).toBeVisible();
+  const costColumns = costDetails.locator('.order-cost-column');
+  await expect(costColumns).toHaveCount(2);
+  expect(
+    await costColumns
+      .nth(0)
+      .locator('.ant-descriptions-item-label')
+      .allTextContents(),
+  ).toEqual([
+    'Стоимость изделия',
+    'Доставка',
+    'Сборка',
+    'Общая стоимость',
+    'Подъём',
+  ]);
+  expect(
+    await costColumns
+      .nth(1)
+      .locator('.ant-descriptions-item-label')
+      .allTextContents(),
+  ).toEqual(['Оплачено', 'Предоплата по изделию', 'Остаток']);
   await expect(details.getByText('График платежей по рассрочке')).toBeVisible();
+  await expect(details.locator(':scope > section').last()).toContainText(
+    'График платежей по рассрочке',
+  );
   await expect(
     details.getByRole('columnheader', { name: 'Дата платежа' }),
   ).toBeVisible();
   await expect(details.getByText('15 625,07 ₽').first()).toBeVisible();
-  await expect(details.getByText('Договоры')).toBeVisible();
-  await expect(details.getByText('История платежей')).toBeVisible();
-  const contracts = details.locator('.order-contracts-grid');
-  await expect(contracts.getByText('НШ2801/Р', { exact: true })).toBeVisible();
-  await expect(contracts.getByText('НШ2801/У', { exact: true })).toBeVisible();
-  const paymentHistory = details.getByLabel(
-    `История платежей по договору ${fixtureOrder.contractNumber}`,
-  );
-  await expect(paymentHistory.getByText('Платёж — 1 000,00 ₽')).toBeVisible();
-  await expect(paymentHistory).toContainText('QR-код · Предоплата');
-  await expect(paymentHistory).toContainText(
-    `Принял: ${fixtureOrder.createdBy.name}`,
-  );
-  await expect(paymentHistory).not.toContainText('Примечание');
+  await expect(details.getByText('Договоры', { exact: true })).toHaveCount(0);
+  await expect(
+    details.getByText('История платежей', { exact: true }),
+  ).toHaveCount(0);
   await page.getByRole('heading', { name: 'Заказы', exact: true }).hover();
   await expect(
     page.getByRole('tooltip', { name: 'Скрыть подробности', exact: true }),
@@ -311,35 +348,6 @@ test('prepayment purpose fills its remainder and becomes disabled when fully pai
     });
 });
 
-test('expanded order retries payment history after a load error', async ({
-  page,
-  api,
-}) => {
-  const contract = fixtureOrder.contracts[0];
-  const path = `/api/v1/contracts/${contract.id}/payments`;
-  api.fail('GET', path, { status: 503, message: 'Payments unavailable' });
-
-  await page.goto('/orders');
-  await page
-    .getByRole('button', {
-      name: `Показать подробности заказа ${fixtureOrder.number}`,
-      exact: true,
-    })
-    .click();
-  const history = page.getByLabel(
-    `История платежей по договору ${contract.number}`,
-  );
-  await expect(history.getByRole('alert')).toContainText(
-    'Не удалось загрузить историю платежей.',
-  );
-  await expect(history).not.toContainText('Payments unavailable');
-
-  api.recover('GET', path);
-  await history.getByRole('button', { name: 'Повторить' }).click();
-  await expect(history.getByText('Платежей пока нет.')).toBeVisible();
-  await expect(history.getByRole('alert')).toHaveCount(0);
-});
-
 test('orders can be filtered by number, customer name, showroom, creator, installment and date range', async ({
   page,
   api,
@@ -494,12 +502,6 @@ test('order totals expose contract breakdown and record contract payments', asyn
       exact: true,
     })
     .click();
-  const inlinePaymentHistory = page.getByLabel(
-    `История платежей по договору ${fixtureOrder.contractNumber}`,
-  );
-  await expect(
-    inlinePaymentHistory.getByText('Платежей пока нет.'),
-  ).toBeVisible();
   await expect(
     page.getByRole('columnheader', { name: 'Стоимость' }),
   ).toBeVisible();
@@ -559,10 +561,6 @@ test('order totals expose contract breakdown and record contract payments', asyn
   });
   await dialog.getByRole('button', { name: 'Записать платёж' }).click();
   await expect(dialog).not.toBeVisible();
-  await expect(
-    inlinePaymentHistory.getByText('Платёж — 1 000,00 ₽'),
-  ).toBeVisible();
-  await expect(inlinePaymentHistory).toContainText('QR-код · Предоплата');
   expect(api.mutations.at(-1)).toMatchObject({
     method: 'POST',
     path: `/api/v1/contracts/${fixtureOrder.contracts[0].id}/payments`,

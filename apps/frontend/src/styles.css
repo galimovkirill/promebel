@@ -543,31 +543,10 @@ a {
 .order-details .ant-descriptions-item-label {
   color: #738078;
 }
-.order-contracts-grid,
-.order-payment-history-grid {
+.order-cost-columns {
   display: grid;
-  grid-template-columns: repeat(3, minmax(240px, 1fr));
-  gap: 12px;
-}
-.order-contract-details,
-.order-payment-history {
-  padding: 16px;
-  border: 1px solid #e3e7df;
-  border-radius: 10px;
-  background: white;
-}
-.order-payment-history .ant-list-item {
-  padding-inline: 0;
-}
-.order-payment-history .ant-alert {
-  padding: 10px 12px;
-}
-.order-contract-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 48px;
 }
 .page-loading {
   min-height: 60dvh;
@@ -815,10 +794,6 @@ a {
   font-size: 13px;
 }
 @media (max-width: 1050px) {
-  .order-contracts-grid,
-  .order-payment-history-grid {
-    grid-template-columns: repeat(2, minmax(240px, 1fr));
-  }
   .filter-panel-grid,
   .statistics-filter-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -828,9 +803,9 @@ a {
   }
 }
 @media (max-width: 720px) {
-  .order-contracts-grid,
-  .order-payment-history-grid {
+  .order-cost-columns {
     grid-template-columns: 1fr;
+    gap: 0;
   }
   .header-main {
     flex-wrap: wrap;
