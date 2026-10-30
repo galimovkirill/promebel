@@ -518,7 +518,7 @@ export const OrdersTable = memo(function OrdersTable({
         rowKey="id"
         dataSource={orders}
         loading={loading}
-        scroll={{ x: 1100 }}
+        scroll={{ x: 960 }}
         locale={{
           emptyText: loadFailed
             ? 'Заказы недоступны'
@@ -607,27 +607,6 @@ export const OrdersTable = memo(function OrdersTable({
               {rubleFormatter.format(Number(value))}
             </Typography.Text>
           )}
-        />
-        <Table.Column<Order>
-          title="Салон"
-          dataIndex="showroom"
-          width={140}
-          render={(showroom: Order['showroom']) =>
-            showroom ? (
-              <Tooltip
-                title={
-                  <div>
-                    <div>{showroom.name}</div>
-                    <div>{showroom.address ?? 'Адрес не указан'}</div>
-                  </div>
-                }
-              >
-                <Typography.Text>{showroom.code}</Typography.Text>
-              </Tooltip>
-            ) : (
-              '—'
-            )
-          }
         />
         <Table.Column<Order>
           title="Дизайнер"

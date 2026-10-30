@@ -64,8 +64,11 @@ test('orders page marks installment order numbers and loads data once', async ({
     page.getByRole('columnheader', { name: 'Дата оформления', exact: true }),
   ).toHaveCount(0);
   expect(
-    (await page.getByRole('columnheader').allTextContents()).slice(-3),
-  ).toEqual(['Салон', 'Дизайнер', 'Действия']);
+    (await page.getByRole('columnheader').allTextContents()).slice(-2),
+  ).toEqual(['Дизайнер', 'Действия']);
+  await expect(
+    page.getByRole('columnheader', { name: 'Салон', exact: true }),
+  ).toHaveCount(0);
   await expect(
     page.getByText('Администратор А.', { exact: true }),
   ).toBeVisible();
@@ -1730,10 +1733,10 @@ for (const role of [
         page.getByRole('columnheader', { name: label, exact: true }),
       ).toHaveCount(0);
     }
-    await expect(page.getByRole('columnheader')).toHaveCount(8);
+    await expect(page.getByRole('columnheader')).toHaveCount(6);
     await expect(
       page.getByRole('columnheader', { name: 'Салон', exact: true }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await expect(row).toContainText(
       new Intl.NumberFormat('ru-RU', {
         style: 'currency',
