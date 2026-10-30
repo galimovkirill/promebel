@@ -8,15 +8,72 @@ for (const role of [
   'senior_technologist',
   'claims_manager',
 ] satisfies Role[]) {
-  test(`blacklist is available to ${role}`, async ({ page, api }) => {
+  test(`blacklist access is restricted for ${role}`, async ({ page, api }) => {
     api.role = role;
+    api.allowMutations = true;
     await page.goto('/blacklist');
+    const mainNavigation = page.getByRole('navigation', {
+      name: 'Основная навигация',
+    });
+    await expect(
+      mainNavigation.getByRole('link', { name: 'Чёрный список' }),
+    ).toHaveCount(0);
+
+    if (role === 'admin') {
+      await expect(page).toHaveURL(/\/blacklist$/);
+      await expect(
+        page.getByRole('heading', { name: 'Чёрный список', exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Добавить в ЧС', exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', {
+          name: 'Редактировать запись Сидоров Николай Павлович',
+        }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', {
+          name: 'Удалить запись Сидоров Николай Павлович',
+        }),
+      ).toBeVisible();
+      return;
+    }
+
+    await expect(page).toHaveURL(/\/orders$/);
     await expect(
       page.getByRole('heading', { name: 'Чёрный список', exact: true }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await expect(
-      page.getByRole('button', { name: 'Добавить в ЧС', exact: true }),
-    ).toBeVisible();
+      page.getByRole('button', { name: 'Открыть разделы управления' }),
+    ).toHaveCount(0);
+    const statuses = await page.evaluate(async () => {
+      const entryId = '30000000-0000-4000-8000-000000000001';
+      const create = {
+        lastName: 'Запрещено',
+        firstName: 'Сотруднику',
+        phoneNumber: '+79990000000',
+        reason: 'Проверка прав',
+      };
+      const update = { ...create, middleName: null };
+      const responses = await Promise.all([
+        fetch('/api/v1/blacklist'),
+        fetch('/api/v1/blacklist/order-options'),
+        fetch('/api/v1/blacklist', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(create),
+        }),
+        fetch(`/api/v1/blacklist/${entryId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(update),
+        }),
+        fetch(`/api/v1/blacklist/${entryId}`, { method: 'DELETE' }),
+      ]);
+      return responses.map(({ status }) => status);
+    });
+    expect(statuses).toEqual([403, 403, 403, 403, 403]);
   });
 }
 
@@ -134,7 +191,7 @@ test('existing-customer mode searches that customer orders', async ({
   await page.goto('/blacklist');
   await page.getByRole('button', { name: 'Добавить в ЧС' }).click();
   const modal = page.getByRole('dialog', { name: 'Добавить в чёрный список' });
-  await modal.getByRole('combobox', { name: 'Клиент' }).click();
+  await modal.getByRole('combobox', { name: 'Заказчик' }).click();
   await page.getByText('Иванова Анна Сергеевна').click();
   const orderSelect = modal.getByRole('combobox', { name: 'Номер заказа' });
   await orderSelect.click();
@@ -147,4 +204,95 @@ test('existing-customer mode searches that customer orders', async ({
   await expect
     .poll(() => api.orderQueries.some((query) => query.includes('number=')))
     .toBe(true);
+});
+
+test('administrator edits and deletes blacklist entries', async ({
+  page,
+  api,
+}, info) => {
+  api.role = 'admin';
+  api.allowMutations = true;
+  await page.goto('/blacklist');
+
+  await page
+    .getByRole('button', {
+      name: 'Редактировать запись Сидоров Николай Павлович',
+    })
+    .click();
+  const editModal = page.getByRole('dialog', {
+    name: 'Редактировать запись чёрного списка',
+  });
+  await expect(editModal.getByLabel('Фамилия')).toHaveValue('Сидоров');
+  await expect(editModal.getByLabel('Имя', { exact: true })).toHaveValue(
+    'Николай',
+  );
+  await editModal.screenshot({
+    path: info.outputPath('blacklist-edit.png'),
+    animations: 'disabled',
+  });
+  await editModal.getByLabel('Фамилия').fill('Сидорова');
+  await editModal.getByLabel('Имя', { exact: true }).fill('Нина');
+  await editModal.getByLabel('Отчество').fill('Павловна');
+  await editModal.getByLabel('Телефон').fill('+7 999 111-22-33');
+  await editModal.getByLabel('Причина').fill('Повторное нарушение условий');
+  await editModal.getByRole('button', { name: 'Сохранить' }).click();
+
+  await expect(page.getByText('Сидорова Нина Павловна')).toBeVisible();
+  await expect(
+    page.getByText('Запись чёрного списка обновлена.'),
+  ).toBeVisible();
+  expect(api.mutations.at(-1)).toMatchObject({
+    method: 'PATCH',
+    path: '/api/v1/blacklist/30000000-0000-4000-8000-000000000001',
+    body: {
+      lastName: 'Сидорова',
+      firstName: 'Нина',
+      middleName: 'Павловна',
+      phoneNumber: '+7 (999) 111-22-33',
+      reason: 'Повторное нарушение условий',
+    },
+  });
+
+  await page
+    .getByRole('button', { name: 'Удалить запись Сидорова Нина Павловна' })
+    .click();
+  let deleteModal = page.getByRole('dialog', {
+    name: 'Удалить запись из чёрного списка?',
+  });
+  await deleteModal.getByRole('button', { name: 'Отмена' }).click();
+  await expect(deleteModal).toBeHidden();
+
+  const deletePath = '/api/v1/blacklist/30000000-0000-4000-8000-000000000001';
+  api.fail('DELETE', deletePath, {
+    status: 500,
+    message: 'Unexpected failure.',
+  });
+  await page
+    .getByRole('button', { name: 'Удалить запись Сидорова Нина Павловна' })
+    .click();
+  deleteModal = page.getByRole('dialog', {
+    name: 'Удалить запись из чёрного списка?',
+  });
+  await deleteModal.getByRole('button', { name: 'Удалить запись' }).click();
+  await expect(
+    deleteModal.getByText(
+      'Не удалось выполнить запрос. Попробуйте ещё раз позже.',
+    ),
+  ).toBeVisible();
+  await deleteModal.screenshot({
+    path: info.outputPath('blacklist-delete-error.png'),
+    animations: 'disabled',
+  });
+
+  api.recover('DELETE', deletePath);
+  await deleteModal.getByRole('button', { name: 'Удалить запись' }).click();
+  await expect(deleteModal).toBeHidden();
+  await expect(page.getByText('В чёрном списке пока никого нет')).toBeVisible();
+  await expect(
+    page.getByText('Запись удалена из чёрного списка.'),
+  ).toBeVisible();
+  expect(api.mutations.at(-1)).toMatchObject({
+    method: 'DELETE',
+    path: deletePath,
+  });
 });

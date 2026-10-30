@@ -36,9 +36,12 @@ export function AppLayout() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [adminMenuOpen, setAdminMenuOpen] = useState(false);
   const shortName = user ? userShortName(user) : '';
-  const adminSectionActive = ['/users', '/showrooms', '/app-settings'].includes(
-    location.pathname,
-  );
+  const adminSectionActive = [
+    '/users',
+    '/showrooms',
+    '/blacklist',
+    '/app-settings',
+  ].includes(location.pathname);
 
   const logoutUser = () => {
     setUserMenuOpen(false);
@@ -74,9 +77,6 @@ export function AppLayout() {
             >
               Клиенты
             </NavLink>
-            <NavLink className="nav-link" to="/blacklist">
-              Чёрный список
-            </NavLink>
             {canAdminister(user?.role) && (
               <Popover
                 content={
@@ -97,6 +97,13 @@ export function AppLayout() {
                       onClick={() => setAdminMenuOpen(false)}
                     >
                       Салоны
+                    </NavLink>
+                    <NavLink
+                      className="admin-menu-link"
+                      to="/blacklist"
+                      onClick={() => setAdminMenuOpen(false)}
+                    >
+                      Чёрный список
                     </NavLink>
                     <NavLink
                       className="admin-menu-link"

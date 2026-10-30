@@ -21,7 +21,9 @@ export function canAccess(
     );
   }
   if (resource === 'blacklist') {
-    return ['list', 'create'].includes(action);
+    return (
+      ['list', 'create', 'edit', 'delete'].includes(action) && role === 'admin'
+    );
   }
   if (resource === 'users') {
     return ['list', 'create'].includes(action) && role === 'admin';

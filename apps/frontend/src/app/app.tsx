@@ -165,7 +165,14 @@ function RefineApp() {
               }
             />
             <Route path="/clients" element={<ClientsPage />} />
-            <Route path="/blacklist" element={<BlacklistPage />} />
+            <Route
+              path="/blacklist"
+              element={
+                <AdminOnly>
+                  <BlacklistPage />
+                </AdminOnly>
+              }
+            />
             <Route
               path="/users"
               element={

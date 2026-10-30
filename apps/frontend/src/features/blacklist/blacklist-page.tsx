@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useGetIdentity } from '@refinedev/core';
 import {
   Alert,
   App,
@@ -9,6 +10,7 @@ import {
   Input,
   Modal,
   Select,
+  Space,
   Table,
   Tabs,
   Tooltip,
@@ -24,7 +26,11 @@ import type {
   BlacklistOrderOptions,
   CreateBlacklistEntry,
   OrderList,
+  UpdateBlacklistEntry,
+  User,
 } from '../../api/types';
+import { canAccess } from '../../auth/permissions';
+import { ActionIcon } from '../../components/action-icon';
 import { FilterPanel } from '../../components/filter-panel';
 import { formatPhoneNumber, PhoneInput } from '../../components/phone-input';
 import {
@@ -36,6 +42,7 @@ import { CustomerSelect } from '../orders/customer-select';
 
 type CreationMode = 'customer' | 'manual';
 type EntryForm = CreateBlacklistEntry;
+type EditEntryForm = UpdateBlacklistEntry;
 type FilterForm = {
   fullName?: string;
   phone?: string;
@@ -112,11 +119,21 @@ export function BlacklistPage() {
   const [orderSearch, setOrderSearch] = useState('');
   const [debouncedOrderSearch, setDebouncedOrderSearch] = useState('');
   const [error, setError] = useState<string>();
+  const [editing, setEditing] = useState<BlacklistEntry>();
+  const [editError, setEditError] = useState<string>();
+  const [deleteTarget, setDeleteTarget] = useState<BlacklistEntry>();
+  const [deleteError, setDeleteError] = useState<string>();
   const [form] = Form.useForm<EntryForm>();
+  const [editForm] = Form.useForm<EditEntryForm>();
   const [filterForm] = Form.useForm<FilterForm>();
   const customerId = Form.useWatch('customerId', form);
   const queryClient = useQueryClient();
+  const { data: user } = useGetIdentity<User>();
   const { message } = App.useApp();
+  const canManage = user
+    ? canAccess(user.role, 'blacklist', 'edit') &&
+      canAccess(user.role, 'blacklist', 'delete')
+    : false;
   useEffect(() => {
     const timer = setTimeout(
       () => setDebouncedOrderSearch(orderSearch.trim()),
@@ -169,6 +186,41 @@ export function BlacklistPage() {
       void message.success('Человек добавлен в чёрный список.');
     },
     onError: (mutationError: Error) => setError(mutationError.message),
+  });
+  const update = useMutation({
+    mutationFn: ({
+      entry,
+      values,
+    }: {
+      entry: BlacklistEntry;
+      values: UpdateBlacklistEntry;
+    }) =>
+      api<BlacklistEntry>(`/blacklist/${encodeURIComponent(entry.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(values),
+      }),
+    onSuccess: () => {
+      setEditing(undefined);
+      setEditError(undefined);
+      editForm.resetFields();
+      void queryClient.invalidateQueries({ queryKey: queryKeys.blacklist.all });
+      void message.success('Запись чёрного списка обновлена.');
+    },
+    onError: (mutationError: Error) => setEditError(mutationError.message),
+  });
+  const remove = useMutation({
+    mutationFn: (entry: BlacklistEntry) =>
+      api<void>(`/blacklist/${encodeURIComponent(entry.id)}`, {
+        method: 'DELETE',
+      }),
+    onSuccess: () => {
+      setDeleteTarget(undefined);
+      setDeleteError(undefined);
+      if (page > 1 && query.data?.data.length === 1) setPage(page - 1);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.blacklist.all });
+      void message.success('Запись удалена из чёрного списка.');
+    },
+    onError: (mutationError: Error) => setDeleteError(mutationError.message),
   });
 
   const submit = (values: EntryForm) => {
@@ -295,7 +347,7 @@ export function BlacklistPage() {
             spinning: query.isFetching,
             tip: 'Загрузка чёрного списка',
           }}
-          scroll={{ x: 920 }}
+          scroll={{ x: canManage ? 1024 : 920 }}
           locale={{
             emptyText: query.isError
               ? 'Чёрный список недоступен'
@@ -357,6 +409,48 @@ export function BlacklistPage() {
             width={150}
             render={(value: string) => formatCreatedAt(value)}
           />
+          {canManage && (
+            <Table.Column<BlacklistEntry>
+              title="Действия"
+              key="actions"
+              fixed="right"
+              width={104}
+              render={(_, entry) => (
+                <Space>
+                  <Tooltip title="Редактировать запись">
+                    <Button
+                      size="small"
+                      icon={<ActionIcon action="edit" />}
+                      aria-label={`Редактировать запись ${entry.fullName}`}
+                      onClick={() => {
+                        setEditError(undefined);
+                        editForm.setFieldsValue({
+                          lastName: entry.lastName,
+                          firstName: entry.firstName,
+                          middleName: entry.middleName,
+                          phoneNumber: entry.phoneNumber,
+                          reason: entry.reason,
+                        });
+                        setEditing(entry);
+                      }}
+                    />
+                  </Tooltip>
+                  <Tooltip title="Удалить запись">
+                    <Button
+                      danger
+                      size="small"
+                      icon={<ActionIcon action="delete" />}
+                      aria-label={`Удалить запись ${entry.fullName}`}
+                      onClick={() => {
+                        setDeleteError(undefined);
+                        setDeleteTarget(entry);
+                      }}
+                    />
+                  </Tooltip>
+                </Space>
+              )}
+            />
+          )}
         </Table>
       </div>
 
@@ -535,6 +629,154 @@ export function BlacklistPage() {
             />
           )}
         </Form>
+      </Modal>
+
+      <Modal
+        title="Редактировать запись чёрного списка"
+        open={!!editing}
+        onCancel={() => {
+          if (!update.isPending) {
+            setEditing(undefined);
+            setEditError(undefined);
+            editForm.resetFields();
+          }
+        }}
+        confirmLoading={update.isPending}
+        okText="Сохранить"
+        cancelText="Отмена"
+        onOk={() => editForm.submit()}
+        destroyOnHidden
+      >
+        <Form<EditEntryForm>
+          name="blacklist-edit"
+          form={editForm}
+          layout="vertical"
+          requiredMark={false}
+          onFinish={(values) => {
+            if (!editing) return;
+            setEditError(undefined);
+            update.mutate({
+              entry: editing,
+              values: {
+                lastName: values.lastName.trim(),
+                firstName: values.firstName.trim(),
+                middleName: values.middleName?.trim() || null,
+                phoneNumber: values.phoneNumber?.trim() || null,
+                reason: values.reason.trim(),
+              },
+            });
+          }}
+        >
+          <Form.Item
+            label="Фамилия"
+            name="lastName"
+            rules={[
+              { required: true, whitespace: true, message: 'Введите фамилию.' },
+            ]}
+          >
+            <Input maxLength={255} autoComplete="family-name" />
+          </Form.Item>
+          <Form.Item
+            label="Имя"
+            name="firstName"
+            rules={[
+              { required: true, whitespace: true, message: 'Введите имя.' },
+            ]}
+          >
+            <Input maxLength={255} autoComplete="given-name" />
+          </Form.Item>
+          <Form.Item label="Отчество" name="middleName">
+            <Input maxLength={255} autoComplete="additional-name" />
+          </Form.Item>
+          <Form.Item
+            label="Телефон"
+            name="phoneNumber"
+            rules={[
+              {
+                pattern: /^(?:\+7\d{10}|\+7 \(\d{3}\) \d{3}-\d{2}-\d{2})$/,
+                message: 'Введите российский номер телефона полностью.',
+              },
+            ]}
+          >
+            <PhoneInput allowClear />
+          </Form.Item>
+          <Form.Item
+            label="Причина"
+            name="reason"
+            rules={[
+              { required: true, whitespace: true, message: 'Укажите причину.' },
+            ]}
+          >
+            <Input.TextArea maxLength={4000} rows={4} showCount />
+          </Form.Item>
+          {editError && (
+            <Alert
+              className="form-alert"
+              type="error"
+              showIcon
+              role="alert"
+              message={editError}
+            />
+          )}
+        </Form>
+      </Modal>
+
+      <Modal
+        title="Удалить запись из чёрного списка?"
+        open={!!deleteTarget}
+        onCancel={() => {
+          if (!remove.isPending) {
+            setDeleteTarget(undefined);
+            setDeleteError(undefined);
+          }
+        }}
+        closeIcon={<span aria-label="Закрыть">×</span>}
+        closable={{ 'aria-label': 'Закрыть', disabled: remove.isPending }}
+        maskClosable={!remove.isPending}
+        keyboard={!remove.isPending}
+        footer={
+          <div className="order-form-actions">
+            <Button
+              disabled={remove.isPending}
+              onClick={() => {
+                setDeleteTarget(undefined);
+                setDeleteError(undefined);
+              }}
+            >
+              Отмена
+            </Button>
+            <Button
+              danger
+              type="primary"
+              loading={remove.isPending}
+              aria-label="Удалить запись"
+              aria-busy={remove.isPending}
+              onClick={() => {
+                if (deleteTarget && !remove.isPending) {
+                  setDeleteError(undefined);
+                  remove.mutate(deleteTarget);
+                }
+              }}
+            >
+              Удалить запись
+            </Button>
+          </div>
+        }
+      >
+        <Typography.Paragraph>
+          «{deleteTarget?.fullName ?? ''}» будет удалён из чёрного списка, и
+          создание новых заказов для него снова станет доступно, если нет другой
+          блокирующей записи. Это действие нельзя отменить.
+        </Typography.Paragraph>
+        {deleteError && (
+          <Alert
+            className="form-alert"
+            type="error"
+            showIcon
+            role="alert"
+            message={deleteError}
+          />
+        )}
       </Modal>
     </section>
   );

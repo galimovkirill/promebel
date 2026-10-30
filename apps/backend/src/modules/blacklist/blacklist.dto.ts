@@ -95,6 +95,49 @@ export class CreateBlacklistEntryDto {
   reason!: string;
 }
 
+export class UpdateBlacklistEntryDto {
+  @ApiProperty({ type: String, maxLength: 255 })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(255)
+  lastName!: string;
+
+  @ApiProperty({ type: String, maxLength: 255 })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(255)
+  firstName!: string;
+
+  @ApiProperty({ type: String, nullable: true, maxLength: 255 })
+  @Transform(trimNullable)
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  middleName!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    maxLength: 12,
+    pattern: '^\\+7\\d{10}$',
+  })
+  @Transform(transformPhone)
+  @IsOptional()
+  @IsString()
+  @Matches(/^\+7\d{10}$/)
+  @MaxLength(12)
+  phoneNumber!: string | null;
+
+  @ApiProperty({ type: String, maxLength: 4000 })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(4000)
+  reason!: string;
+}
+
 export class ListBlacklistEntriesDto {
   @ApiProperty({ type: Number, required: false, default: 1, minimum: 1 })
   @Type(() => Number)

@@ -543,6 +543,11 @@ export const test = base.extend<{ api: MockCrm }>({
             if (path === '/api/v1/auth/csrf')
               return route.fulfill({ json: { csrfToken: 'fixture-token' } });
             if (path === '/api/v1/blacklist/order-options') {
+              if (api.role !== 'admin')
+                return route.fulfill({
+                  status: 403,
+                  json: { message: 'You do not have access to this resource.' },
+                });
               return route.fulfill({
                 json: {
                   data: [
@@ -556,6 +561,11 @@ export const test = base.extend<{ api: MockCrm }>({
               });
             }
             if (path === '/api/v1/blacklist') {
+              if (api.role !== 'admin')
+                return route.fulfill({
+                  status: 403,
+                  json: { message: 'You do not have access to this resource.' },
+                });
               const page = Number(searchParams.get('page') ?? 1);
               const pageSize = Number(searchParams.get('pageSize') ?? 25);
               const normalizePhone = (value: string | null | undefined) => {
@@ -753,6 +763,11 @@ export const test = base.extend<{ api: MockCrm }>({
             method === 'POST' &&
             path === '/api/v1/blacklist'
           ) {
+            if (api.role !== 'admin')
+              return route.fulfill({
+                status: 403,
+                json: { message: 'You do not have access to this resource.' },
+              });
             const body = request.postDataJSON();
             const customer = api.customers.find(
               (candidate) => candidate.id === body.customerId,
@@ -784,6 +799,50 @@ export const test = base.extend<{ api: MockCrm }>({
             api.blacklist.unshift(entry);
             api.mutations.push({ method, path, body });
             return route.fulfill({ status: 201, json: entry });
+          }
+          if (
+            api.allowMutations &&
+            ['PATCH', 'DELETE'].includes(method) &&
+            /^\/api\/v1\/blacklist\/[^/]+$/.test(path)
+          ) {
+            if (api.role !== 'admin')
+              return route.fulfill({
+                status: 403,
+                json: { message: 'You do not have access to this resource.' },
+              });
+            const id = decodeURIComponent(path.split('/').at(-1)!);
+            const entry = api.blacklist.find((item) => item.id === id);
+            if (!entry)
+              return route.fulfill({
+                status: 404,
+                json: { message: 'Blacklist entry not found.' },
+              });
+            if (method === 'DELETE') {
+              api.mutations.push({ method, path, body: null });
+              api.blacklist = api.blacklist.filter((item) => item.id !== id);
+              return route.fulfill({ status: 204, body: '' });
+            }
+            const body = request.postDataJSON();
+            const updated: BlacklistEntry = {
+              ...entry,
+              lastName: body.lastName.trim(),
+              firstName: body.firstName.trim(),
+              middleName: body.middleName?.trim() || null,
+              phoneNumber: canonicalPhone(body.phoneNumber),
+              reason: body.reason.trim(),
+              fullName: [
+                body.lastName.trim(),
+                body.firstName.trim(),
+                body.middleName?.trim(),
+              ]
+                .filter(Boolean)
+                .join(' '),
+            };
+            api.blacklist = api.blacklist.map((item) =>
+              item.id === id ? updated : item,
+            );
+            api.mutations.push({ method, path, body });
+            return route.fulfill({ json: updated });
           }
           if (
             api.allowMutations &&

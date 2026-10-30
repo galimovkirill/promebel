@@ -1,13 +1,19 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { contractBaseNumber } from '../../common/contract-number';
 import { normalizePhoneSearch } from '../../common/phone';
 import { USER_NAME_SELECT, userDisplayName } from '../../common/user-name';
 import { PrismaService } from '../../prisma/prisma.service';
-import type { Prisma } from '../../generated/prisma/client';
+import { Prisma } from '../../generated/prisma/client';
 import type {
   CreateBlacklistEntryDto,
   ListBlacklistEntriesDto,
+  UpdateBlacklistEntryDto,
 } from './blacklist.dto';
 
 const CUSTOMER_NAME_SELECT = {
@@ -191,5 +197,45 @@ export class BlacklistService {
         include: ENTRY_INCLUDE,
       }),
     );
+  }
+
+  async update(id: string, input: UpdateBlacklistEntryDto) {
+    try {
+      return publicEntry(
+        await this.prisma.blacklistEntry.update({
+          where: { id },
+          data: {
+            lastName: input.lastName,
+            firstName: input.firstName,
+            middleName: input.middleName,
+            phoneNumber: input.phoneNumber,
+            reason: input.reason,
+          },
+          include: ENTRY_INCLUDE,
+        }),
+      );
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        throw new NotFoundException('Blacklist entry not found.');
+      }
+      throw error;
+    }
+  }
+
+  async delete(id: string) {
+    try {
+      await this.prisma.blacklistEntry.delete({ where: { id } });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        throw new NotFoundException('Blacklist entry not found.');
+      }
+      throw error;
+    }
   }
 }

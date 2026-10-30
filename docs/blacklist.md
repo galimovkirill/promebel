@@ -1,8 +1,10 @@
 # Blacklist
 
-The authenticated CRM route `/blacklist` lists people for whom new orders are
-blocked. All employee roles may read the list and add entries. Entries are
-historical records and are not edited or deleted through the current API.
+The administrator-only CRM route `/blacklist`, available through the
+`Управление` menu, lists people for whom new orders are blocked. Administrators
+may list and add entries, edit a person's name, phone and reason or delete the
+entry. The linked customer and copied order, address, creator and creation date
+remain historical audit data and are not changed during editing.
 
 An entry may be created from an existing individual customer and, optionally,
 one of that customer's orders. In that mode the backend copies the customer's
@@ -31,8 +33,10 @@ created entry can participate in the automatic order check.
 The list supports pagination and filters by full name, phone, order number and
 Moscow-calendar creation date. The order-number filter is a searchable dropdown
 containing the distinct historical order numbers present in blacklist entries.
-API routes are:
+All API routes require the `admin` role:
 
 - `GET /api/v1/blacklist`
 - `GET /api/v1/blacklist/order-options`
 - `POST /api/v1/blacklist`
+- `PATCH /api/v1/blacklist/:id`
+- `DELETE /api/v1/blacklist/:id`

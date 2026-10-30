@@ -1659,6 +1659,83 @@
           "blacklist"
         ]
       }
+    },
+    "/api/v1/blacklist/{id}": {
+      "patch": {
+        "operationId": "BlacklistController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBlacklistEntryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlacklistEntryDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Blacklist entry not found."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "blacklist"
+        ]
+      },
+      "delete": {
+        "operationId": "BlacklistController_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "Blacklist entry not found."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "blacklist"
+        ]
+      }
     }
   },
   "info": {
@@ -4106,6 +4183,41 @@
           }
         },
         "required": [
+          "reason"
+        ]
+      },
+      "UpdateBlacklistEntryDto": {
+        "type": "object",
+        "properties": {
+          "lastName": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "firstName": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "middleName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255
+          },
+          "phoneNumber": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 12,
+            "pattern": "^\\+7\\d{10}$"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "lastName",
+          "firstName",
+          "middleName",
+          "phoneNumber",
           "reason"
         ]
       }

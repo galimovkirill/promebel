@@ -47,6 +47,8 @@ export type BlacklistOrderOptions =
   components['schemas']['BlacklistOrderOptionsDto'];
 export type CreateBlacklistEntry =
   components['schemas']['CreateBlacklistEntryDto'];
+export type UpdateBlacklistEntry =
+  components['schemas']['UpdateBlacklistEntryDto'];
 export type Elevator = NonNullable<Order['elevator']>;
 
 export const ELEVATOR_LABELS: Record<Elevator, string> = {

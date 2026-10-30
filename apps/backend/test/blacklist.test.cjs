@@ -18,7 +18,7 @@ process.env.NODE_ENV = 'test';
 const { createApp } = require('../dist/create-app');
 const { PrismaService } = require('../dist/prisma/prisma.service');
 
-test('employees add independent blacklist entries and blocked customers cannot create orders', async () => {
+test('administrators manage blacklist entries and blocked customers cannot create orders', async () => {
   const app = await createApp({ silent: true });
   await app.init();
   const prisma = app.get(PrismaService);
@@ -31,7 +31,13 @@ test('employees add independent blacklist entries and blocked customers cannot c
   const blacklistIds = [];
   try {
     const agents = {};
-    for (const role of ['admin', 'technologist']) {
+    for (const role of [
+      'admin',
+      'designer',
+      'technologist',
+      'senior_technologist',
+      'claims_manager',
+    ]) {
       const user = await prisma.user.create({
         data: {
           firstName: role,
@@ -53,7 +59,41 @@ test('employees add independent blacklist entries and blocked customers cannot c
     }
 
     await request(server).get('/api/v1/blacklist').expect(401);
-    await agents.technologist.get('/api/v1/blacklist').expect(200);
+    for (const role of [
+      'designer',
+      'technologist',
+      'senior_technologist',
+      'claims_manager',
+    ]) {
+      await agents[role].get('/api/v1/blacklist').expect(403);
+      await agents[role].get('/api/v1/blacklist/order-options').expect(403);
+      await agents[role]
+        .post('/api/v1/blacklist')
+        .set('X-CSRF-Token', agents[role].token)
+        .send({
+          lastName: 'Запрещено',
+          firstName: 'Сотруднику',
+          phoneNumber: '+79990000000',
+          reason: 'Проверка прав',
+        })
+        .expect(403);
+      await agents[role]
+        .patch(`/api/v1/blacklist/${randomUUID()}`)
+        .set('X-CSRF-Token', agents[role].token)
+        .send({
+          lastName: 'Запрещено',
+          firstName: 'Сотруднику',
+          middleName: null,
+          phoneNumber: '+79990000000',
+          reason: 'Проверка прав',
+        })
+        .expect(403);
+      await agents[role]
+        .delete(`/api/v1/blacklist/${randomUUID()}`)
+        .set('X-CSRF-Token', agents[role].token)
+        .expect(403);
+    }
+    await agents.admin.get('/api/v1/blacklist').expect(200);
 
     const linkedCustomer = await prisma.customer.create({
       data: {
@@ -80,9 +120,9 @@ test('employees add independent blacklist entries and blocked customers cannot c
       .expect(201);
     orderIds.push(firstOrder.body.id);
 
-    const linkedEntry = await agents.technologist
+    const linkedEntry = await agents.admin
       .post('/api/v1/blacklist')
-      .set('X-CSRF-Token', agents.technologist.token)
+      .set('X-CSRF-Token', agents.admin.token)
       .send({
         customerId: linkedCustomer.id,
         orderId: firstOrder.body.id,
@@ -99,7 +139,7 @@ test('employees add independent blacklist entries and blocked customers cannot c
     assert.equal(linkedEntry.body.orderNumber, `ЧС-${suffix}-1`);
     assert.equal(linkedEntry.body.reason, 'Нарушение условий договора');
 
-    const orderOptions = await agents.technologist
+    const orderOptions = await agents.admin
       .get('/api/v1/blacklist/order-options')
       .expect(200);
     assert.ok(orderOptions.body.data.includes(`ЧС-${suffix}-1`));
@@ -167,9 +207,9 @@ test('employees add independent blacklist entries and blocked customers cannot c
       })
       .expect(409);
 
-    await agents.technologist
+    await agents.admin
       .post('/api/v1/blacklist')
-      .set('X-CSRF-Token', agents.technologist.token)
+      .set('X-CSRF-Token', agents.admin.token)
       .send({
         lastName: 'Безтелефонова',
         firstName: 'Мария',
@@ -177,9 +217,9 @@ test('employees add independent blacklist entries and blocked customers cannot c
       })
       .expect(400);
 
-    const manualEntry = await agents.technologist
+    const manualEntry = await agents.admin
       .post('/api/v1/blacklist')
-      .set('X-CSRF-Token', agents.technologist.token)
+      .set('X-CSRF-Token', agents.admin.token)
       .send({
         lastName: 'Петров',
         firstName: 'Пётр',
@@ -222,6 +262,54 @@ test('employees add independent blacklist entries and blocked customers cannot c
       .expect(200);
     assert.equal(filtered.body.total, 1);
     assert.equal(filtered.body.data[0].id, manualEntry.body.id);
+
+    const updateInput = {
+      lastName: 'Петрова',
+      firstName: 'Полина',
+      middleName: null,
+      phoneNumber: '8 900 111-22-33',
+      reason: ' Повторное нарушение условий ',
+    };
+    const updatedEntry = await agents.admin
+      .patch(`/api/v1/blacklist/${manualEntry.body.id}`)
+      .set('X-CSRF-Token', agents.admin.token)
+      .send(updateInput)
+      .expect(200);
+    assert.equal(updatedEntry.body.fullName, 'Петрова Полина');
+    assert.equal(updatedEntry.body.phoneNumber, '+79001112233');
+    assert.equal(updatedEntry.body.reason, 'Повторное нарушение условий');
+    assert.equal(updatedEntry.body.address, null);
+    assert.equal(updatedEntry.body.orderNumber, null);
+    assert.deepEqual(updatedEntry.body.createdBy, manualEntry.body.createdBy);
+    assert.equal(updatedEntry.body.createdAt, manualEntry.body.createdAt);
+
+    await agents.admin
+      .patch('/api/v1/blacklist/not-a-uuid')
+      .set('X-CSRF-Token', agents.admin.token)
+      .send(updateInput)
+      .expect(404);
+    await agents.admin
+      .delete(`/api/v1/blacklist/${randomUUID()}`)
+      .set('X-CSRF-Token', agents.admin.token)
+      .expect(404);
+    await agents.admin
+      .delete(`/api/v1/blacklist/${manualEntry.body.id}`)
+      .set('X-CSRF-Token', agents.admin.token)
+      .expect(204);
+
+    const unblockedOrder = await agents.admin
+      .post('/api/v1/orders')
+      .set('X-CSRF-Token', agents.admin.token)
+      .send({
+        customerId: phoneCustomer.id,
+        contractNumber: `ЧС-${suffix}-unblocked`,
+        productCost: '100000.00',
+        prepayment: '100000.00',
+        deliveryCost: '1000.00',
+        assemblyCost: '5000.00',
+      })
+      .expect(201);
+    orderIds.push(unblockedOrder.body.id);
   } finally {
     if (blacklistIds.length)
       await prisma.blacklistEntry.deleteMany({
