@@ -108,6 +108,31 @@ test('clients table shows contact details and paginates beyond 50 records', asyn
   }
 });
 
+test('linked client type restriction is readable', async ({
+  page,
+}, testInfo) => {
+  await page.goto('/clients');
+  await page
+    .getByRole('button', {
+      name: 'Редактировать клиента Иванова Анна Сергеевна',
+      exact: true,
+    })
+    .click();
+  const form = page.getByRole('dialog', {
+    name: 'Редактировать клиента',
+    exact: true,
+  });
+  const restriction = form.getByRole('note');
+  await expect(restriction).toContainText(
+    'Тип клиента нельзя изменить после создания связанного заказа.',
+  );
+  await expect(form.getByLabel('Тип клиента', { exact: true })).toBeDisabled();
+  await form.screenshot({
+    path: testInfo.outputPath('linked-client-type-restriction.png'),
+    animations: 'disabled',
+  });
+});
+
 test('legal entity creation uses requisites instead of personal fields', async ({
   page,
   api,

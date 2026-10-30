@@ -165,7 +165,7 @@ export function CustomerFormModal({
         </Form.Item>
         {customer && !customer.canChangeType && (
           <Alert
-            className="form-alert"
+            className="form-alert customer-type-alert"
             type="info"
             showIcon
             role="note"

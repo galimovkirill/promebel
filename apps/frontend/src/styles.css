@@ -86,6 +86,16 @@ a {
 .form-alert {
   margin-bottom: 20px;
 }
+.customer-type-alert.ant-alert-info {
+  border-color: #b8d2ca;
+  background: #edf6f3;
+}
+.customer-type-alert.ant-alert-info .ant-alert-message {
+  color: #25332f;
+}
+.customer-type-alert.ant-alert-info .ant-alert-icon {
+  color: #174f46;
+}
 .app-layout {
   min-height: 100dvh;
   background: #f5f6f3;
