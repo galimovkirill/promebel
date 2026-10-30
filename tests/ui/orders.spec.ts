@@ -31,6 +31,8 @@ test('orders page marks installment order numbers and loads data once', async ({
   const furnitureContract = api.orders[0].contracts[0];
   api.orders[0].paidAmount = '1000.00';
   api.orders[0].balance = '130251.74';
+  api.orders[0].liftingCost = '4000.00';
+  api.orders[0].totalCost = '135251.74';
   furnitureContract.paidAmount = '1000.00';
   furnitureContract.balance = '124000.50';
   api.orders[0].customer!.email = 'anna@example.test';
@@ -128,6 +130,18 @@ test('orders page marks installment order numbers and loads data once', async ({
     'Общая стоимость',
     'Подъём',
   ]);
+  const totalCost = costColumns
+    .nth(0)
+    .locator('.ant-descriptions-row')
+    .filter({ hasText: 'Общая стоимость' });
+  await expect(totalCost).toContainText('131 251,74 ₽');
+  await expect(totalCost).not.toContainText('135 251,74 ₽');
+  await expect(
+    costColumns
+      .nth(0)
+      .locator('.ant-descriptions-row')
+      .filter({ hasText: 'Подъём' }),
+  ).toContainText('4 000,00 ₽');
   expect(
     await costColumns
       .nth(1)

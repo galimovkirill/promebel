@@ -19,7 +19,7 @@ import {
 import { UI_LOCALE } from '../../config/locale';
 import { customerName } from '../customers/customer-display';
 import { formatOrderDate } from './order-date';
-import { rubleFormatter } from './money';
+import { formatKopecks, moneyToKopecks, rubleFormatter } from './money';
 import { OrderAttachmentsModal } from './order-attachments-modal';
 
 function contractLabel(contract: Contract, order: Order) {
@@ -60,6 +60,14 @@ function shortEmployeeName(name: string) {
 
 function money(value: string) {
   return rubleFormatter.format(Number(value));
+}
+
+function totalWithoutLifting(order: Order) {
+  const total = moneyToKopecks(order.totalCost);
+  const lifting = moneyToKopecks(order.liftingCost);
+  return total === null || lifting === null
+    ? order.totalCost
+    : formatKopecks(total - lifting);
 }
 
 const installmentStatusLabels = {
@@ -158,7 +166,7 @@ function OrderDetails({
               {money(order.assemblyCost)}
             </Descriptions.Item>
             <Descriptions.Item label="Общая стоимость">
-              {money(order.totalCost)}
+              {money(totalWithoutLifting(order))}
             </Descriptions.Item>
             <Descriptions.Item label="Подъём">
               {money(order.liftingCost)}
