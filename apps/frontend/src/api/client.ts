@@ -109,44 +109,46 @@ async function executeRequest<T>(
     const messages: Record<number, string> = {
       400: path.includes('/attachments')
         ? 'Проверьте файл и его название и попробуйте ещё раз.'
-        : path.startsWith('/orders')
-          ? body.message === 'Invalid customer assignment.'
-            ? 'Выбранный заказчик недоступен. Выберите другого заказчика и попробуйте ещё раз.'
-            : body.message === 'Invalid showroom assignment.'
-              ? 'Выбранный салон недоступен. Выберите другой салон и попробуйте ещё раз.'
-              : 'Проверьте данные заказа и попробуйте ещё раз.'
-          : path.includes('/payments') &&
-              body.message ===
-                'Payment cannot exceed the remaining installment balance.'
-            ? 'Сумма превышает общий остаток по графику рассрочки.'
+        : path.startsWith('/users')
+          ? 'Проверьте данные пользователя и попробуйте ещё раз.'
+          : path.startsWith('/orders')
+            ? body.message === 'Invalid customer assignment.'
+              ? 'Выбранный заказчик недоступен. Выберите другого заказчика и попробуйте ещё раз.'
+              : body.message === 'Invalid showroom assignment.'
+                ? 'Выбранный салон недоступен. Выберите другой салон и попробуйте ещё раз.'
+                : 'Проверьте данные заказа и попробуйте ещё раз.'
             : path.includes('/payments') &&
-                body.message === 'Select an installment schedule payment.'
-              ? 'Выберите платёж по графику.'
+                body.message ===
+                  'Payment cannot exceed the remaining installment balance.'
+              ? 'Сумма превышает общий остаток по графику рассрочки.'
               : path.includes('/payments') &&
-                  body.message ===
-                    'Payment amount cannot be less than the required installment amount.'
-                ? 'Сумма не может быть меньше обязательного платежа по графику.'
+                  body.message === 'Select an installment schedule payment.'
+                ? 'Выберите платёж по графику.'
                 : path.includes('/payments') &&
                     body.message ===
-                      'Installment payments must be recorded in schedule order.'
-                  ? 'Сначала необходимо оплатить предыдущий платёж по графику.'
+                      'Payment amount cannot be less than the required installment amount.'
+                  ? 'Сумма не может быть меньше обязательного платежа по графику.'
                   : path.includes('/payments') &&
                       body.message ===
-                        'Installment contracts require schedule payments after prepayment.'
-                    ? 'После предоплаты вносите платежи по графику рассрочки.'
+                        'Installment payments must be recorded in schedule order.'
+                    ? 'Сначала необходимо оплатить предыдущий платёж по графику.'
                     : path.includes('/payments') &&
                         body.message ===
-                          'A payment purpose is required for furniture and mattress contracts.'
-                      ? 'Выберите назначение платежа.'
+                          'Installment contracts require schedule payments after prepayment.'
+                      ? 'После предоплаты вносите платежи по графику рассрочки.'
                       : path.includes('/payments') &&
                           body.message ===
-                            'The required prepayment must be fully paid before additional or installment payments.'
-                        ? 'Сначала полностью внесите обязательную предоплату.'
+                            'A payment purpose is required for furniture and mattress contracts.'
+                        ? 'Выберите назначение платежа.'
                         : path.includes('/payments') &&
                             body.message ===
-                              'Prepayment cannot exceed the remaining required prepayment.'
-                          ? 'Сумма превышает остаток обязательной предоплаты.'
-                          : 'Проверьте введённые данные и попробуйте ещё раз.',
+                              'The required prepayment must be fully paid before additional or installment payments.'
+                          ? 'Сначала полностью внесите обязательную предоплату.'
+                          : path.includes('/payments') &&
+                              body.message ===
+                                'Prepayment cannot exceed the remaining required prepayment.'
+                            ? 'Сумма превышает остаток обязательной предоплаты.'
+                            : 'Проверьте введённые данные и попробуйте ещё раз.',
       401:
         path === '/auth/login'
           ? 'Неверная электронная почта или пароль.'
@@ -187,29 +189,38 @@ async function executeRequest<T>(
                         ? 'Салон с таким кодом уже существует.'
                         : path.startsWith('/showrooms/')
                           ? 'Салон уже изменён другим администратором. Закройте форму, обновите список и откройте салон снова.'
-                          : path === '/users'
+                          : path.startsWith('/users') &&
+                              body.message ===
+                                'Пользователь с такой почтой уже существует.'
                             ? 'Пользователь с такой электронной почтой уже существует.'
-                            : path.startsWith('/orders') &&
-                                (body.message ===
-                                  'An order with this contract number already exists.' ||
-                                  body.message ===
-                                    'An order or contract with this number already exists.')
-                              ? 'Заказ с таким номером договора уже существует. Укажите другой номер.'
-                              : path.startsWith('/orders') &&
-                                  body.message ===
-                                    'Issued contracts cannot be deleted.'
-                                ? 'Нельзя удалить ранее сформированный договор. Его данные можно изменить и сформировать заново.'
-                                : path.startsWith('/orders')
-                                  ? 'Заказ уже изменён другим сотрудником. Закройте форму, обновите список и откройте заказ снова.'
-                                  : path.includes('/payments') &&
+                            : path.startsWith('/users') &&
+                                body.message ===
+                                  'Нельзя удалить пользователя, связанного с историей работы.'
+                              ? 'Нельзя удалить пользователя, связанного с заказами, платежами или документами.'
+                              : path.startsWith('/users') &&
+                                  typeof body.message === 'string'
+                                ? body.message
+                                : path.startsWith('/orders') &&
+                                    (body.message ===
+                                      'An order with this contract number already exists.' ||
                                       body.message ===
-                                        'The selected installment is already fully paid.'
-                                    ? 'Выбранный платёж по графику уже полностью оплачен.'
-                                    : path.includes('/payments') &&
-                                        body.message ===
-                                          'The required prepayment is already fully paid.'
-                                      ? 'Обязательная предоплата уже полностью оплачена.'
-                                      : 'Данные изменились. Обновите страницу и повторите действие.',
+                                        'An order or contract with this number already exists.')
+                                  ? 'Заказ с таким номером договора уже существует. Укажите другой номер.'
+                                  : path.startsWith('/orders') &&
+                                      body.message ===
+                                        'Issued contracts cannot be deleted.'
+                                    ? 'Нельзя удалить ранее сформированный договор. Его данные можно изменить и сформировать заново.'
+                                    : path.startsWith('/orders')
+                                      ? 'Заказ уже изменён другим сотрудником. Закройте форму, обновите список и откройте заказ снова.'
+                                      : path.includes('/payments') &&
+                                          body.message ===
+                                            'The selected installment is already fully paid.'
+                                        ? 'Выбранный платёж по графику уже полностью оплачен.'
+                                        : path.includes('/payments') &&
+                                            body.message ===
+                                              'The required prepayment is already fully paid.'
+                                          ? 'Обязательная предоплата уже полностью оплачена.'
+                                          : 'Данные изменились. Обновите страницу и повторите действие.',
       413: 'Файл слишком большой. Максимальный размер — 50 МБ.',
       429: 'Слишком много запросов. Подождите минуту и попробуйте ещё раз.',
     };

@@ -26,7 +26,9 @@ export function canAccess(
     );
   }
   if (resource === 'users') {
-    return ['list', 'create'].includes(action) && role === 'admin';
+    return (
+      ['list', 'create', 'edit', 'delete'].includes(action) && role === 'admin'
+    );
   }
   if (resource === 'factory-settings') {
     return ['list', 'edit'].includes(action) && role === 'admin';

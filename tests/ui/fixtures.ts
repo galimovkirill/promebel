@@ -446,6 +446,11 @@ export const test = base.extend<{ api: MockCrm }>({
               return route.fulfill({ json: api.settings });
             }
             if (path === '/api/v1/users') {
+              if (api.role !== 'admin')
+                return route.fulfill({
+                  status: 403,
+                  json: { message: 'Forbidden' },
+                });
               const page = Number(searchParams.get('page') ?? 1);
               const pageSize = Number(searchParams.get('pageSize') ?? 25);
               return route.fulfill({
@@ -1043,6 +1048,11 @@ export const test = base.extend<{ api: MockCrm }>({
             method === 'POST' &&
             path === '/api/v1/users'
           ) {
+            if (api.role !== 'admin')
+              return route.fulfill({
+                status: 403,
+                json: { message: 'Forbidden' },
+              });
             const body = request.postDataJSON();
             api.mutations.push({ method, path, body });
             const firstName = String(body.firstName).trim();
@@ -1062,6 +1072,56 @@ export const test = base.extend<{ api: MockCrm }>({
             };
             api.users.unshift(user);
             return route.fulfill({ status: 201, json: user });
+          }
+          const userMutationMatch = path.match(/^\/api\/v1\/users\/([^/]+)$/);
+          if (
+            userMutationMatch &&
+            ['PATCH', 'DELETE'].includes(method) &&
+            api.role !== 'admin'
+          )
+            return route.fulfill({
+              status: 403,
+              json: { message: 'Forbidden' },
+            });
+          if (
+            api.allowMutations &&
+            userMutationMatch &&
+            ['PATCH', 'DELETE'].includes(method)
+          ) {
+            const id = decodeURIComponent(userMutationMatch[1]);
+            const index = api.users.findIndex((item) => item.id === id);
+            if (index < 0)
+              return route.fulfill({
+                status: 404,
+                json: { message: 'Пользователь не найден.' },
+              });
+            const body = method === 'PATCH' ? request.postDataJSON() : null;
+            api.mutations.push({ method, path, body });
+            if (method === 'DELETE') {
+              api.users.splice(index, 1);
+              return route.fulfill({ status: 204 });
+            }
+            const existing = api.users[index];
+            const updated: User = {
+              ...existing,
+              ...body,
+              middleName:
+                body.middleName === undefined
+                  ? existing.middleName
+                  : body.middleName || null,
+              name: [
+                body.lastName ?? existing.lastName,
+                body.firstName ?? existing.firstName,
+                body.middleName === undefined
+                  ? existing.middleName
+                  : body.middleName,
+              ]
+                .filter(Boolean)
+                .join(' '),
+            };
+            delete (updated as User & { password?: string }).password;
+            api.users[index] = updated;
+            return route.fulfill({ json: updated });
           }
           if (
             api.allowMutations &&

@@ -74,7 +74,8 @@ export const dataProvider: DataProvider = {
     id,
     variables,
   }: Parameters<DataProvider['update']>[0]) => {
-    if (!['orders', 'showrooms'].includes(resource)) return unsupported();
+    if (!['orders', 'showrooms', 'users'].includes(resource))
+      return unsupported();
     return {
       data: await api<T>(`/${resource}/${encodeURIComponent(String(id))}`, {
         method: 'PATCH',
@@ -86,8 +87,8 @@ export const dataProvider: DataProvider = {
     resource,
     id,
   }: Parameters<DataProvider['deleteOne']>[0]) => {
-    if (resource !== 'orders') return unsupported();
-    await api<void>(`/orders/${encodeURIComponent(String(id))}`, {
+    if (!['orders', 'users'].includes(resource)) return unsupported();
+    await api<void>(`/${resource}/${encodeURIComponent(String(id))}`, {
       method: 'DELETE',
     });
     return { data: { id } as T };

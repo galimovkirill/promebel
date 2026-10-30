@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { randomBytes } = require('node:crypto');
+const { randomBytes, randomUUID } = require('node:crypto');
 const { test } = require('node:test');
 const request = require('supertest');
 const { compare, hash } = require('bcryptjs');
@@ -68,6 +68,15 @@ test('email/password authentication and admin-only user management', async (t) =
             password,
             role: 'admin',
           })
+          .expect(401);
+        await anonymous
+          .patch('/api/v1/users/1')
+          .set('X-CSRF-Token', token)
+          .send({ firstName: 'Нарушитель' })
+          .expect(401);
+        await anonymous
+          .delete('/api/v1/users/1')
+          .set('X-CSRF-Token', token)
           .expect(401);
       },
     );
@@ -301,6 +310,110 @@ test('email/password authentication and admin-only user management', async (t) =
           .expect(200);
         assert.equal(result.body.user.role, 'admin');
         await second.get('/api/v1/users').expect(200);
+      },
+    );
+    await t.test(
+      'only admins can edit and delete users; self-account protections apply',
+      async () => {
+        const currentAdmin = await prisma.user.findUniqueOrThrow({
+          where: { email: adminEmail },
+        });
+        const target = await prisma.user.findUniqueOrThrow({
+          where: { email: designerEmail },
+        });
+        await designer
+          .patch(`/api/v1/users/${target.id}`)
+          .set('X-CSRF-Token', designerToken)
+          .send({ firstName: 'Запрещено' })
+          .expect(403);
+        await designer
+          .delete(`/api/v1/users/${target.id}`)
+          .set('X-CSRF-Token', designerToken)
+          .expect(403);
+        await admin
+          .patch(`/api/v1/users/${currentAdmin.id}`)
+          .set('X-CSRF-Token', adminToken)
+          .send({ role: 'designer' })
+          .expect(409);
+        await admin
+          .delete(`/api/v1/users/${currentAdmin.id}`)
+          .set('X-CSRF-Token', adminToken)
+          .expect(409);
+      },
+    );
+    await t.test(
+      'admin edits public fields and password, and deletes an unused user',
+      async () => {
+        const target = await prisma.user.findUniqueOrThrow({
+          where: { email: designerEmail },
+        });
+        const changedEmail = `changed-${designerEmail}`;
+        const changedPassword = 'Changed-test-password-84';
+        const response = await admin
+          .patch(`/api/v1/users/${target.id}`)
+          .set('X-CSRF-Token', adminToken)
+          .send({
+            firstName: '  Обновлённый  ',
+            middleName: '   ',
+            email: changedEmail.toUpperCase(),
+            password: changedPassword,
+            role: 'technologist',
+          })
+          .expect(200);
+        assert.equal(response.body.name, 'Тестовый Обновлённый');
+        assert.equal(response.body.middleName, null);
+        assert.equal(response.body.email, changedEmail);
+        assert.equal(response.body.role, 'technologist');
+        assert.equal(response.body.password, undefined);
+        const stored = await prisma.user.findUniqueOrThrow({
+          where: { email: changedEmail },
+        });
+        assert.ok(await compare(changedPassword, stored.passwordHash));
+
+        const unused = await admin
+          .post('/api/v1/users')
+          .set('X-CSRF-Token', adminToken)
+          .send({
+            firstName: 'Временный',
+            lastName: 'Пользователь',
+            email: `unused-${suffix}@example.test`,
+            password,
+            role: 'designer',
+          })
+          .expect(201);
+        await admin
+          .delete(`/api/v1/users/${unused.body.id}`)
+          .set('X-CSRF-Token', adminToken)
+          .expect(204);
+        await admin
+          .delete(`/api/v1/users/${unused.body.id}`)
+          .set('X-CSRF-Token', adminToken)
+          .expect(404);
+      },
+    );
+    await t.test(
+      'deleting a user linked to work history returns a conflict',
+      async () => {
+        const target = await prisma.user.findUniqueOrThrow({
+          where: { email: `changed-${designerEmail}` },
+        });
+        const entry = await prisma.blacklistEntry.create({
+          data: {
+            id: randomUUID(),
+            firstName: 'Связанный',
+            lastName: 'Пользователь',
+            reason: 'Проверка ограничения удаления',
+            createdById: target.id,
+          },
+        });
+        try {
+          await admin
+            .delete(`/api/v1/users/${target.id}`)
+            .set('X-CSRF-Token', adminToken)
+            .expect(409);
+        } finally {
+          await prisma.blacklistEntry.delete({ where: { id: entry.id } });
+        }
       },
     );
     await t.test(

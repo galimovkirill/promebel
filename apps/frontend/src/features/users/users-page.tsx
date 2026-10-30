@@ -1,4 +1,10 @@
-import { useCreate, useTable } from '@refinedev/core';
+import {
+  useCreate,
+  useDelete,
+  useGetIdentity,
+  useTable,
+  useUpdate,
+} from '@refinedev/core';
 import type { HttpError } from '@refinedev/core';
 import {
   Alert,
@@ -7,14 +13,19 @@ import {
   Drawer,
   Form,
   Input,
+  Modal,
   Select,
+  Space,
   Table,
   Tag,
+  Tooltip,
   Typography,
 } from 'antd';
 import { useState } from 'react';
-import type { CreateUser, Role, User } from '../../api/types';
+import type { CreateUser, Role, UpdateUser, User } from '../../api/types';
 import { ROLE_LABELS } from '../../api/types';
+import { cacheCurrentUser } from '../../api/query-client';
+import { ActionIcon } from '../../components/action-icon';
 import { UI_LOCALE } from '../../config/locale';
 import { PasswordInput } from '../../components/password-input';
 import {
@@ -23,6 +34,7 @@ import {
 } from '../../components/table-pagination';
 
 export function UsersPage() {
+  const { data: currentUser } = useGetIdentity<User>();
   const {
     tableQuery,
     result,
@@ -48,38 +60,98 @@ export function UsersPage() {
       },
     },
   };
-  const { mutate: create, mutation } = useCreate<User, HttpError, CreateUser>();
+  const { mutate: create, mutation: createMutation } = useCreate<
+    User,
+    HttpError,
+    CreateUser
+  >();
+  const { mutate: update, mutation: updateMutation } = useUpdate<
+    User,
+    HttpError,
+    UpdateUser
+  >();
+  const { mutate: remove, mutation: deleteMutation } = useDelete<
+    User,
+    HttpError
+  >();
   const { message } = App.useApp();
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<User>();
+  const [deleteTarget, setDeleteTarget] = useState<User>();
   const [error, setError] = useState<string>();
-  const [form] = Form.useForm<CreateUser>();
+  const [deleteError, setDeleteError] = useState<string>();
+  const [form] = Form.useForm<UpdateUser>();
+  const pending = createMutation.isPending || updateMutation.isPending;
   const close = () => {
-    if (!mutation.isPending) {
+    if (!pending) {
       setOpen(false);
+      setEditing(undefined);
       setError(undefined);
       form.resetFields();
     }
   };
-  const submit = (values: CreateUser) => {
+  const openCreate = () => {
+    setEditing(undefined);
     setError(undefined);
-    create(
-      {
-        resource: 'users',
-        values,
-        successNotification: false,
-        errorNotification: false,
-      },
-      {
-        onSuccess: () => {
-          setOpen(false);
-          form.resetFields();
-          void message.success(
-            'Пользователь создан и уже может войти в систему.',
-          );
+    form.resetFields();
+    form.setFieldValue('role', 'designer');
+    setOpen(true);
+  };
+  const openEdit = (user: User) => {
+    setEditing(user);
+    setError(undefined);
+    form.setFieldsValue({
+      firstName: user.firstName,
+      lastName: user.lastName,
+      middleName: user.middleName ?? undefined,
+      email: user.email,
+      role: user.role,
+      password: undefined,
+    });
+    setOpen(true);
+  };
+  const submit = (values: UpdateUser) => {
+    setError(undefined);
+    const normalized = { ...values, password: values.password || undefined };
+    const onSuccess = () => {
+      setOpen(false);
+      setEditing(undefined);
+      form.resetFields();
+      void message.success(
+        editing
+          ? 'Данные пользователя обновлены.'
+          : 'Пользователь создан и уже может войти в систему.',
+      );
+    };
+    const onError = (requestError: HttpError) => setError(requestError.message);
+    if (editing) {
+      update(
+        {
+          resource: 'users',
+          id: editing.id,
+          values: normalized,
+          successNotification: false,
+          errorNotification: false,
         },
-        onError: (error) => setError(error.message),
-      },
-    );
+        {
+          onSuccess: (result) => {
+            if (editing.id === currentUser?.id) cacheCurrentUser(result.data);
+            onSuccess();
+          },
+          onError,
+        },
+      );
+    } else {
+      create(
+        {
+          resource: 'users',
+          values: normalized as CreateUser,
+          successNotification: false,
+          errorNotification: false,
+        },
+        { onSuccess, onError },
+      );
+    }
   };
   return (
     <section className="users-page" aria-labelledby="users-title">
@@ -93,14 +165,7 @@ export function UsersPage() {
             Управляйте доступом сотрудников к системе фабрики.
           </Typography.Paragraph>
         </div>
-        <Button
-          type="primary"
-          size="large"
-          onClick={() => {
-            setError(undefined);
-            setOpen(true);
-          }}
-        >
+        <Button type="primary" size="large" onClick={openCreate}>
           Создать пользователя
         </Button>
       </div>
@@ -115,7 +180,7 @@ export function UsersPage() {
         <Table<User>
           {...tableProps}
           rowKey="id"
-          scroll={{ x: 650 }}
+          scroll={{ x: 780 }}
           pagination={{
             ...tableProps.pagination,
             showSizeChanger: { 'aria-label': 'Записей на странице' },
@@ -149,10 +214,42 @@ export function UsersPage() {
               }).format(new Date(value))
             }
           />
+          <Table.Column<User>
+            title="Действия"
+            key="actions"
+            fixed="right"
+            width={104}
+            render={(_, user) => (
+              <Space size={4}>
+                <Tooltip title="Редактировать пользователя">
+                  <Button
+                    size="small"
+                    icon={<ActionIcon action="edit" />}
+                    aria-label={`Редактировать пользователя ${user.name}`}
+                    onClick={() => openEdit(user)}
+                  />
+                </Tooltip>
+                {user.id !== currentUser?.id && (
+                  <Tooltip title="Удалить пользователя">
+                    <Button
+                      danger
+                      size="small"
+                      icon={<ActionIcon action="delete" />}
+                      aria-label={`Удалить пользователя ${user.name}`}
+                      onClick={() => {
+                        setDeleteError(undefined);
+                        setDeleteTarget(user);
+                      }}
+                    />
+                  </Tooltip>
+                )}
+              </Space>
+            )}
+          />
         </Table>
       </div>
       <Drawer
-        title="Создать пользователя"
+        title={editing ? 'Редактировать пользователя' : 'Создать пользователя'}
         open={open}
         onClose={close}
         closable={{ 'aria-label': 'Закрыть' }}
@@ -161,8 +258,9 @@ export function UsersPage() {
         forceRender
       >
         <Typography.Paragraph type="secondary">
-          Пользователь сможет сразу войти в систему с указанной почтой и
-          паролем.
+          {editing
+            ? 'Оставьте пароль пустым, если его не нужно менять.'
+            : 'Пользователь сможет сразу войти в систему с указанной почтой и паролем.'}
         </Typography.Paragraph>
         {error && (
           <Alert
@@ -173,14 +271,13 @@ export function UsersPage() {
             role="alert"
           />
         )}
-        <Form<CreateUser>
+        <Form<UpdateUser>
           noValidate
           form={form}
           layout="vertical"
           onFinish={submit}
-          initialValues={{ role: 'designer' }}
           requiredMark={false}
-          disabled={mutation.isPending}
+          disabled={pending}
         >
           <Form.Item
             name="lastName"
@@ -255,7 +352,10 @@ export function UsersPage() {
             label="Пароль"
             extra="Не менее 8 символов. Максимум зависит от языка: до 72 латинских или 36 русских букв."
             rules={[
-              { required: true, message: 'Введите пароль.' },
+              {
+                required: !editing,
+                message: 'Введите пароль.',
+              },
               {
                 min: 8,
                 message: 'Пароль должен содержать не менее 8 символов.',
@@ -279,6 +379,7 @@ export function UsersPage() {
             rules={[{ required: true, message: 'Выберите роль.' }]}
           >
             <Select
+              disabled={editing?.id === currentUser?.id}
               options={Object.entries(ROLE_LABELS).map(([value, label]) => ({
                 value,
                 label,
@@ -288,15 +389,90 @@ export function UsersPage() {
           <Button
             type="primary"
             htmlType="submit"
-            aria-label="Создать пользователя"
-            aria-busy={mutation.isPending}
-            loading={mutation.isPending}
+            aria-label={
+              editing ? 'Сохранить пользователя' : 'Создать пользователя'
+            }
+            aria-busy={pending}
+            loading={pending}
             block
           >
-            Создать пользователя
+            {editing ? 'Сохранить' : 'Создать пользователя'}
           </Button>
         </Form>
       </Drawer>
+      <Modal
+        title="Удалить пользователя?"
+        open={!!deleteTarget}
+        onCancel={() => {
+          if (!deleteMutation.isPending) {
+            setDeleteTarget(undefined);
+            setDeleteError(undefined);
+          }
+        }}
+        closeIcon={<span aria-label="Закрыть">×</span>}
+        closable={{
+          'aria-label': 'Закрыть',
+          disabled: deleteMutation.isPending,
+        }}
+        maskClosable={!deleteMutation.isPending}
+        keyboard={!deleteMutation.isPending}
+        footer={
+          <div className="order-form-actions">
+            <Button
+              disabled={deleteMutation.isPending}
+              onClick={() => {
+                setDeleteTarget(undefined);
+                setDeleteError(undefined);
+              }}
+            >
+              Отмена
+            </Button>
+            <Button
+              danger
+              type="primary"
+              loading={deleteMutation.isPending}
+              aria-label="Удалить пользователя"
+              aria-busy={deleteMutation.isPending}
+              onClick={() => {
+                if (!deleteTarget || deleteMutation.isPending) return;
+                setDeleteError(undefined);
+                remove(
+                  {
+                    resource: 'users',
+                    id: deleteTarget.id,
+                    successNotification: false,
+                    errorNotification: false,
+                  },
+                  {
+                    onSuccess: () => {
+                      setDeleteTarget(undefined);
+                      void message.success('Пользователь удалён.');
+                    },
+                    onError: (requestError) =>
+                      setDeleteError(requestError.message),
+                  },
+                );
+              }}
+            >
+              Удалить пользователя
+            </Button>
+          </div>
+        }
+      >
+        <Typography.Paragraph>
+          Пользователь «{deleteTarget?.name ?? ''}» больше не сможет войти в
+          систему. Это действие нельзя отменить.
+        </Typography.Paragraph>
+        {deleteError && (
+          <Alert
+            className="form-alert"
+            type="error"
+            showIcon
+            role="alert"
+            message={deleteError}
+          />
+        )}
+      </Modal>
     </section>
   );
 }

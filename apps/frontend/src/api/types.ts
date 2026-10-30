@@ -2,6 +2,7 @@ import type { components } from './schema';
 
 export type User = components['schemas']['UserDto'];
 export type CreateUser = components['schemas']['CreateUserDto'];
+export type UpdateUser = components['schemas']['UpdateUserDto'];
 export type LoginInput = components['schemas']['LoginDto'];
 export type LoginResponse = components['schemas']['LoginResponseDto'];
 export type UserList = components['schemas']['UserListDto'];

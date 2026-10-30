@@ -113,3 +113,170 @@ for (const role of ['senior_technologist', 'claims_manager'] as const) {
     });
   });
 }
+
+test('admin edits and deletes users with safe self-account controls', async ({
+  page,
+  api,
+}, info) => {
+  api.allowMutations = true;
+  api.users = [
+    {
+      id: '1',
+      name: 'Тестовый сотрудник',
+      firstName: 'Сотрудник',
+      lastName: 'Тестовый',
+      middleName: null,
+      email: 'employee@example.test',
+      role: 'admin',
+      createdAt: '2026-10-09T00:00:00.000Z',
+    },
+    {
+      id: '2',
+      name: 'Иванов Иван Иванович',
+      firstName: 'Иван',
+      lastName: 'Иванов',
+      middleName: 'Иванович',
+      email: 'ivanov@example.test',
+      role: 'designer',
+      createdAt: '2026-10-20T00:00:00.000Z',
+    },
+  ];
+  await page.goto('/users');
+
+  await expect(
+    page.getByRole('button', {
+      name: 'Удалить пользователя Тестовый сотрудник',
+    }),
+  ).toHaveCount(0);
+  await page
+    .getByRole('button', {
+      name: 'Редактировать пользователя Тестовый сотрудник',
+    })
+    .click();
+  const selfForm = page.getByRole('dialog', {
+    name: 'Редактировать пользователя',
+  });
+  await expect(selfForm.getByRole('combobox', { name: 'Роль' })).toBeDisabled();
+  await selfForm.getByRole('button', { name: 'Закрыть' }).click();
+
+  await page
+    .getByRole('button', {
+      name: 'Редактировать пользователя Иванов Иван Иванович',
+    })
+    .click();
+  const editForm = page.getByRole('dialog', {
+    name: 'Редактировать пользователя',
+  });
+  await editForm.getByLabel('Фамилия', { exact: true }).fill('Петров');
+  await editForm.getByRole('combobox', { name: 'Роль' }).press('ArrowDown');
+  await page
+    .locator('.ant-select-dropdown')
+    .getByText('Технолог', { exact: true })
+    .click();
+  await page.screenshot({
+    path: info.outputPath('users-edit.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+  await editForm.getByRole('button', { name: 'Сохранить' }).click();
+  await expect(editForm).not.toBeVisible();
+  await expect(
+    page.getByRole('cell', { name: 'Петров Иван Иванович', exact: true }),
+  ).toBeVisible();
+  expect(api.mutations[0]).toMatchObject({
+    method: 'PATCH',
+    path: '/api/v1/users/2',
+    body: { lastName: 'Петров', role: 'technologist' },
+  });
+  expect(api.mutations[0].body).not.toHaveProperty('password');
+
+  await page
+    .getByRole('button', {
+      name: 'Удалить пользователя Петров Иван Иванович',
+    })
+    .click();
+  const deleteDialog = page.getByRole('dialog', {
+    name: 'Удалить пользователя?',
+  });
+  await deleteDialog.getByRole('button', { name: 'Отмена' }).click();
+  await expect(deleteDialog).not.toBeVisible();
+
+  api.fail('DELETE', '/api/v1/users/2', {
+    status: 409,
+    message: 'Нельзя удалить пользователя, связанного с историей работы.',
+  });
+  await page
+    .getByRole('button', {
+      name: 'Удалить пользователя Петров Иван Иванович',
+    })
+    .click();
+  await deleteDialog
+    .getByRole('button', { name: 'Удалить пользователя', exact: true })
+    .click();
+  await expect(deleteDialog.getByRole('alert')).toContainText(
+    'Нельзя удалить пользователя, связанного с заказами, платежами или документами.',
+  );
+  await page.screenshot({
+    path: info.outputPath('users-delete-conflict.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+  api.recover('DELETE', '/api/v1/users/2');
+  await deleteDialog
+    .getByRole('button', { name: 'Удалить пользователя', exact: true })
+    .click();
+  await expect(deleteDialog).not.toBeVisible();
+  await expect(page.getByText('ivanov@example.test')).toHaveCount(0);
+  await page.screenshot({
+    path: info.outputPath('users-edit-delete.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+});
+
+for (const role of [
+  'designer',
+  'technologist',
+  'senior_technologist',
+  'claims_manager',
+] as const) {
+  test(`user management is admin-only for ${role}`, async ({ page, api }) => {
+    api.role = role;
+    api.allowMutations = true;
+    api.users = [
+      {
+        id: '2',
+        name: 'Иванов Иван',
+        firstName: 'Иван',
+        lastName: 'Иванов',
+        middleName: null,
+        email: 'ivanov@example.test',
+        role: 'designer',
+        createdAt: '2026-10-20T00:00:00.000Z',
+      },
+    ];
+    await page.goto('/users');
+    await expect(page).toHaveURL(/\/orders$/);
+    await expect(page.getByRole('link', { name: 'Пользователи' })).toHaveCount(
+      0,
+    );
+    const statuses = await page.evaluate(async () => {
+      const responses = await Promise.all([
+        fetch('/api/v1/users'),
+        fetch('/api/v1/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({}),
+        }),
+        fetch('/api/v1/users/2', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ firstName: 'Запрещено' }),
+        }),
+        fetch('/api/v1/users/2', { method: 'DELETE' }),
+      ]);
+      return responses.map(({ status }) => status);
+    });
+    expect(statuses).toEqual([403, 403, 403, 403]);
+  });
+}

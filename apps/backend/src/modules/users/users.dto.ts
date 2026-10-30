@@ -11,7 +11,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, PartialType } from '@nestjs/swagger';
 import { SUPPORTED_ROLES } from '../../common/roles';
 import type { Role } from '../../common/roles';
 
@@ -63,6 +63,8 @@ export class CreateUserDto {
   @IsIn(SUPPORTED_ROLES)
   role!: Role;
 }
+
+export class UpdateUserDto extends PartialType(CreateUserDto) {}
 
 export class ListUsersDto {
   @ApiProperty({ type: Number, required: false, default: 1, minimum: 1 })
