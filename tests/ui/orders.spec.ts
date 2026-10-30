@@ -1311,6 +1311,63 @@ test('auto-calculated prepayment does not retain a stale minimum error', async (
   );
 });
 
+test('money fields reject non-numeric characters', async ({
+  page,
+}, testInfo) => {
+  await page.goto('/orders');
+  await page
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Создать заказ',
+    exact: true,
+  });
+  await selectOrderTab(dialog);
+
+  const productCost = dialog.getByLabel('Стоимость изделия', { exact: true });
+  await productCost.pressSequentially('фывabc!@#$%^&*()_+=[]{};:/?');
+  await expect(productCost).toHaveValue('');
+  await productCost.pressSequentially('1234,56');
+  await expect(productCost).toHaveValue('1.234,56');
+
+  const deliveryCost = dialog.getByLabel('Стоимость доставки', {
+    exact: true,
+  });
+  await deliveryCost.evaluate((input) => {
+    const clipboard = new DataTransfer();
+    clipboard.setData('text/plain', '12руб3,45₽');
+    input.dispatchEvent(
+      new ClipboardEvent('paste', {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: clipboard,
+      }),
+    );
+  });
+  await expect(deliveryCost).toHaveValue('123,45');
+
+  const values = [
+    ['Стоимость доставки', '1q2w3', '123', '123'],
+    ['Стоимость сборки', 'руб', '12,34', '12,34'],
+    ['Стоимость подъёма', 'z₽', '567,89', '567,89'],
+    ['Предоплата', 'abc', '900,00', '900,00'],
+  ] as const;
+
+  for (const [label, invalidInput, validInput, expected] of values) {
+    const field = dialog.getByLabel(label, { exact: true });
+    await field.clear();
+    await field.fill(invalidInput);
+    await expect(field).toHaveValue('');
+    await field.pressSequentially(validInput);
+    await expect(field).toHaveValue(expected);
+  }
+
+  await dialog.screenshot({
+    path: testInfo.outputPath('money-inputs.png'),
+    animations: 'disabled',
+  });
+});
+
 test('prepayment uses the configured rate and remaining payment is read-only', async ({
   page,
   api,
