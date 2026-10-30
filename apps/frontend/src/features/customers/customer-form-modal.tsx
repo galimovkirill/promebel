@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { api } from '../../api/client';
 import type { Customer, CreateCustomer, UpdateCustomer } from '../../api/types';
 import { queryKeys } from '../../api/query-keys';
+import { PassportNumberInput } from '../../components/passport-number-input';
 import { PhoneInput } from '../../components/phone-input';
 
 export function CustomerFormModal({
@@ -257,11 +258,7 @@ export function CustomerFormModal({
               label="Серия и номер паспорта"
               rules={[{ max: 32, message: 'Введите не более 32 символов.' }]}
             >
-              <Input
-                maxLength={32}
-                autoComplete="off"
-                placeholder="Например, 4510 123456"
-              />
+              <PassportNumberInput autoComplete="off" />
             </Form.Item>
             <Form.Item
               name="passportIssuedBy"

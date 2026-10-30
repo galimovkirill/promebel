@@ -93,7 +93,15 @@ test('customer lookup, nested creation, validation and draft preservation', asyn
     .fill('ivan@example.ru');
   await customer
     .getByLabel('Серия и номер паспорта', { exact: true })
-    .fill('4510 123456');
+    .fill('45a10-1234567');
+  await expect(
+    customer.getByLabel('Серия и номер паспорта', { exact: true }),
+  ).toHaveValue('4510 123456');
+  await page.screenshot({
+    path: info.outputPath('customer-passport-mask.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
   await customer
     .getByLabel('Кем выдан', { exact: true })
     .fill('Тестовый отдел');

@@ -418,7 +418,15 @@ test('client creation shares validation, recovers from failure and refreshes ord
     .fill(' client@example.ru ');
   await form
     .getByLabel('Серия и номер паспорта', { exact: true })
-    .fill('4510 123456');
+    .fill('45a10-1234567');
+  await expect(
+    form.getByLabel('Серия и номер паспорта', { exact: true }),
+  ).toHaveValue('4510 123456');
+  await page.screenshot({
+    path: info.outputPath('client-passport-mask.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
   await form.getByLabel('Кем выдан', { exact: true }).fill('Тестовый отдел');
   api.fail('POST', '/api/v1/customers', {
     status: 500,
