@@ -48,7 +48,7 @@ make db ACTION=reset
 ```
 
 After each run, sign in with the new administrator and check health, users,
-showrooms, customers, orders and statistics. Confirm every role and
+showrooms, customers and orders. Confirm every role and
 representative contract/payment variants. A build cannot prove database
 constraints, triggers or foreign-key deletion order. Report the target and
 observed result, and disclose unverified database paths.

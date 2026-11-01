@@ -4,11 +4,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { User } from '../../api/types';
-import {
-  canAdminister,
-  canCreateOrder,
-  canViewStatistics,
-} from '../../auth/permissions';
+import { canAdminister, canCreateOrder } from '../../auth/permissions';
 
 const ONBOARDING_VERSION = 1;
 
@@ -64,9 +60,8 @@ function createSteps(user: User): TourProps['steps'] {
   const steps: NonNullable<TourProps['steps']> = [
     {
       title: 'Разделы системы',
-      description: canViewStatistics(user.role)
-        ? 'Здесь можно перейти к заказам, статистике и клиентам. Доступные разделы зависят от вашей роли.'
-        : 'Здесь можно перейти к заказам и клиентам. Доступные разделы зависят от вашей роли.',
+      description:
+        'Здесь можно перейти к заказам и клиентам. Доступные разделы зависят от вашей роли.',
       target: target('main-navigation'),
       placement: 'bottom',
     },
@@ -98,16 +93,6 @@ function createSteps(user: User): TourProps['steps'] {
       placement: 'top',
     },
   );
-
-  if (canViewStatistics(user.role)) {
-    steps.push({
-      title: 'Статистика',
-      description:
-        'В статистике собраны показатели по заказам, оплатам, остаткам, салонам и сотрудникам.',
-      target: target('statistics-link'),
-      placement: 'bottom',
-    });
-  }
 
   steps.push({
     title: 'Клиенты',
@@ -236,11 +221,7 @@ export function ProductOnboarding({
         </Typography.Paragraph>
         <ul className="onboarding-welcome-list">
           <li>где искать и редактировать заказы;</li>
-          <li>
-            {canViewStatistics(user.role)
-              ? 'как работать с клиентами и статистикой;'
-              : 'как работать с клиентами;'}
-          </li>
+          <li>как работать с клиентами;</li>
           {canCreateOrder(user.role) && <li>как начать создание заказа.</li>}
         </ul>
       </Modal>

@@ -9,7 +9,6 @@ import { OrdersModule } from './modules/orders/orders.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { ShowroomsModule } from './modules/showrooms/showrooms.module';
-import { StatisticsModule } from './modules/statistics/statistics.module';
 import { AttachmentsModule } from './modules/attachments/attachments.module';
 import { BlacklistModule } from './modules/blacklist/blacklist.module';
 
@@ -24,7 +23,6 @@ import { BlacklistModule } from './modules/blacklist/blacklist.module';
     PaymentsModule,
     SettingsModule,
     ShowroomsModule,
-    StatisticsModule,
     AttachmentsModule,
     BlacklistModule,
   ],

@@ -35,7 +35,7 @@ test('first visit offers and completes role-aware onboarding', async ({
   await expect(
     page.getByText('Разделы системы', { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText('1 из 8', { exact: true })).toBeVisible();
+  await expect(page.getByText('1 из 7', { exact: true })).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Открыть разделы управления' }),
   ).toBeVisible();
@@ -49,7 +49,6 @@ test('first visit offers and completes role-aware onboarding', async ({
   for (const title of [
     'Поиск нужного заказа',
     'Работа с заказами',
-    'Статистика',
     'Клиенты',
     'Инструменты администратора',
     'Готово',
@@ -86,7 +85,6 @@ test('onboarding omits unavailable actions and can be restarted', async ({
     name: 'Добро пожаловать в «Промебель»',
   });
   await expect(welcome).not.toContainText('как начать создание заказа');
-  await expect(welcome).not.toContainText('статистикой');
   await welcome.getByRole('button', { name: 'Пропустить' }).click();
   await expect
     .poll(() => page.evaluate((key) => localStorage.getItem(key), progressKey))

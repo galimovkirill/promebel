@@ -124,9 +124,8 @@ For each affected change:
   individual and legal-entity customers, active showrooms, optional furniture,
   services, mattresses, installments, receipts and refunds. Add a new variant
   when a migration introduces a materially different business path.
-- Use dates relative to the Moscow calendar so recent-period statistics remain
-  useful. Keep identifiers and contract numbers deterministic so failures are
-  reproducible.
+- Use dates relative to the Moscow calendar. Keep identifiers and contract
+  numbers deterministic so failures are reproducible.
 - Do not create document or attachment metadata without matching physical
   files. When storage behavior changes, explicitly decide and document whether
   the reset should remove or create files under `storage/`; a database

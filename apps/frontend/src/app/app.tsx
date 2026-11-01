@@ -13,7 +13,7 @@ import { dataProvider } from '../api/data-provider';
 import { accessControlProvider, authProvider } from '../auth/providers';
 import { AppLayout } from './layout';
 import { queryClient } from '../api/query-client';
-import { canAdminister, canViewStatistics } from '../auth/permissions';
+import { canAdminister } from '../auth/permissions';
 
 dayjs.locale('ru');
 
@@ -45,11 +45,6 @@ const SettingsPage = lazy(() =>
 const ShowroomsPage = lazy(() =>
   import('../features/showrooms/showrooms-page').then((module) => ({
     default: module.ShowroomsPage,
-  })),
-);
-const StatisticsPage = lazy(() =>
-  import('../features/statistics/statistics-page').then((module) => ({
-    default: module.StatisticsPage,
   })),
 );
 const BlacklistPage = lazy(() =>
@@ -99,16 +94,6 @@ function AdminOnly({ children }: { children: ReactNode }) {
   );
 }
 
-function StatisticsOnly({ children }: { children: ReactNode }) {
-  const { data: user, isLoading } = useGetIdentity<User>();
-  if (isLoading || !user) return <Loading />;
-  return canViewStatistics(user.role) ? (
-    children
-  ) : (
-    <Navigate to="/orders" replace />
-  );
-}
-
 function RefineApp() {
   const notifications = useNotificationProvider();
   return (
@@ -137,11 +122,6 @@ function RefineApp() {
           meta: { label: 'Настройки фабрики' },
         },
         { name: 'showrooms', list: '/showrooms', meta: { label: 'Салоны' } },
-        {
-          name: 'statistics',
-          list: '/statistics',
-          meta: { label: 'Статистика' },
-        },
       ]}
       options={{
         syncWithLocation: true,
@@ -156,14 +136,6 @@ function RefineApp() {
           <Route element={<ProtectedRoute />}>
             <Route index element={<HomeRedirect />} />
             <Route path="/orders" element={<OrdersPage />} />
-            <Route
-              path="/statistics"
-              element={
-                <StatisticsOnly>
-                  <StatisticsPage />
-                </StatisticsOnly>
-              }
-            />
             <Route path="/clients" element={<ClientsPage />} />
             <Route
               path="/blacklist"

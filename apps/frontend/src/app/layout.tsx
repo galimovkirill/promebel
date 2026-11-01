@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import type { User } from '../api/types';
 import { ROLE_LABELS } from '../api/types';
-import { canAdminister, canViewStatistics } from '../auth/permissions';
+import { canAdminister } from '../auth/permissions';
 import { ProductOnboarding } from '../features/onboarding/product-onboarding';
 
 export function Brand() {
@@ -61,15 +61,6 @@ export function AppLayout() {
             <NavLink className="nav-link" to="/orders">
               Заказы
             </NavLink>
-            {canViewStatistics(user?.role) && (
-              <NavLink
-                className="nav-link"
-                to="/statistics"
-                data-onboarding="statistics-link"
-              >
-                Статистика
-              </NavLink>
-            )}
             <NavLink
               className="nav-link"
               to="/clients"

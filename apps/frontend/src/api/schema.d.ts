@@ -468,22 +468,6 @@ export interface paths {
         patch: operations["ShowroomsController_update"];
         trace?: never;
     };
-    "/api/v1/statistics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["StatisticsController_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/blacklist": {
         parameters: {
             query?: never;
@@ -1071,85 +1055,6 @@ export interface components {
             phoneNumber?: string | null;
             isActive?: boolean;
             version: number;
-        };
-        StatisticsPeriodDto: {
-            dateFrom: string | null;
-            dateTo: string | null;
-            previousDateFrom: string | null;
-            previousDateTo: string | null;
-            /** @enum {string} */
-            bucket: "day" | "week" | "month";
-        };
-        StatisticsOrdersDto: {
-            count: number;
-            totalAmount: string;
-            paidAmount: string;
-            balance: string;
-            averageAmount: string;
-            installmentShare: string;
-        };
-        StatisticsComparisonDto: {
-            orderCountPercent: string | null;
-            totalAmountPercent: string | null;
-            averageAmountPercent: string | null;
-            netReceiptsPercent: string | null;
-        };
-        StatisticsAmountGroupDto: {
-            key: string;
-            label: string;
-            amount: string;
-        };
-        StatisticsCashFlowDto: {
-            receipts: string;
-            refunds: string;
-            netReceipts: string;
-            byMethod: components["schemas"]["StatisticsAmountGroupDto"][];
-            byPurpose: components["schemas"]["StatisticsAmountGroupDto"][];
-            byRecipient: components["schemas"]["StatisticsAmountGroupDto"][];
-        };
-        StatisticsTrendPointDto: {
-            date: string;
-            orderAmount: string;
-            netReceipts: string;
-        };
-        StatisticsBreakdownRowDto: {
-            key: string;
-            label: string;
-            orderCount: number;
-            totalAmount: string;
-            paidAmount: string;
-            balance: string;
-            averageAmount: string;
-            share: string;
-        };
-        StatisticsOrderBalanceDto: {
-            id: string;
-            number: string;
-            customer: string;
-            showroom: string;
-            orderDate: string;
-            totalAmount: string;
-            paidAmount: string;
-            balance: string;
-        };
-        StatisticsFilterOptionDto: {
-            id: string;
-            label: string;
-        };
-        StatisticsFiltersDto: {
-            showrooms: components["schemas"]["StatisticsFilterOptionDto"][];
-            creators: components["schemas"]["StatisticsFilterOptionDto"][];
-        };
-        StatisticsDto: {
-            period: components["schemas"]["StatisticsPeriodDto"];
-            orders: components["schemas"]["StatisticsOrdersDto"];
-            comparison: components["schemas"]["StatisticsComparisonDto"];
-            cashFlow: components["schemas"]["StatisticsCashFlowDto"];
-            trend: components["schemas"]["StatisticsTrendPointDto"][];
-            byShowroom: components["schemas"]["StatisticsBreakdownRowDto"][];
-            byCreator: components["schemas"]["StatisticsBreakdownRowDto"][];
-            largestBalances: components["schemas"]["StatisticsOrderBalanceDto"][];
-            filters: components["schemas"]["StatisticsFiltersDto"];
         };
         BlacklistCreatorDto: {
             id: string;
@@ -2110,32 +2015,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShowroomDto"];
-                };
-            };
-        };
-    };
-    StatisticsController_get: {
-        parameters: {
-            query?: {
-                dateFrom?: string;
-                dateTo?: string;
-                showroomId?: string;
-                createdById?: string;
-                customerType?: "individual" | "legalEntity";
-                paymentScheme?: "regular" | "installment";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StatisticsDto"];
                 };
             };
         };
