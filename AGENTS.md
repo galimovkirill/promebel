@@ -16,7 +16,7 @@
 - Explain the specific proposed change and its effect on existing data before requesting approval. Apply only the approved scope.
 - A request to change the interface or API does not automatically authorize database changes. Do not apply migrations automatically during builds, deployment, or verification without approval for those changes.
 - Read-only inspection of the database and existing schema is allowed without additional approval.
-- Treat `apps/backend/src/scripts/demo-reset.ts` as a required consumer of the current schema. Every Prisma model, migration, required field, constraint, enum, role, relationship or database-backed business-rule change must review and, when needed, update its deletion order and generated demo records in the same change. A database change is not complete until the demo reset builds and its affected data paths have been verified as described in `docs/workflow.md`.
+- Treat `apps/backend/src/scripts/demo-reset.ts` as a required consumer of the current schema. Every Prisma model, migration, required field, constraint, enum, role, relationship or database-backed business-rule change must review and, when needed, update its deletion order and generated demo records in the same change. A database change is not complete until the demo reset builds and its affected data paths have been verified as described in `docs/workflow/database.md`.
 
 ## Access and language
 
@@ -38,11 +38,10 @@ Before changing code, tests or documentation, read the applicable guide below. F
 | Showrooms, showroom API/forms and related tests                   | [docs/showrooms.md](docs/showrooms.md)                           |
 | Factory settings                                                  | [docs/settings.md](docs/settings.md)                             |
 | Database schema, migrations and demo reset                        | [docs/database/README.md](docs/database/README.md)               |
-| Verification, scripts and deployment                              | [docs/workflow.md](docs/workflow.md)                             |
+| Verification, scripts and deployment                              | [docs/workflow.md](docs/workflow.md) router                      |
 
 ## Verification and deployment
 
-- Small, isolated UI changes: `make verify GREP="actual affected test names"`; passing focused checks and desktop/mobile visual review suffice. Run the full suite for shared infrastructure, authentication, permissions, routing or unclear wider impact, as defined in `docs/workflow.md`.
+- Select the smallest applicable verification and deployment guide through `docs/workflow.md`; do not load unrelated scope guides.
 - Database-dependent checks require explicit approval before running the corresponding Make target. Never persist `PROMEBEL_DATABASE_CHANGES_APPROVED` globally.
-- Inspect active app image tags and preserve the selected Docker dev/production mode and Compose overrides. In production, validate before `make deploy SCOPE=ui`; use app-only `--no-deps` deployment. Do not start databases or migrations implicitly.
 - Make precise edits. Batch independent reads/checks, keep generated artifacts and dependent steps sequential, avoid repeating successful unrelated checks, and report results concisely.

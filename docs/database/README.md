@@ -139,10 +139,10 @@ A migration is not considered fully verified until the updated reset compiles
 and successfully replaces an already populated database after all committed
 migrations have been applied on a dedicated disposable stack or test stand.
 Follow the exact checks and approval boundary in
-[the workflow guide](../workflow.md#demo-reset-maintenance-and-verification).
+[the database workflow](../workflow/database.md#demo-reset-maintenance-and-verification).
 
 ## Verification
 
 `make verify SCOPE=local` applies this SQL document and the Prisma migration to separate disposable PostgreSQL databases, then verifies authentication and role boundaries against the migrated database. The verifier removes its temporary database cluster afterward. See the root [README](../../README.md) for setup and test instructions.
 
-For UI-only verification use `make verify`; database-dependent verification and maintenance require explicit user approval before running the Make target. See [the scoped workflow](../workflow.md).
+For UI-only verification use `make verify`; database-dependent verification and maintenance require explicit user approval before running the Make target. See [the database workflow](../workflow/database.md).

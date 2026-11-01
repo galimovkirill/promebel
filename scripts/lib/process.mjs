@@ -4,13 +4,25 @@ import { fileURLToPath } from 'node:url';
 export const root = fileURLToPath(new URL('../../', import.meta.url));
 
 export function run(command, args, options = {}) {
+  const {
+    capture = false,
+    label = [command, ...args].join(' '),
+    ...spawnOptions
+  } = options;
   return new Promise((resolve, reject) => {
+    const startedAt = performance.now();
+    const stdout = [];
+    const stderr = [];
     const child = spawn(command, args, {
       cwd: root,
-      stdio: 'inherit',
       detached: process.platform !== 'win32',
-      ...options,
+      ...spawnOptions,
+      stdio: capture ? ['inherit', 'pipe', 'pipe'] : 'inherit',
     });
+    if (capture) {
+      child.stdout.on('data', (chunk) => stdout.push(chunk));
+      child.stderr.on('data', (chunk) => stderr.push(chunk));
+    }
     const interrupt = (signal) => {
       try {
         if (process.platform === 'win32') child.kill(signal);
@@ -33,8 +45,24 @@ export function run(command, args, options = {}) {
     });
     child.on('exit', (code, signal) => {
       cleanup();
-      if (code === 0) resolve();
-      else reject(new Error(`${command} failed (${signal ?? code}).`));
+      const durationMs = Math.round(performance.now() - startedAt);
+      const result = {
+        stdout: Buffer.concat(stdout).toString('utf8'),
+        stderr: Buffer.concat(stderr).toString('utf8'),
+        durationMs,
+      };
+      if (code === 0) {
+        if (capture)
+          console.log(`PASS: ${label} (${(durationMs / 1000).toFixed(1)}s)`);
+        resolve(result);
+      } else {
+        if (capture) {
+          console.error(`FAIL: ${label}`);
+          if (result.stdout) process.stderr.write(result.stdout);
+          if (result.stderr) process.stderr.write(result.stderr);
+        }
+        reject(new Error(`${command} failed (${signal ?? code}).`));
+      }
     });
   });
 }

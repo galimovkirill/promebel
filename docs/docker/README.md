@@ -2,7 +2,7 @@
 
 ## Start the CRM
 
-Database setup, full-stack operations and real-database verification require explicit user approval under [AGENTS.md](../../AGENTS.md). Run the corresponding Make target only after approval. For UI-only changes, use `make verify` and `make deploy SCOPE=ui`; see [the scoped workflow](../workflow.md).
+Database setup, full-stack operations and real-database verification require explicit user approval under [AGENTS.md](../../AGENTS.md). Run the corresponding Make target only after approval. For UI-only changes, use `make verify` and `make deploy SCOPE=ui`; see [the deployment workflow](../workflow/deployment.md).
 
 The root `compose.yaml` builds and runs the complete application. Install Docker with Compose v2, then generate configuration once:
 
@@ -51,7 +51,7 @@ are invalidated by the reset.
 The reset script must be updated together with future schema migrations and
 database-backed business-rule changes. See the mandatory
 [maintenance contract](../database/README.md#demo-reset-maintenance-contract)
-and [verification workflow](../workflow.md#demo-reset-maintenance-and-verification).
+and [verification workflow](../workflow/database.md#demo-reset-maintenance-and-verification).
 
 ## Services and safeguards
 

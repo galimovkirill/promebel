@@ -9,7 +9,7 @@ Treat invocation as a request to follow the database workflow, never as approval
 
 ## Before database-related edits
 
-1. Read `docs/database/README.md`, the database section of `docs/workflow.md`, the current Prisma schema and affected migrations. Read only the relevant feature guide in addition.
+1. Read `docs/database/README.md`, `docs/workflow/database.md`, the current Prisma schema and affected migrations. Read only the relevant feature guide in addition.
 2. Inspect `apps/backend/src/scripts/demo-reset.ts` as a required schema consumer.
 3. Describe the proposed models, fields, indexes, constraints, relationships, configuration or data changes precisely.
 4. Explain effects on existing rows: preservation, backfill or transformation, defaults/nullability, locking or rollout concerns, and any intentional data loss.

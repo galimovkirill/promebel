@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { root } from '../../scripts/lib/process.mjs';
+import { root, run } from '../../scripts/lib/process.mjs';
 
 const env = { ...process.env };
 delete env.PROMEBEL_DATABASE_CHANGES_APPROVED;
@@ -21,6 +21,56 @@ const execute = (script, args = []) =>
     env,
     encoding: 'utf8',
   });
+
+test('captured process output stays available without streaming on success', async () => {
+  const originalLog = console.log;
+  const messages = [];
+  console.log = (message) => messages.push(message);
+  try {
+    const result = await run(
+      process.execPath,
+      ['-e', 'console.log("verbose child output")'],
+      { capture: true, label: 'quiet child' },
+    );
+    assert.equal(result.stdout, 'verbose child output\n');
+    assert.equal(result.stderr, '');
+    assert.match(messages.join('\n'), /^PASS: quiet child \([\d.]+s\)$/);
+    assert.doesNotMatch(messages.join('\n'), /verbose child output/);
+  } finally {
+    console.log = originalLog;
+  }
+});
+
+test('captured process output is printed when the child fails', async () => {
+  const originalError = console.error;
+  const originalWrite = process.stderr.write;
+  const messages = [];
+  console.error = (message) => messages.push(String(message));
+  process.stderr.write = (chunk) => {
+    messages.push(String(chunk));
+    return true;
+  };
+  try {
+    await assert.rejects(
+      run(
+        process.execPath,
+        [
+          '-e',
+          'console.log("child stdout"); console.error("child stderr"); process.exit(2)',
+        ],
+        { capture: true, label: 'failing child' },
+      ),
+      /failed \(2\)/,
+    );
+    assert.match(messages.join('\n'), /FAIL: failing child/);
+    assert.match(messages.join('\n'), /child stdout/);
+    assert.match(messages.join('\n'), /child stderr/);
+  } finally {
+    console.error = originalError;
+    process.stderr.write = originalWrite;
+  }
+});
+
 test('Docker, deployment and database entry points belong to the Makefile', () => {
   const scripts = JSON.parse(
     readFileSync(join(root, 'package.json'), 'utf8'),
