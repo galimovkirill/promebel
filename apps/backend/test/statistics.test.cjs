@@ -36,7 +36,6 @@ test('statistics is restricted by role, scopes designers and reconciles totals',
   }));
   const order = {
     id: '10000000-0000-4000-8000-000000000001',
-    number: 'НШ2801',
     orderDate: new Date('2026-10-09T00:00:00Z'),
     showroom: {
       id: '20000000-0000-4000-8000-000000000001',
@@ -58,6 +57,8 @@ test('statistics is restricted by role, scopes designers and reconciles totals',
     },
     contracts: [
       {
+        kind: 'furniture',
+        number: 'НШ2801',
         totalAmount: new Prisma.Decimal('100000.10'),
         paymentScheme: 'installment',
         payments: [
@@ -66,6 +67,8 @@ test('statistics is restricted by role, scopes designers and reconciles totals',
         ],
       },
       {
+        kind: 'services',
+        number: 'НШ2801/У',
         totalAmount: new Prisma.Decimal('5000.20'),
         paymentScheme: 'regular',
         payments: [],
@@ -203,6 +206,7 @@ test('statistics is restricted by role, scopes designers and reconciles totals',
       assert.equal(result.body.cashFlow.byMethod[0].amount, '50000.04');
       assert.equal(result.body.cashFlow.byPurpose[0].label, 'Предоплата');
       assert.equal(result.body.cashFlow.byRecipient[0].label, 'Сотрудник 1');
+      assert.equal(result.body.largestBalances[0].number, 'НШ2801');
       assert.equal(result.body.largestBalances[0].customer, 'Иванова Анна');
       assert.equal(result.body.trend.length, 21);
     }
