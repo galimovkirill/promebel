@@ -627,11 +627,12 @@ test('order totals expose contract breakdown and record contract payments', asyn
       exact: true,
     })
     .click();
+  const ordersTable = page.locator('.table-card > .ant-table-wrapper');
   await expect(
-    page.getByRole('columnheader', { name: 'Стоимость' }),
+    ordersTable.getByRole('columnheader', { name: 'Стоимость' }),
   ).toBeVisible();
   await expect(
-    page.getByRole('columnheader', { name: 'Оплачено' }),
+    ordersTable.getByRole('columnheader', { name: 'Оплачено' }).first(),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: /0,00/ })).toHaveCount(0);
   await page
@@ -690,7 +691,7 @@ test('order totals expose contract breakdown and record contract payments', asyn
     method: 'POST',
     path: `/api/v1/contracts/${fixtureOrder.contracts[0].id}/payments`,
     body: {
-      amount: '1000',
+      amount: fixtureOrder.contracts[0].requiredPrepayment,
       method: 'QR-код',
       purpose: 'Предоплата',
       recordedById: '2',
@@ -2089,7 +2090,7 @@ test('editing preserves values on errors and refreshes the computed total', asyn
     page.getByText('Заказ обновлён.', { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole('cell', { name: 'НШ2802', exact: true }),
+    page.getByRole('cell', { name: 'НШ2802/Р', exact: true }),
   ).toBeVisible();
   expect(api.mutations[0].body).toMatchObject({
     version: 0,
@@ -2241,7 +2242,7 @@ test('list failures show Russian recovery actions', async ({ page, api }) => {
   await alert.getByRole('button', { name: 'Повторить', exact: true }).click();
   await expect(
     page.getByRole('cell', {
-      name: fixtureOrder.number,
+      name: `${fixtureOrder.number}/Р`,
       exact: true,
     }),
   ).toBeVisible();
@@ -2307,13 +2308,22 @@ test('order date and production days remain editable and lifting is separate fro
   const row = page
     .getByRole('row')
     .filter({ has: page.getByRole('cell', { name: 'НШ3001', exact: true }) });
-  await expect(row).toContainText('01.09.2026');
   await expect(row).toContainText(
     new Intl.NumberFormat('ru-RU', {
       style: 'currency',
       currency: 'RUB',
     }).format(508000.25),
   );
+  await row
+    .getByRole('button', {
+      name: 'Показать подробности заказа НШ3001',
+      exact: true,
+    })
+    .click();
+  const details = page.getByLabel('Подробная информация о заказе НШ3001');
+  await expect(details).toContainText('01.09.2026');
+  await expect(details).toContainText('Подъём');
+  await expect(details).toContainText('5 000,25 ₽');
   await row
     .getByRole('button', { name: 'Редактировать заказ НШ3001', exact: true })
     .click();

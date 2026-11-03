@@ -1738,6 +1738,57 @@
           "blacklist"
         ]
       }
+    },
+    "/api/v1/statistics/me": {
+      "get": {
+        "operationId": "StatisticsController_mine",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyStatisticsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid statistics period."
+          },
+          "403": {
+            "description": "Available only to designers."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "statistics"
+        ]
+      }
     }
   },
   "info": {
@@ -3918,6 +3969,92 @@
           "middleName",
           "phoneNumber",
           "reason"
+        ]
+      },
+      "StatisticsPeriodDto": {
+        "type": "object",
+        "properties": {
+          "dateFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "dateTo": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "dateFrom",
+          "dateTo"
+        ]
+      },
+      "StatisticsSummaryDto": {
+        "type": "object",
+        "properties": {
+          "orderCount": {
+            "type": "number"
+          },
+          "salesAmount": {
+            "type": "string"
+          },
+          "averageOrderAmount": {
+            "type": "string"
+          },
+          "productAmount": {
+            "type": "string"
+          },
+          "serviceAmount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderCount",
+          "salesAmount",
+          "averageOrderAmount",
+          "productAmount",
+          "serviceAmount"
+        ]
+      },
+      "DailyStatisticsDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "orderCount": {
+            "type": "number"
+          },
+          "salesAmount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "orderCount",
+          "salesAmount"
+        ]
+      },
+      "MyStatisticsDto": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/StatisticsPeriodDto"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/StatisticsSummaryDto"
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyStatisticsDto"
+            }
+          }
+        },
+        "required": [
+          "period",
+          "summary",
+          "daily"
         ]
       }
     }

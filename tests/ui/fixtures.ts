@@ -6,6 +6,7 @@ import type {
   FactorySettings,
   Order,
   OrderAttachment,
+  MyStatistics,
   Role,
   Showroom,
   User,
@@ -224,6 +225,25 @@ export class MockCrm {
   identityReads = 0;
   orderReads = 0;
   orderQueries: string[] = [];
+  statisticsQueries: string[] = [];
+  statistics: MyStatistics = {
+    period: { dateFrom: '2026-10-01', dateTo: '2026-10-31' },
+    summary: {
+      orderCount: 3,
+      salesAmount: '356251.74',
+      averageOrderAmount: '118750.58',
+      productAmount: '340000.50',
+      serviceAmount: '16251.24',
+    },
+    daily: Array.from({ length: 31 }, (_, index) => {
+      const date = `2026-10-${String(index + 1).padStart(2, '0')}`;
+      if (date === '2026-10-09')
+        return { date, orderCount: 1, salesAmount: '131251.74' };
+      if (date === '2026-10-18')
+        return { date, orderCount: 2, salesAmount: '225000.00' };
+      return { date, orderCount: 0, salesAmount: '0.00' };
+    }),
+  };
   users: User[] = [];
   orders: Order[] = [structuredClone(fixtureOrder)];
   customers: Customer[] = [structuredClone(fixtureCustomer)];
@@ -446,6 +466,15 @@ export const test = base.extend<{ api: MockCrm }>({
             }
             if (path === '/api/v1/auth/csrf')
               return route.fulfill({ json: { csrfToken: 'fixture-token' } });
+            if (path === '/api/v1/statistics/me') {
+              if (api.role !== 'designer')
+                return route.fulfill({
+                  status: 403,
+                  json: { message: 'You do not have access to this resource.' },
+                });
+              api.statisticsQueries.push(searchParams.toString());
+              return route.fulfill({ json: api.statistics });
+            }
             if (path === '/api/v1/blacklist/order-options') {
               if (api.role !== 'admin')
                 return route.fulfill({

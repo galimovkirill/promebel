@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import type { User } from '../api/types';
 import { ROLE_LABELS } from '../api/types';
-import { canAdminister } from '../auth/permissions';
+import { canAdminister, canViewMyStatistics } from '../auth/permissions';
 import { ProductOnboarding } from '../features/onboarding/product-onboarding';
 
 export function Brand() {
@@ -68,6 +68,11 @@ export function AppLayout() {
             >
               Клиенты
             </NavLink>
+            {canViewMyStatistics(user?.role) && (
+              <NavLink className="nav-link" to="/my-statistics">
+                Моя статистика
+              </NavLink>
+            )}
             {canAdminister(user?.role) && (
               <Popover
                 content={

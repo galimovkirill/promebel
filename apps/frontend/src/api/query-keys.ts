@@ -23,6 +23,8 @@ export const queryKeys = {
   orderAttachments: (orderId?: string) =>
     ['order-attachments', orderId] as const,
   paymentRecipients: ['payment-recipients'] as const,
+  myStatistics: (dateFrom: string, dateTo: string) =>
+    ['statistics', 'me', dateFrom, dateTo] as const,
   blacklist: {
     all: ['blacklist'] as const,
     orderOptions: ['blacklist', 'order-options'] as const,

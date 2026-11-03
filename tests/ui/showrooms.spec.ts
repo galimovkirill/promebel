@@ -93,7 +93,10 @@ for (const role of [
   });
 }
 
-test('order stores the selected showroom', async ({ page, api }, info) => {
+test('order stores the selected showroom in its details', async ({
+  page,
+  api,
+}, info) => {
   api.allowMutations = true;
   await page.goto('/orders');
   await page
@@ -111,25 +114,20 @@ test('order stores the selected showroom', async ({ page, api }, info) => {
   await page.getByRole('button', { name: 'Сохранить изменения' }).click();
   await expect(page.getByText('Заказ обновлён.')).toBeVisible();
   expect(api.mutations.at(-1)?.body?.showroomId).toBe(fixtureShowroom.id);
-  const showroomCell = page.getByRole('cell', {
-    name: fixtureShowroom.code,
-  });
-  await expect(showroomCell).toBeVisible();
-  await showroomCell.hover();
-  const showroomTooltip = page.getByRole('tooltip');
-  await expect(
-    showroomTooltip.getByText(fixtureShowroom.name, { exact: true }),
-  ).toBeVisible();
-  await expect(
-    showroomTooltip.getByText(fixtureShowroom.address!, { exact: true }),
-  ).toBeVisible();
-  if (info.project.name === 'mobile') {
-    await showroomCell.evaluate((element) =>
-      element.scrollIntoView({ block: 'nearest', inline: 'center' }),
-    );
-  }
+  await page
+    .getByRole('button', {
+      name: `Показать подробности заказа ${api.orders[0].number}`,
+      exact: true,
+    })
+    .click();
+  const details = page.getByLabel(
+    `Подробная информация о заказе ${api.orders[0].number}`,
+  );
+  await expect(details).toContainText(
+    `${fixtureShowroom.name} (${fixtureShowroom.code})`,
+  );
   await page.screenshot({
-    path: info.outputPath('order-showroom-column.png'),
+    path: info.outputPath('order-showroom-details.png'),
     fullPage: true,
     animations: 'disabled',
   });

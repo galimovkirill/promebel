@@ -41,6 +41,7 @@ export type BlacklistEntry = components['schemas']['BlacklistEntryDto'];
 export type BlacklistEntryList = components['schemas']['BlacklistEntryListDto'];
 export type BlacklistOrderOptions =
   components['schemas']['BlacklistOrderOptionsDto'];
+export type MyStatistics = components['schemas']['MyStatisticsDto'];
 export type CreateBlacklistEntry =
   components['schemas']['CreateBlacklistEntryDto'];
 export type UpdateBlacklistEntry =

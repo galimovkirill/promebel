@@ -516,6 +516,22 @@ export interface paths {
         patch: operations["BlacklistController_update"];
         trace?: never;
     };
+    "/api/v1/statistics/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StatisticsController_mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1103,6 +1119,30 @@ export interface components {
             middleName: string | null;
             phoneNumber: string | null;
             reason: string;
+        };
+        StatisticsPeriodDto: {
+            /** Format: date */
+            dateFrom: string;
+            /** Format: date */
+            dateTo: string;
+        };
+        StatisticsSummaryDto: {
+            orderCount: number;
+            salesAmount: string;
+            averageOrderAmount: string;
+            productAmount: string;
+            serviceAmount: string;
+        };
+        DailyStatisticsDto: {
+            /** Format: date */
+            date: string;
+            orderCount: number;
+            salesAmount: string;
+        };
+        MyStatisticsDto: {
+            period: components["schemas"]["StatisticsPeriodDto"];
+            summary: components["schemas"]["StatisticsSummaryDto"];
+            daily: components["schemas"]["DailyStatisticsDto"][];
         };
     };
     responses: never;
@@ -2139,6 +2179,42 @@ export interface operations {
             };
             /** @description Blacklist entry not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StatisticsController_mine: {
+        parameters: {
+            query?: {
+                dateFrom?: string;
+                dateTo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyStatisticsDto"];
+                };
+            };
+            /** @description Invalid statistics period. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Available only to designers. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
