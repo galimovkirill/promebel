@@ -12,6 +12,7 @@ import {
 import { memo, useState } from 'react';
 import { ELEVATOR_LABELS, type Contract, type Order } from '../../api/types';
 import { ActionIcon } from '../../components/action-icon';
+import { formatPhoneNumber } from '../../components/phone-input';
 import {
   PAGE_SIZE_OPTIONS,
   russianPaginationItemRender,
@@ -68,6 +69,14 @@ function totalWithoutLifting(order: Order) {
   return total === null || lifting === null
     ? order.totalCost
     : formatKopecks(total - lifting);
+}
+
+function remainingAmount(order: Order) {
+  const total = moneyToKopecks(order.totalCost);
+  const paid = moneyToKopecks(order.paidAmount);
+  return total === null || paid === null
+    ? order.balance
+    : formatKopecks(total - paid);
 }
 
 const installmentStatusLabels = {
@@ -350,7 +359,7 @@ export const OrdersTable = memo(function OrdersTable({
         rowKey="id"
         dataSource={orders}
         loading={loading}
-        scroll={{ x: 960 }}
+        scroll={{ x: 1174 }}
         locale={{
           emptyText: loadFailed
             ? 'Заказы недоступны'
@@ -396,8 +405,9 @@ export const OrdersTable = memo(function OrdersTable({
         }}
       >
         <Table.Column<Order>
-          title="Базовый номер договора"
+          title="Номер договора"
           dataIndex="number"
+          width={180}
           render={(value: string, order) => (
             <Typography.Text strong>
               {value}
@@ -409,7 +419,7 @@ export const OrdersTable = memo(function OrdersTable({
           title="Стоимость"
           dataIndex="totalCost"
           align="right"
-          width={180}
+          width={140}
           render={(value: string, order) => (
             <Tooltip
               title={
@@ -433,7 +443,7 @@ export const OrdersTable = memo(function OrdersTable({
           title="Оплачено"
           dataIndex="paidAmount"
           align="right"
-          width={180}
+          width={140}
           render={(value: string) => (
             <Typography.Text>
               {rubleFormatter.format(Number(value))}
@@ -441,10 +451,27 @@ export const OrdersTable = memo(function OrdersTable({
           )}
         />
         <Table.Column<Order>
+          title="Остаток"
+          key="balance"
+          align="right"
+          width={140}
+          render={(_, order) => (
+            <Typography.Text>{money(remainingAmount(order))}</Typography.Text>
+          )}
+        />
+        <Table.Column<Order>
           title="Дизайнер"
           dataIndex={['createdBy', 'name']}
-          width={200}
+          width={180}
           render={(value: string) => shortEmployeeName(value)}
+        />
+        <Table.Column<Order>
+          title="Телефон клиента"
+          dataIndex={['customer', 'phoneNumber']}
+          width={170}
+          render={(value: string | null | undefined) =>
+            formatPhoneNumber(value) || '—'
+          }
         />
         <Table.Column<Order>
           title="Действия"

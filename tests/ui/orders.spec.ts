@@ -64,17 +64,36 @@ test('orders page marks installment order numbers and loads data once', async ({
     page.getByRole('columnheader', { name: 'Дизайнер', exact: true }),
   ).toBeVisible();
   await expect(
+    page.getByRole('columnheader', { name: 'Номер договора', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('columnheader', { name: 'Остаток', exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('columnheader', { name: 'Телефон клиента', exact: true }),
+  ).toBeVisible();
+  await expect(
     page.getByRole('columnheader', { name: 'Дата оформления', exact: true }),
   ).toHaveCount(0);
   expect(
-    (await page.getByRole('columnheader').allTextContents()).slice(-2),
-  ).toEqual(['Дизайнер', 'Действия']);
+    (await page.getByRole('columnheader').allTextContents()).slice(-3),
+  ).toEqual(['Дизайнер', 'Телефон клиента', 'Действия']);
   await expect(
     page.getByRole('columnheader', { name: 'Салон', exact: true }),
   ).toHaveCount(0);
   await expect(
     page.getByText('Администратор А.', { exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByText('+7 (999) 123-45-67', { exact: true }),
+  ).toBeVisible();
+  const tableRow = page.getByRole('row').filter({
+    has: page.getByRole('cell', {
+      name: `${fixtureOrder.number}/Р`,
+      exact: true,
+    }),
+  });
+  await expect(tableRow).toContainText('134 251,74 ₽');
   const detailsButton = page.getByRole('button', {
     name: `Показать подробности заказа ${fixtureOrder.number}`,
     exact: true,
