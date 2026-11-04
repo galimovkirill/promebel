@@ -12,8 +12,8 @@ orders remain `NULL`. A new or changed assignment must reference an active
 showroom. Archiving a showroom does not rewrite historical orders, and the
 foreign key restricts physical deletion while orders reference it.
 
-All authenticated employees may list showrooms and use them in orders. Only an
-administrator may open `/showrooms`, create showrooms, edit their details,
+All authenticated employees may open `/showrooms`, list showrooms and use them
+in orders. Only an administrator may create showrooms, edit their details,
 archive them or reactivate them. These permissions are enforced by both the API
 and the interface.
 

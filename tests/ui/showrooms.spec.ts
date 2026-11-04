@@ -53,6 +53,12 @@ test('admin creates, edits and archives showrooms', async ({
     .click();
   await expect(page.getByText('Салон архивирован.')).toBeVisible();
   await expect(page.getByText('В архиве')).toBeVisible();
+  await page
+    .getByRole('button', {
+      name: 'Вернуть в работу салон Салон на Ленинском проспекте',
+    })
+    .click();
+  await expect(page.getByText('Салон возвращён в работу.')).toBeVisible();
   await expect
     .poll(() =>
       page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -69,12 +75,33 @@ for (const role of ['designer'] as const) {
   test(`showroom management is admin-only for ${role}`, async ({
     page,
     api,
-  }) => {
+  }, info) => {
     api.role = role;
     api.allowMutations = true;
     await page.goto('/showrooms');
-    await expect(page).toHaveURL(/\/orders$/);
-    await expect(page.getByRole('link', { name: 'Салоны' })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/showrooms$/);
+    await expect(page.getByRole('heading', { name: 'Салоны' })).toBeVisible();
+    await expect(page.getByText(fixtureShowroom.name)).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Создать салон' }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('columnheader', { name: 'Действия' }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('button', {
+        name: /Редактировать салон|Архивировать салон|Вернуть в работу салон/,
+      }),
+    ).toHaveCount(0);
+    await page.goto('/orders');
+    await page.getByRole('link', { name: 'Салоны', exact: true }).click();
+    await expect(page).toHaveURL(/\/showrooms$/);
+    await expect(page.getByText(fixtureShowroom.name)).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath('showrooms-read-only.png'),
+      fullPage: true,
+      animations: 'disabled',
+    });
     const responses = await page.evaluate(async () => {
       const list = await fetch('/api/v1/showrooms?page=1&pageSize=100');
       const create = await fetch('/api/v1/showrooms', {
@@ -82,9 +109,17 @@ for (const role of ['designer'] as const) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code: 'TEST', name: 'Тестовый салон' }),
       });
-      return { list: list.status, create: create.status };
+      const edit = await fetch(
+        '/api/v1/showrooms/10000000-0000-4000-8000-000000000001',
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ version: 0, name: 'Недоступное изменение' }),
+        },
+      );
+      return { list: list.status, create: create.status, edit: edit.status };
     });
-    expect(responses).toEqual({ list: 200, create: 403 });
+    expect(responses).toEqual({ list: 200, create: 403, edit: 403 });
   });
 }
 

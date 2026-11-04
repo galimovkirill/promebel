@@ -1,4 +1,9 @@
-import { useCreate, useTable, useUpdate } from '@refinedev/core';
+import {
+  useCreate,
+  useGetIdentity,
+  useTable,
+  useUpdate,
+} from '@refinedev/core';
 import type { HttpError } from '@refinedev/core';
 import {
   Alert,
@@ -14,7 +19,13 @@ import {
   Typography,
 } from 'antd';
 import { useState } from 'react';
-import type { CreateShowroom, Showroom, UpdateShowroom } from '../../api/types';
+import type {
+  CreateShowroom,
+  Showroom,
+  UpdateShowroom,
+  User,
+} from '../../api/types';
+import { canAdminister } from '../../auth/permissions';
 import { ActionIcon } from '../../components/action-icon';
 import { formatPhoneNumber, PhoneInput } from '../../components/phone-input';
 import {
@@ -26,6 +37,8 @@ import { UI_LOCALE } from '../../config/locale';
 type ShowroomForm = CreateShowroom;
 
 export function ShowroomsPage() {
+  const { data: user } = useGetIdentity<User>();
+  const canManage = canAdminister(user?.role);
   const {
     tableQuery,
     result,
@@ -63,12 +76,14 @@ export function ShowroomsPage() {
     form.resetFields();
   };
   const openCreate = () => {
+    if (!canManage) return;
     setEditing(undefined);
     setError(undefined);
     form.resetFields();
     setOpen(true);
   };
   const openEdit = (showroom: Showroom) => {
+    if (!canManage) return;
     setEditing(showroom);
     setError(undefined);
     form.setFieldsValue({
@@ -80,6 +95,7 @@ export function ShowroomsPage() {
     setOpen(true);
   };
   const submit = (values: ShowroomForm) => {
+    if (!canManage) return;
     setError(undefined);
     const normalized = {
       ...values,
@@ -122,6 +138,7 @@ export function ShowroomsPage() {
     }
   };
   const setActive = (showroom: Showroom, isActive: boolean) => {
+    if (!canManage) return;
     update(
       {
         resource: 'showrooms',
@@ -152,9 +169,11 @@ export function ShowroomsPage() {
             Места оформления заказов клиентов.
           </Typography.Paragraph>
         </div>
-        <Button type="primary" size="large" onClick={openCreate}>
-          Создать салон
-        </Button>
+        {canManage && (
+          <Button type="primary" size="large" onClick={openCreate}>
+            Создать салон
+          </Button>
+        )}
       </div>
       {tableQuery.isError && (
         <Alert
@@ -184,7 +203,9 @@ export function ShowroomsPage() {
           locale={{
             emptyText: tableQuery.isError
               ? 'Салоны недоступны'
-              : 'Салонов пока нет. Создайте первый салон.',
+              : canManage
+                ? 'Салонов пока нет. Создайте первый салон.'
+                : 'Салонов пока нет.',
           }}
           pagination={{
             current: currentPage,
@@ -225,37 +246,39 @@ export function ShowroomsPage() {
               </Tag>
             )}
           />
-          <Table.Column<Showroom>
-            title="Действия"
-            key="actions"
-            width={130}
-            fixed="right"
-            render={(_, showroom) => (
-              <Space size={4}>
-                <Tooltip title="Редактировать салон">
+          {canManage && (
+            <Table.Column<Showroom>
+              title="Действия"
+              key="actions"
+              width={130}
+              fixed="right"
+              render={(_, showroom) => (
+                <Space size={4}>
+                  <Tooltip title="Редактировать салон">
+                    <Button
+                      size="small"
+                      icon={<ActionIcon action="edit" />}
+                      aria-label={`Редактировать салон ${showroom.name}`}
+                      onClick={() => openEdit(showroom)}
+                    />
+                  </Tooltip>
                   <Button
                     size="small"
-                    icon={<ActionIcon action="edit" />}
-                    aria-label={`Редактировать салон ${showroom.name}`}
-                    onClick={() => openEdit(showroom)}
-                  />
-                </Tooltip>
-                <Button
-                  size="small"
-                  disabled={updateMutation.isPending}
-                  onClick={() => setActive(showroom, !showroom.isActive)}
-                  aria-label={`${showroom.isActive ? 'Архивировать' : 'Вернуть в работу'} салон ${showroom.name}`}
-                >
-                  {showroom.isActive ? 'Архив' : 'Вернуть'}
-                </Button>
-              </Space>
-            )}
-          />
+                    disabled={updateMutation.isPending}
+                    onClick={() => setActive(showroom, !showroom.isActive)}
+                    aria-label={`${showroom.isActive ? 'Архивировать' : 'Вернуть в работу'} салон ${showroom.name}`}
+                  >
+                    {showroom.isActive ? 'Архив' : 'Вернуть'}
+                  </Button>
+                </Space>
+              )}
+            />
+          )}
         </Table>
       </div>
       <Drawer
         title={editing ? 'Редактировать салон' : 'Создать салон'}
-        open={open}
+        open={canManage && open}
         onClose={close}
         width={480}
         closeIcon={<span aria-label="Закрыть">×</span>}

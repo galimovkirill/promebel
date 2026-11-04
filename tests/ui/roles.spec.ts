@@ -18,7 +18,6 @@ test('admin sections are grouped in the management menu', async ({
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('link')).toHaveText([
     'Пользователи',
-    'Салоны',
     'Чёрный список',
     'Настройки фабрики',
   ]);

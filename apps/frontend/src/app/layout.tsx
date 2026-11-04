@@ -36,12 +36,9 @@ export function AppLayout() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [adminMenuOpen, setAdminMenuOpen] = useState(false);
   const shortName = user ? userShortName(user) : '';
-  const adminSectionActive = [
-    '/users',
-    '/showrooms',
-    '/blacklist',
-    '/app-settings',
-  ].includes(location.pathname);
+  const adminSectionActive = ['/users', '/blacklist', '/app-settings'].includes(
+    location.pathname,
+  );
 
   const logoutUser = () => {
     setUserMenuOpen(false);
@@ -68,6 +65,9 @@ export function AppLayout() {
             >
               Клиенты
             </NavLink>
+            <NavLink className="nav-link" to="/showrooms">
+              Салоны
+            </NavLink>
             {canViewMyStatistics(user?.role) && (
               <NavLink className="nav-link" to="/my-statistics">
                 Моя статистика
@@ -86,13 +86,6 @@ export function AppLayout() {
                       onClick={() => setAdminMenuOpen(false)}
                     >
                       Пользователи
-                    </NavLink>
-                    <NavLink
-                      className="admin-menu-link"
-                      to="/showrooms"
-                      onClick={() => setAdminMenuOpen(false)}
-                    >
-                      Салоны
                     </NavLink>
                     <NavLink
                       className="admin-menu-link"

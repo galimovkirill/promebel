@@ -181,14 +181,7 @@ function RefineApp() {
                 </AdminOnly>
               }
             />
-            <Route
-              path="/showrooms"
-              element={
-                <AdminOnly>
-                  <ShowroomsPage />
-                </AdminOnly>
-              }
-            />
+            <Route path="/showrooms" element={<ShowroomsPage />} />
             <Route
               path="/app-settings"
               element={
