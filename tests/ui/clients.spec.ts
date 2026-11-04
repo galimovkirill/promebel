@@ -476,7 +476,7 @@ test('client creation shares validation, recovers from failure and refreshes ord
     exact: true,
   });
   await order
-    .getByRole('combobox', { name: 'Заказчик', exact: true })
+    .getByRole('combobox', { name: 'Покупатель', exact: true })
     .fill('Абрамов');
   await page
     .locator('.ant-select-dropdown:visible')

@@ -185,7 +185,7 @@ test('existing-customer mode searches that customer orders', async ({
   await page.goto('/blacklist');
   await page.getByRole('button', { name: 'Добавить в ЧС' }).click();
   const modal = page.getByRole('dialog', { name: 'Добавить в чёрный список' });
-  await modal.getByRole('combobox', { name: 'Заказчик' }).click();
+  await modal.getByRole('combobox', { name: 'Покупатель' }).click();
   await page.getByText('Иванова Анна Сергеевна').click();
   const orderSelect = modal.getByRole('combobox', { name: 'Номер заказа' });
   await orderSelect.click();

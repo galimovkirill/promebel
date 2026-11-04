@@ -23,7 +23,7 @@ test('customer lookup, nested creation, validation and draft preservation', asyn
   await order.getByLabel('Адрес', { exact: true }).fill('Москва, дом 10');
   await order.getByRole('spinbutton', { name: 'Этаж', exact: true }).fill('0');
   const selector = order.getByRole('combobox', {
-    name: 'Заказчик',
+    name: 'Покупатель',
     exact: true,
   });
   await selector.fill('Иванова');
@@ -33,15 +33,15 @@ test('customer lookup, nested creation, validation and draft preservation', asyn
     .getByText('Иванова Анна Сергеевна · +7 (999) 123-45-67', { exact: true })
     .click();
   await expect(order).toContainText('Иванова Анна Сергеевна');
-  await selector.fill('Новый заказчик');
+  await selector.fill('Новый покупатель');
   await expect(
-    page.getByText('Заказчики не найдены', { exact: true }),
+    page.getByText('Покупатели не найдены', { exact: true }),
   ).toBeVisible();
   await page
-    .getByRole('button', { name: 'Создать заказчика', exact: true })
+    .getByRole('button', { name: 'Создать покупателя', exact: true })
     .click();
   const customer = page.getByRole('dialog', {
-    name: 'Создать заказчика',
+    name: 'Создать покупателя',
     exact: true,
   });
   await expect(customer.getByLabel('Имя', { exact: true })).toHaveAttribute(
@@ -64,10 +64,10 @@ test('customer lookup, nested creation, validation and draft preservation', asyn
   await order.getByRole('tab', { name: 'Клиент', exact: true }).click();
   await selector.press('ArrowDown');
   await page
-    .getByRole('button', { name: 'Создать заказчика', exact: true })
+    .getByRole('button', { name: 'Создать покупателя', exact: true })
     .click();
   await customer
-    .getByRole('button', { name: 'Создать заказчика', exact: true })
+    .getByRole('button', { name: 'Создать покупателя', exact: true })
     .click();
   await expect(customer).toContainText('Введите имя.');
   await expect(customer).toContainText('Введите фамилию.');
@@ -80,7 +80,7 @@ test('customer lookup, nested creation, validation and draft preservation', asyn
   await customer.getByLabel('Фамилия', { exact: true }).fill('Петров');
   await customer.getByLabel('Номер телефона', { exact: true }).fill('123');
   await customer
-    .getByRole('button', { name: 'Создать заказчика', exact: true })
+    .getByRole('button', { name: 'Создать покупателя', exact: true })
     .click();
   await expect(customer).toContainText(
     'Введите российский номер телефона полностью.',
@@ -110,7 +110,7 @@ test('customer lookup, nested creation, validation and draft preservation', asyn
     message: 'Internal database failure',
   });
   await customer
-    .getByRole('button', { name: 'Создать заказчика', exact: true })
+    .getByRole('button', { name: 'Создать покупателя', exact: true })
     .click();
   await expect(customer.getByRole('alert')).toContainText(
     'Не удалось выполнить запрос. Попробуйте ещё раз позже.',
@@ -118,7 +118,7 @@ test('customer lookup, nested creation, validation and draft preservation', asyn
   await expect(customer).not.toContainText('Internal database failure');
   await expect(customer.getByLabel('Имя', { exact: true })).toHaveValue('Иван');
   await expect(
-    customer.getByRole('button', { name: 'Создать заказчика', exact: true }),
+    customer.getByRole('button', { name: 'Создать покупателя', exact: true }),
   ).toBeInViewport();
   await expect(
     customer.getByRole('button', { name: 'Закрыть', exact: true }),
@@ -131,7 +131,7 @@ test('customer lookup, nested creation, validation and draft preservation', asyn
   });
   api.recover('POST', '/api/v1/customers');
   await customer
-    .getByRole('button', { name: 'Создать заказчика', exact: true })
+    .getByRole('button', { name: 'Создать покупателя', exact: true })
     .click();
   await expect(customer).not.toBeVisible();
   await expect(order).toContainText('Петров Иван');
@@ -198,7 +198,7 @@ test('customer lookup failure recovers; editing keeps its selected customer acro
     exact: true,
   });
   await expect(customerGroup.getByRole('alert')).toContainText(
-    'Не удалось загрузить заказчиков.',
+    'Не удалось загрузить покупателей.',
     { timeout: 15000 },
   );
   await expect(customerGroup).toContainText('Иванова Анна Сергеевна');
@@ -208,11 +208,11 @@ test('customer lookup failure recovers; editing keeps its selected customer acro
     .click();
   await expect(customerGroup.getByRole('alert')).toHaveCount(0);
   await order
-    .getByRole('combobox', { name: 'Заказчик', exact: true })
+    .getByRole('combobox', { name: 'Покупатель', exact: true })
     .fill('Никого');
   await expect.poll(() => api.customerSearches).toContain('Никого');
   await order
-    .getByRole('combobox', { name: 'Заказчик', exact: true })
+    .getByRole('combobox', { name: 'Покупатель', exact: true })
     .press('Escape');
   await expect(customerGroup).toContainText('Иванова Анна Сергеевна');
   await order

@@ -184,7 +184,7 @@ export function OrdersFilters({
             className="filter-panel-alert"
             type="warning"
             showIcon
-            message="Не удалось загрузить заказчиков, салоны и создателей. Поиск по номеру и дате доступен."
+            message="Не удалось загрузить покупателей, салоны и создателей. Поиск по номеру и дате доступен."
             action={
               <Button onClick={() => void options.refetch()}>Повторить</Button>
             }
@@ -199,13 +199,13 @@ export function OrdersFilters({
               autoComplete="off"
             />
           </Form.Item>
-          <Form.Item label="Заказчик" name="customerId">
+          <Form.Item label="Покупатель" name="customerId">
             <Select
               allowClear
               showSearch
               loading={options.isLoading}
               disabled={options.isError}
-              placeholder="Все заказчики"
+              placeholder="Все покупатели"
               optionFilterProp="label"
               options={(options.data?.customers ?? []).map((customer) => ({
                 value: customer.id,

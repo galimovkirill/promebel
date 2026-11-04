@@ -118,10 +118,10 @@ test('orders page marks installment order numbers and loads data once', async ({
       .locator('.ant-descriptions-item-label')
       .allTextContents(),
   ).toEqual([
-    'Заказчик',
+    'Покупатель',
     'Электронная почта',
     'Дата',
-    'Тип заказчика',
+    'Тип покупателя',
     'Салон',
     'Срок изготовления',
   ]);
@@ -425,7 +425,7 @@ test('orders can be filtered by number, customer name, showroom, creator, instal
   await page.goto('/orders');
   const filters = page.getByRole('region', { name: 'Фильтры' });
   await expect(filters.getByLabel('Базовый номер договора')).toBeVisible();
-  await expect(filters.getByLabel('Заказчик')).toBeVisible();
+  await expect(filters.getByLabel('Покупатель')).toBeVisible();
   await expect(filters.getByLabel('Салон')).toBeVisible();
   await expect(filters.getByLabel('Создатель')).toBeVisible();
   await expect(filters.getByLabel('Рассрочка')).toBeVisible();
@@ -479,14 +479,14 @@ test('orders can be filtered by number, customer name, showroom, creator, instal
   await expect(paymentDateTooltip).toBeHidden();
 
   await filters.getByLabel('Базовый номер договора').fill('2801');
-  await filters.getByLabel('Заказчик').click();
-  await filters.getByLabel('Заказчик').fill('Вектор');
+  await filters.getByLabel('Покупатель').click();
+  await filters.getByLabel('Покупатель').fill('Вектор');
   await expect(
     page
       .locator('.ant-select-dropdown:visible .ant-select-item-option')
       .filter({ hasText: 'ООО «Вектор»' }),
   ).toBeVisible();
-  await filters.getByLabel('Заказчик').fill('Иванова');
+  await filters.getByLabel('Покупатель').fill('Иванова');
   await page
     .locator('.ant-select-dropdown:visible .ant-select-item-option')
     .filter({ hasText: 'Иванова Анна Сергеевна' })
@@ -873,7 +873,7 @@ test('legal-entity orders disable mattresses and installments and use a prepayme
   await page.goto('/orders');
   await page.getByRole('button', { name: 'Создать заказ' }).click();
   const dialog = page.getByRole('dialog', { name: 'Создать заказ' });
-  const selector = dialog.getByRole('combobox', { name: 'Заказчик' });
+  const selector = dialog.getByRole('combobox', { name: 'Покупатель' });
   await selector.fill('ООО');
   await page
     .locator('.ant-select-dropdown')
@@ -2144,10 +2144,10 @@ test('delete error permits retry and creation opens a fresh form afterwards', as
     exact: true,
   });
   await expect(
-    create.getByRole('heading', { name: 'Заказчик', exact: true }),
+    create.getByRole('heading', { name: 'Покупатель', exact: true }),
   ).toHaveCount(0);
   await expect(
-    create.getByRole('combobox', { name: 'Заказчик', exact: true }),
+    create.getByRole('combobox', { name: 'Покупатель', exact: true }),
   ).toBeVisible();
   await expect(create.getByRole('tab')).toHaveCount(3);
   await expect(

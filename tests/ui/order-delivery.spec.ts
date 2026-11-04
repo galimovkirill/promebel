@@ -114,7 +114,7 @@ test('order delivery editing loads, clears, and preserves details when customer 
   await expect(
     order.getByRole('region', { name: 'Клиент', exact: true }),
   ).toContainText('Грузовой');
-  await order.getByLabel('Снять выбор заказчика', { exact: true }).click();
+  await order.getByLabel('Снять выбор покупателя', { exact: true }).click();
   await order
     .getByRole('button', { name: 'Сохранить изменения', exact: true })
     .click();

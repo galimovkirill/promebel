@@ -111,7 +111,7 @@ function OrderDetails({
           Договор
         </Typography.Title>
         <Descriptions size="small" column={{ xs: 1, sm: 2, lg: 3 }}>
-          <Descriptions.Item label="Заказчик">
+          <Descriptions.Item label="Покупатель">
             {customer ? customerName(customer) : 'Не указан'}
           </Descriptions.Item>
           <Descriptions.Item label="Электронная почта">
@@ -120,7 +120,7 @@ function OrderDetails({
           <Descriptions.Item label="Дата">
             {formatOrderDate(order.orderDate)}
           </Descriptions.Item>
-          <Descriptions.Item label="Тип заказчика">
+          <Descriptions.Item label="Тип покупателя">
             {customer
               ? customer.type === 'legalEntity'
                 ? 'Юр.лицо'

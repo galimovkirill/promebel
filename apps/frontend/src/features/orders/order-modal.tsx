@@ -567,7 +567,7 @@ export function OrderModal({
                   </Form.Item>
                   <Form.Item
                     name="customerId"
-                    label="Заказчик"
+                    label="Покупатель"
                     className="order-form-full"
                   >
                     <CustomerSelect

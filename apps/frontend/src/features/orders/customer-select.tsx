@@ -57,7 +57,7 @@ export function CustomerSelect({
     <>
       <Select
         id={id}
-        aria-label="Заказчик"
+        aria-label="Покупатель"
         value={value ?? undefined}
         open={dropdownOpen}
         onOpenChange={setDropdownOpen}
@@ -67,9 +67,9 @@ export function CustomerSelect({
         searchValue={search}
         loading={query.isFetching}
         allowClear={{
-          clearIcon: <span aria-label="Снять выбор заказчика">×</span>,
+          clearIcon: <span aria-label="Снять выбор покупателя">×</span>,
         }}
-        placeholder="Выберите заказчика"
+        placeholder="Выберите покупателя"
         options={options}
         labelRender={({ label }) =>
           selectedCustomer ? customerSelectLabel(selectedCustomer) : label
@@ -88,11 +88,11 @@ export function CustomerSelect({
         }}
         notFoundContent={
           query.isFetching ? (
-            <Spin size="small" aria-label="Загрузка заказчиков" />
+            <Spin size="small" aria-label="Загрузка покупателей" />
           ) : query.isError ? (
-            'Не удалось загрузить заказчиков'
+            'Не удалось загрузить покупателей'
           ) : (
-            'Заказчики не найдены'
+            'Покупатели не найдены'
           )
         }
         popupRender={
@@ -109,7 +109,7 @@ export function CustomerSelect({
                       setCreating(true);
                     }}
                   >
-                    Создать заказчика
+                    Создать покупателя
                   </Button>
                 </>
               )
@@ -121,7 +121,7 @@ export function CustomerSelect({
           className="assignee-alert"
           type="error"
           role="alert"
-          message="Не удалось загрузить заказчиков."
+          message="Не удалось загрузить покупателей."
           action={
             <Button size="small" onClick={() => void query.refetch()}>
               Повторить

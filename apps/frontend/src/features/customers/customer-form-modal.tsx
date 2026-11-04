@@ -13,8 +13,8 @@ export function CustomerFormModal({
   customer,
   onCancel,
   onSaved,
-  title = 'Создать заказчика',
-  successMessage = 'Заказчик создан.',
+  title = 'Создать покупателя',
+  successMessage = 'Покупатель создан.',
 }: {
   open: boolean;
   customer?: Customer;
