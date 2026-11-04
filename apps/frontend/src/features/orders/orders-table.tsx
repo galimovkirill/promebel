@@ -359,7 +359,7 @@ export const OrdersTable = memo(function OrdersTable({
         rowKey="id"
         dataSource={orders}
         loading={loading}
-        scroll={{ x: 1150 }}
+        scroll={{ x: 1110 }}
         locale={{
           emptyText: loadFailed
             ? 'Заказы недоступны'
@@ -407,7 +407,7 @@ export const OrdersTable = memo(function OrdersTable({
         <Table.Column<Order>
           title="Номер договора"
           dataIndex="number"
-          width={180}
+          width={160}
           render={(value: string, order) => (
             <Typography.Text strong>
               {value}
@@ -467,7 +467,7 @@ export const OrdersTable = memo(function OrdersTable({
         <Table.Column<Order>
           title="Дизайнер"
           dataIndex={['createdBy', 'name']}
-          width={180}
+          width={160}
           render={(value: string) => shortEmployeeName(value)}
         />
         <Table.Column<Order>
