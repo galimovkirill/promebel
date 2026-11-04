@@ -8,14 +8,25 @@ pnpm context:summary
 ```
 
 Inspect targeted generated diffs and affected consumers rather than loading the
-complete OpenAPI document or generated frontend schema. Run non-database
-controller tests when they cover the change. For example, after building the
-backend, the customer-page contract test uses a real controller, validation and
-session guard with an in-memory Prisma substitute:
+complete OpenAPI document or generated frontend schema. Run the non-database
+backend path when its coverage matches the change:
 
 ```sh
-pnpm --filter @promebel/backend exec node --test test/customers-page.test.cjs
+make verify SCOPE=backend
 ```
+
+This generates the Prisma client without connecting to a database, builds the
+backend once, then runs an explicit allowlist: configuration, factory-settings
+access, customer pagination and personal-statistics controller tests. Controller
+suites use real validation/guards with an in-memory Prisma substitute. Working
+database/admin environment variables are removed from child processes. Local
+HTTP sockets are still required. No PostgreSQL, migrations or data fixtures run.
+
+After a successful build with unchanged backend source, rerun just these tests
+with `node scripts/verify-backend.mjs --skip-build`. Do not reuse stale compiled
+output after source changes. API/full verification includes this same group
+after OpenAPI generation without rebuilding. Keep DB-writing tests separately
+approval-gated; never replace this allowlist with the full test glob.
 
 Database-backed API verification requires explicit approval before execution:
 

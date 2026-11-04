@@ -14,6 +14,7 @@
     "format:check": "prettier --check .",
     "api:generate": "pnpm --filter @promebel/backend api:generate && pnpm --filter @promebel/frontend api:generate",
     "context:summary": "node scripts/context-summary.mjs",
+    "codex:usage": "node scripts/codex-usage.mjs",
     "test:ui": "playwright test --config playwright.ui.config.ts",
     "verify:ui": "node scripts/verify-ui.mjs",
     "test:tooling": "node --test tests/tooling/*.test.mjs"

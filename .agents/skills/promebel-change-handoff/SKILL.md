@@ -6,6 +6,9 @@ description: Prepare the evidence-based handoff for a substantive completed Prom
 # Promebel Change Handoff
 
 Inspect the current status and diff without modifying the implementation. Distinguish pre-existing user changes from work performed in the task.
+Reuse recorded verification evidence while it covers the current patch; do not
+rerun checks or reload feature guides solely to compose the handoff. When moving
+to a new deliverable, use the compact transfer fields in `docs/workflow/codex.md`.
 
 Prepare a concise handoff containing:
 

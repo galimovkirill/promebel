@@ -1,17 +1,25 @@
 ---
 name: promebel-ui-verification
-description: Select and run the smallest sufficient Promebel frontend verification after UI behavior changes, inspect affected desktop and mobile screenshots, and report coverage and gaps.
+description: Verify Promebel frontend behavior with appropriate browser coverage and desktop/mobile visual review.
 ---
 
 # Promebel UI Verification
 
-Read `apps/frontend/AGENTS.md` and `docs/workflow/ui.md`, then inspect the compact context summary, diff and browser-test names before choosing scope.
+Read `apps/frontend/AGENTS.md` and `docs/workflow/ui.md` unless already available
+and current. Inspect the diff, context summary and actual test titles.
 
-- For an isolated behavior with matching coverage, run `make verify GREP="actual affected test names"`. Choose a pattern that matches the relevant tests; do not use a guessed feature label without checking test titles.
-- Run full `make verify` for authentication, permissions, routing, shared application state/providers, shared API infrastructure, common layout/UI libraries, unclear coverage, or evidence of wider impact.
-- The Make target already performs static safeguards. After a browser-only failure, rerun the affected Playwright cases directly as documented instead of repeating successful unrelated static checks.
-- Keep initial desktop and mobile projects enabled. Use `test-results/ui/artifacts.md` to inspect only the affected images for layout, clipping, control visibility, Russian text, errors and accessibility-relevant labels. A passing test without the required visual review is incomplete.
-- UI fixture verification must not start a backend or database. Do not run database-dependent Make scopes through this skill.
-- Broaden coverage when the focused run reveals shared impact or misses an important state. Do not run the full suite solely for ceremony.
+Use focused `make verify GREP="..."` for isolated changes with matching coverage.
+Use full `make verify` for shared-impact changes or uncertain coverage under the
+UI guide. Keep desktop and mobile enabled initially; broaden when evidence
+shows wider impact.
 
-Report the exact commands and matched cases, viewports reviewed, visual findings, failures fixed, and remaining unverified states.
+The Make target includes static safeguards. After browser-only failures, rerun
+affected Playwright cases directly while successful static checks still cover
+the current patch. Fix environmental failures before repeating the same launch.
+
+Inspect affected images listed in `test-results/ui/artifacts.md` for layout,
+clipping, control visibility, Russian text, errors and accessible labels.
+Passing tests without required visual review are incomplete. Do not start a
+backend/database or run database-dependent scopes through this workflow.
+
+Report commands, matched coverage, viewports, visual findings, failures and gaps.

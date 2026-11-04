@@ -28,14 +28,15 @@ help:
 	@printf '  %-38s %s\n' "deploy SCOPE=" "apps | ui | migrations"
 	@printf '  %-38s %s\n' "db ACTION=" "setup | up | down | generate | migrate"
 	@printf '  %-38s %s\n' "" "deploy | admin | reset | backup"
-	@printf '  %-38s %s\n' "verify SCOPE=" "ui | local | api | db | docker | test-api | e2e"
+	@printf '  %-38s %s\n' "verify SCOPE=" "ui | backend | local | api | db | docker | test-api | e2e"
 	@printf '\n%s\n' "Common examples:"
 	@printf '  %-38s %s\n' "make docker ACTION=up" "Start the complete application stack"
 	@printf '  %-38s %s\n' "make docker ACTION=dev" "Switch app containers to development mode"
 	@printf '  %-38s %s\n' "make deploy PULL=yes" "Pull and deploy application images"
 	@printf '  %-38s %s\n' "make deploy SCOPE=ui" "Deploy only the frontend"
 	@printf '  %-38s %s\n' "make db ACTION=migrate" "Create a migration (set MIGRATION_NAME=name)"
-	@printf '  %-38s %s\n' "make verify SCOPE=api" "Verify backend and API behavior"
+	@printf '  %-38s %s\n' "make verify SCOPE=backend" "Verify in-memory backend fixtures without a database"
+	@printf '  %-38s %s\n' "make verify SCOPE=api" "Verify database-backed API behavior (approval required)"
 	@printf '\n%s\n' "Options:"
 	@printf '  %-38s %s\n' "PULL=yes" "Pull with fast-forward before deployment"
 	@printf '  %-38s %s\n' "MODE=docker" "Create the administrator through Docker"
@@ -129,6 +130,7 @@ verify:
 	case "$(if $(SCOPE),$(SCOPE),ui)" in \
 		ui) \
 			if [ -n "$(GREP)" ]; then node scripts/verify-ui.mjs --grep "$(GREP)"; else node scripts/verify-ui.mjs; fi ;; \
+		backend) node scripts/verify-backend.mjs ;; \
 		local) python3 scripts/verify-local.py --allow-database-changes ;; \
 		api) python3 scripts/verify-local.py --scope api --allow-database-changes ;; \
 		db) python3 scripts/verify-local.py --scope db --allow-database-changes ;; \
@@ -144,5 +146,5 @@ verify:
 				"Write users, orders and sessions through the test API." -- \
 				pnpm exec playwright test --config playwright.config.ts \
 				--allow-database-changes ;; \
-		*) echo "Usage: make verify SCOPE=ui|local|api|db|docker|test-api|e2e" >&2; exit 2 ;; \
+		*) echo "Usage: make verify SCOPE=ui|backend|local|api|db|docker|test-api|e2e" >&2; exit 2 ;; \
 	esac

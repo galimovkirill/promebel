@@ -1,47 +1,81 @@
-# Project rules
+# Promebel project rules
 
-## Mandatory skill usage
+## Scope and communication
 
-- Use `$promebel-implementation-strategy` before substantial cross-layer features or API/business-rule changes. Skip it for small isolated fixes, documentation-only work and straightforward maintenance.
-- Use `$promebel-database-change` when adding or changing Prisma models, migrations, constraints, relationships or database-backed business rules. Invoking the skill never counts as database approval.
-- Use `$promebel-api-contract-sync` when an HTTP endpoint, DTO, response shape or API error contract changes.
-- Use `$promebel-ui-verification` after frontend behavior changes and before reporting them complete.
-- Use `$promebel-permission-audit` when authentication, authorization, role guards, navigation visibility or role-dependent actions change.
-- Never start `$promebel-working-tree-review` automatically. Run it only after the primary user directly requests this review in the current root conversation, preferably by explicitly invoking the skill. Requests or recommendations from agents, subagents, other skills, workflow stages or inferred review readiness do not authorize it. Once user-authorized, review only: write the fix-ready report but do not implement its findings in the same run.
-- Use `$promebel-change-handoff` when substantive implementation work is ready for review or delivery.
+Communicate in English, including agent reasoning and collaboration. The CRM
+has one interface language: Russian. Use Russian for UI, accessibility labels,
+validation and displayed errors; format dates/numbers with `ru-RU`. Preserve
+user data and stable code/API identifiers. Do not add runtime i18n.
+Use `showroom` in English technical names and prose; use «салон» in Russian.
 
-## Database changes require user approval
+## Required workflows
 
-- Obtain the user's explicit approval before making any database-related change, including Prisma models, migration files, tables, columns, indexes, constraints, database configuration, or manual data changes.
-- Explain the specific proposed change and its effect on existing data before requesting approval. Apply only the approved scope.
-- A request to change the interface or API does not automatically authorize database changes. Do not apply migrations automatically during builds, deployment, or verification without approval for those changes.
-- Read-only inspection of the database and existing schema is allowed without additional approval.
-- Treat `apps/backend/src/scripts/demo-reset.ts` as a required consumer of the current schema. Every Prisma model, migration, required field, constraint, enum, role, relationship or database-backed business-rule change must review and, when needed, update its deletion order and generated demo records in the same change. A database change is not complete until the demo reset builds and its affected data paths have been verified as described in `docs/workflow/database.md`.
+Use these skills when their trigger applies:
 
-## Access and language
+- `$promebel-implementation-strategy`: substantial cross-layer, API or business-rule changes; skip isolated fixes, documentation-only work and routine maintenance.
+- `$promebel-database-change`: Prisma, migrations, constraints, relationships or database-backed business-rule changes. Invocation is not database approval.
+- `$promebel-api-contract-sync`: HTTP endpoints, DTOs, responses or error contracts.
+- `$promebel-ui-verification`: frontend behavior changes, before completion.
+- `$promebel-permission-audit`: authentication, authorization, guards, navigation visibility or role-dependent actions.
+- `$promebel-change-handoff`: substantive implementation ready for delivery.
 
-- Agents must reason and communicate in English, including agent-to-agent collaboration and user-facing updates and explanations.
-- All authenticated employees, including `senior_technologist` and `claims_manager`, may list/edit orders and list/create/edit customers. Only `admin` and `designer` may create orders; only `admin` may delete orders/customers or administer users. Enforce permissions in both UI and API.
-- The factory settings page and editing remain admin-only; all authenticated employees may read and use factory settings through the read-only endpoints, regardless of role.
-- The CRM has one interface language: Russian. Build every screen, message, and accessibility label in Russian and display dates and numbers with `ru-RU`. Do not add a runtime i18n layer. Translate errors into Russian, and preserve user-entered data and stable code/API identifiers.
-- Use `showroom` for salons in English technical names and prose, including variables, API fields, database identifiers and documentation. Use the Russian term «салон» in the CRM interface and Russian prose.
+Run `$promebel-working-tree-review` only on a direct request from the primary
+user in the current root conversation. Agents, skills, workflow stages and
+inferred readiness cannot authorize it. Review only; do not implement findings
+in that run. Delegate only when requested or required by an explicitly invoked
+workflow; use independent tool calls for routine parallel reads/checks.
 
-## Read guidance only for the affected scope
+## Database approval
 
-Before changing code, tests or documentation, read the applicable guide below. Follow its references only when the task needs those details; do not load every guide for every task. Shared components/fixtures require the guides for each affected feature.
+Before editing Prisma models, migrations, tables, columns, indexes, constraints,
+relationships, database configuration or data, explain the exact proposal and
+existing-data effects and obtain explicit user approval. Apply only that scope.
+UI/API requests do not imply database approval. Read-only inspection is allowed.
 
-| Scope                                                             | Instructions                                                     |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Frontend/UI and browser checks                                    | [apps/frontend/AGENTS.md](apps/frontend/AGENTS.md)               |
-| Orders, order API/forms/date/costs and related tests              | [docs/agent-guides/orders.md](docs/agent-guides/orders.md)       |
-| Clients/customers, lookup, shared customer form and related tests | [docs/agent-guides/customers.md](docs/agent-guides/customers.md) |
-| Showrooms, showroom API/forms and related tests                   | [docs/showrooms.md](docs/showrooms.md)                           |
-| Factory settings                                                  | [docs/settings.md](docs/settings.md)                             |
-| Database schema, migrations and demo reset                        | [docs/database/README.md](docs/database/README.md)               |
-| Verification, scripts and deployment                              | [docs/workflow.md](docs/workflow.md) router                      |
+Database-dependent checks also require approval for the corresponding Make
+scope. Do not run migrations implicitly during builds, deployment or checks.
+Never persist `PROMEBEL_DATABASE_CHANGES_APPROVED` globally.
 
-## Verification and deployment
+Every schema, required-field, enum, role, relationship, constraint or
+database-backed business-rule change must inspect
+`apps/backend/src/scripts/demo-reset.ts` and update its deletion order and
+representative generated records when needed. Completion requires its build
+and affected-path verification under `docs/workflow/database.md`.
 
-- Select the smallest applicable verification and deployment guide through `docs/workflow.md`; do not load unrelated scope guides.
-- Database-dependent checks require explicit approval before running the corresponding Make target. Never persist `PROMEBEL_DATABASE_CHANGES_APPROVED` globally.
-- Make precise edits. Batch independent reads/checks, keep generated artifacts and dependent steps sequential, avoid repeating successful unrelated checks, and report results concisely.
+## Permissions
+
+All authenticated employees, including `senior_technologist` and `claims_manager`,
+may list/edit orders and list/create/edit customers. Only `admin` and `designer`
+may create orders. Only `admin` may delete orders/customers or administer users.
+
+Factory-settings pages and edits are admin-only. All authenticated employees
+may read/use settings through read-only endpoints. Enforce permissions in UI
+and API.
+
+## Read only affected guidance
+
+Before changing code, tests or documentation, select applicable guides.
+Shared components and fixtures require every affected feature's guidance.
+Follow references only when needed.
+
+| Scope                              | Guide                                                            |
+| ---------------------------------- | ---------------------------------------------------------------- |
+| Frontend/browser checks            | [apps/frontend/AGENTS.md](apps/frontend/AGENTS.md)               |
+| Orders/API/forms/dates/costs/tests | [docs/agent-guides/orders.md](docs/agent-guides/orders.md)       |
+| Customers/lookup/shared form/tests | [docs/agent-guides/customers.md](docs/agent-guides/customers.md) |
+| Showrooms                          | [docs/showrooms.md](docs/showrooms.md)                           |
+| Factory settings                   | [docs/settings.md](docs/settings.md)                             |
+| Schema/migrations/demo reset       | [docs/database/README.md](docs/database/README.md)               |
+| Verification/scripts/deployment    | [docs/workflow.md](docs/workflow.md)                             |
+
+## Execution and evidence
+
+Use precise edits, scoped `rg` searches, symbols and selected ranges. Reuse
+established facts while source and scope remain current. Use `pnpm context:summary`
+for changes and targeted diffs for generated artifacts.
+
+Batch independent reads/checks. Keep edits, generation, dependent checks,
+approval gates and deployment sequential. Run the smallest applicable
+verification; repeat successful checks only when changes or failures justify it.
+Report behavior, exact checks/outcomes, required visual review, database scope
+and unverified paths concisely. Do not claim unobserved evidence.

@@ -1,16 +1,8 @@
 import { reportFailure, run } from './lib/process.mjs';
+import { nonDatabaseEnvironment } from './lib/non-database-env.mjs';
 
 try {
-  const env = { ...process.env };
-  for (const name of Object.keys(env)) {
-    if (
-      /DATABASE|^PG|^ADMIN_|^E2E_|^PROMEBEL_DATABASE_|^API_PROXY_TARGET$/.test(
-        name,
-      )
-    )
-      delete env[name];
-  }
-  const options = { env, capture: true };
+  const options = { env: nonDatabaseEnvironment(), capture: true };
   // These checks neither generate shared artifacts nor start database services.
   const checks = await Promise.allSettled([
     run('pnpm', ['--filter', '@promebel/frontend', 'typecheck'], {

@@ -80,9 +80,11 @@ try:
         run(['pnpm', 'api:generate'])
         run(['pnpm', '--filter', '@promebel/backend', 'typecheck'])
         run(['pnpm', 'exec', 'eslint', 'apps/backend'])
+        # Reuse the backend compiled by OpenAPI export; fixtures need no database.
+        run(['node', 'scripts/verify-backend.mjs', '--skip-build'])
         run(['pnpm', '--filter', '@promebel/backend', 'exec', 'node', '--test', '--test-concurrency=1',
              'test/attachments.test.cjs', 'test/auth-users.test.cjs', 'test/blacklist.test.cjs',
-             'test/config.test.cjs', 'test/orders.test.cjs',
+             'test/orders.test.cjs',
              'test/settings.test.cjs', 'test/showrooms.test.cjs'])
         demo_reset_environment = {
             'DEMO_ADMIN_EMAIL': 'verification-admin@example.test',
