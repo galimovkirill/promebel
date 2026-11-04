@@ -197,6 +197,21 @@ export function App() {
       <ConfigProvider
         locale={ruRU}
         theme={{
+          components: {
+            Alert: {
+              colorInfoBg: '#174f46',
+              colorSuccessBg: '#236636',
+              colorWarningBg: '#805400',
+              colorErrorBg: '#a52727',
+
+              colorText: '#fff',
+              colorTextHeading: '#fff',
+              colorInfo: '#fff',
+              colorSuccess: '#fff',
+              colorWarning: '#fff',
+              colorError: '#fff',
+            },
+          },
           token: {
             colorPrimary: '#174f46',
             colorInfo: '#174f46',

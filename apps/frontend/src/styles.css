@@ -90,9 +90,6 @@ a {
   border-color: #b8d2ca;
   background: #edf6f3;
 }
-.customer-type-alert.ant-alert-info .ant-alert-message {
-  color: #25332f;
-}
 .customer-type-alert.ant-alert-info .ant-alert-icon {
   color: #174f46;
 }
