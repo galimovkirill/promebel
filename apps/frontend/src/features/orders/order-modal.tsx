@@ -287,7 +287,9 @@ export function OrderModal({
     }
 
     form.setFieldsValue({
-      contractNumber: editing.contractNumber.replace(/(?:\/Р|\/ЮР)+$/u, ''),
+      contractNumber: editing.contractNumber
+        .toUpperCase()
+        .replace(/(?:\/Р|\/ЮР)+$/u, ''),
       hasFurniture: editing.hasFurniture,
       hasInstallment: editing.hasInstallment,
       installmentPeriod: editing.installmentPeriod,
@@ -660,6 +662,7 @@ export function OrderModal({
                   <Form.Item
                     name="contractNumber"
                     label="Номер договора"
+                    normalize={(value: string) => value.toUpperCase()}
                     dependencies={['hasInstallment']}
                     extra={
                       contractNumber.trim() && (hasInstallment || isLegalEntity)

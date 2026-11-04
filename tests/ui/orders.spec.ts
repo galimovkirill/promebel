@@ -2025,13 +2025,14 @@ test('editing from the customer tab preserves unvisited order values', async ({
 test('editing preserves values on errors and refreshes the computed total', async ({
   page,
   api,
-}) => {
+}, info) => {
   api.allowMutations = true;
   api.settings.assemblyPercent = '8.00';
+  api.orders[0].contractNumber = fixtureOrder.contractNumber.toLowerCase();
   await page.goto('/orders');
   await page
     .getByRole('button', {
-      name: `Редактировать заказ ${fixtureOrder.contractNumber}`,
+      name: `Редактировать заказ ${api.orders[0].contractNumber}`,
       exact: true,
     })
     .click();
@@ -2040,6 +2041,9 @@ test('editing preserves values on errors and refreshes the computed total', asyn
     exact: true,
   });
   await selectOrderTab(dialog);
+  await expect(
+    dialog.getByLabel('Номер договора', { exact: true }),
+  ).toHaveValue('НШ2801');
   await dialog.getByLabel('Стоимость изделия', { exact: true }).fill('200000');
   await expect(
     dialog.getByLabel('Стоимость сборки', { exact: true }),
@@ -2081,7 +2085,14 @@ test('editing preserves values on errors and refreshes the computed total', asyn
   );
   api.recover('PATCH', path);
   // Changing the field clears its server-side validation error.
-  await dialog.getByLabel('Номер договора', { exact: true }).fill('НШ2802');
+  await dialog.getByLabel('Номер договора', { exact: true }).fill('нш2802');
+  await expect(
+    dialog.getByLabel('Номер договора', { exact: true }),
+  ).toHaveValue('НШ2802');
+  await dialog.screenshot({
+    path: info.outputPath('uppercase-contract-number.png'),
+    animations: 'disabled',
+  });
   await dialog
     .getByRole('button', { name: 'Сохранить изменения', exact: true })
     .click();
