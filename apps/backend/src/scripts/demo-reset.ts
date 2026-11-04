@@ -165,13 +165,7 @@ async function readOptions() {
     throw new Error('Укажите корректную почту администра.');
   }
   if (
-    [
-      'designer.one@example.test',
-      'designer.two@example.test',
-      'technologist@example.test',
-      'senior.technologist@example.test',
-      'claims.manager@example.test',
-    ].includes(email)
+    ['designer.one@example.test', 'designer.two@example.test'].includes(email)
   ) {
     throw new Error(
       'Почта администра не должна совпадать с почтой демо-сотрудника.',
@@ -215,30 +209,6 @@ async function resetDemoData(email: string, password: string) {
       email: 'designer.two@example.test',
       passwordHash,
       role: 'designer',
-    },
-    {
-      firstName: 'Олег',
-      lastName: 'Смирнов',
-      middleName: 'Игоревич',
-      email: 'technologist@example.test',
-      passwordHash,
-      role: 'technologist',
-    },
-    {
-      firstName: 'Елена',
-      lastName: 'Кузнецова',
-      middleName: 'Михайловна',
-      email: 'senior.technologist@example.test',
-      passwordHash,
-      role: 'senior_technologist',
-    },
-    {
-      firstName: 'Ольга',
-      lastName: 'Фёдорова',
-      middleName: 'Викторовна',
-      email: 'claims.manager@example.test',
-      passwordHash,
-      role: 'claims_manager',
     },
   ] satisfies Prisma.UserCreateManyInput[];
 

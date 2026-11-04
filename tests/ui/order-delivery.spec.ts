@@ -87,7 +87,7 @@ test('order delivery editing loads, clears, and preserves details when customer 
   page,
   api,
 }) => {
-  api.role = 'senior_technologist';
+  api.role = 'designer';
   api.allowMutations = true;
   api.orders[0] = {
     ...fixtureOrder,

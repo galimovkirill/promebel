@@ -18,13 +18,7 @@ const { PrismaService } = require('../dist/prisma/prisma.service');
 const { Prisma } = require('../dist/generated/prisma/client');
 
 test('only designers read their own sales statistics with validated periods', async () => {
-  const roles = [
-    'admin',
-    'designer',
-    'technologist',
-    'senior_technologist',
-    'claims_manager',
-  ];
+  const roles = ['admin', 'designer'];
   const queries = [];
   const prisma = {
     user: {
@@ -82,7 +76,7 @@ test('only designers read their own sales statistics with validated periods', as
     const server = app.getHttpServer();
     const path = '/api/v1/statistics/me?dateFrom=2026-10-01&dateTo=2026-10-03';
     await request(server).get(path).expect(401);
-    for (const id of ['1', '3', '4', '5'])
+    for (const id of ['1'])
       await request(server).get(path).set('x-test-user', id).expect(403);
     assert.equal(queries.length, 0);
 

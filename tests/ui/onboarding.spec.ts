@@ -74,17 +74,17 @@ test('first visit offers and completes role-aware onboarding', async ({
   await expect(welcome).not.toBeVisible();
 });
 
-test('onboarding omits unavailable actions and can be restarted', async ({
+test('designer onboarding includes order creation and can be restarted', async ({
   page,
   api,
 }) => {
-  api.role = 'technologist';
+  api.role = 'designer';
   await openAsFirstVisit(page);
 
   const welcome = page.getByRole('dialog', {
     name: 'Добро пожаловать в «Промебель»',
   });
-  await expect(welcome).not.toContainText('как начать создание заказа');
+  await expect(welcome).toContainText('как начать создание заказа');
   await welcome.getByRole('button', { name: 'Пропустить' }).click();
   await expect
     .poll(() => page.evaluate((key) => localStorage.getItem(key), progressKey))
@@ -95,14 +95,15 @@ test('onboarding omits unavailable actions and can be restarted', async ({
   await expect(
     page.getByText('Разделы системы', { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText('1 из 5', { exact: true })).toBeVisible();
+  await expect(page.getByText('1 из 6', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Далее' }).click();
+  await expect(
+    page.getByText('Создание заказа', { exact: true }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Далее' }).click();
   await expect(
     page.getByText('Поиск нужного заказа', { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText('Создание заказа', { exact: true })).toHaveCount(
-    0,
-  );
 });
 
 test('remind later postpones onboarding only for the current tab', async ({

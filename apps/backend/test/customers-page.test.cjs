@@ -20,13 +20,7 @@ const { PrismaService } = require('../dist/prisma/prisma.service');
 // Exercise the real HTTP controller, validation and authentication with an
 // in-memory Prisma substitute. This suite never opens a database connection.
 test('customer pages require a session, validate bounds and retain all records', async () => {
-  const roles = [
-    'admin',
-    'designer',
-    'technologist',
-    'senior_technologist',
-    'claims_manager',
-  ];
+  const roles = ['admin', 'designer'];
   const customers = Array.from({ length: 61 }, (_, index) => ({
     id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
     type: 'individual',
@@ -153,13 +147,7 @@ test('customer pages require a session, validate bounds and retain all records',
 });
 
 test('employees edit customers; only admins delete and linked orders prevent deletion', async () => {
-  const roles = [
-    'admin',
-    'designer',
-    'technologist',
-    'senior_technologist',
-    'claims_manager',
-  ];
+  const roles = ['admin', 'designer'];
   const initial = {
     id: '11111111-1111-4111-8111-111111111111',
     type: 'individual',

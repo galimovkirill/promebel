@@ -150,12 +150,7 @@ test('year statistics are grouped by month without horizontal scrolling', async 
   });
 });
 
-for (const role of [
-  'admin',
-  'technologist',
-  'senior_technologist',
-  'claims_manager',
-] as const) {
+for (const role of ['admin'] as const) {
   test(`personal statistics are inaccessible to ${role}`, async ({
     page,
     api,

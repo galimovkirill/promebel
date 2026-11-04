@@ -31,13 +31,7 @@ test('administrators manage blacklist entries and blocked customers cannot creat
   const blacklistIds = [];
   try {
     const agents = {};
-    for (const role of [
-      'admin',
-      'designer',
-      'technologist',
-      'senior_technologist',
-      'claims_manager',
-    ]) {
+    for (const role of ['admin', 'designer']) {
       const user = await prisma.user.create({
         data: {
           firstName: role,
@@ -59,12 +53,7 @@ test('administrators manage blacklist entries and blocked customers cannot creat
     }
 
     await request(server).get('/api/v1/blacklist').expect(401);
-    for (const role of [
-      'designer',
-      'technologist',
-      'senior_technologist',
-      'claims_manager',
-    ]) {
+    for (const role of ['designer']) {
       await agents[role].get('/api/v1/blacklist').expect(403);
       await agents[role].get('/api/v1/blacklist/order-options').expect(403);
       await agents[role]

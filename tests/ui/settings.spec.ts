@@ -99,12 +99,7 @@ test('factory settings save decimal percentages and persist after reload', async
   });
 });
 
-for (const role of [
-  'designer',
-  'technologist',
-  'senior_technologist',
-  'claims_manager',
-] as const) {
+for (const role of ['designer'] as const) {
   test(`factory settings page is inaccessible but values can be read by ${role}`, async ({
     page,
     api,

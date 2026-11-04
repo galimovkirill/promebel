@@ -1,0 +1,70 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const request = require('supertest');
+
+require('../../../scripts/lib/database-approval.mjs').requireDatabaseApproval(
+  'Demo-reset verification signs in and writes sessions in a dedicated test database.',
+);
+const testUrl = process.env.TEST_DATABASE_URL;
+if (!testUrl || !new URL(testUrl).pathname.endsWith('_test'))
+  throw new Error('Use a dedicated TEST_DATABASE_URL ending in _test.');
+if (!process.env.DEMO_ADMIN_EMAIL || !process.env.DEMO_PASSWORD)
+  throw new Error(
+    'Provide the credentials used for the disposable demo reset.',
+  );
+process.env.DATABASE_URL = testUrl;
+const { createApp } = require('../dist/create-app');
+const { PrismaService } = require('../dist/prisma/prisma.service');
+
+test('reset demo data supports both roles and representative application reads', async () => {
+  const app = await createApp({ silent: true });
+  await app.init();
+  const prisma = app.get(PrismaService);
+  const server = app.getHttpServer();
+  try {
+    const users = await prisma.user.findMany({ orderBy: { id: 'asc' } });
+    assert.deepEqual(users.map(({ role }) => role).sort(), [
+      'admin',
+      'designer',
+      'designer',
+    ]);
+    assert.equal(await prisma.order.count(), 72);
+    assert.equal(await prisma.customer.count(), 40);
+    assert.equal(await prisma.showroom.count(), 4);
+    assert.ok(
+      await prisma.contractPayment.count({ where: { direction: 'receipt' } }),
+    );
+    assert.ok(
+      await prisma.contractPayment.count({ where: { direction: 'refund' } }),
+    );
+    assert.ok(await prisma.installmentPlan.count());
+    assert.ok(await prisma.installmentScheduleItem.count());
+    for (const email of [
+      process.env.DEMO_ADMIN_EMAIL,
+      'designer.one@example.test',
+      'designer.two@example.test',
+    ]) {
+      const agent = request.agent(server);
+      const csrf = (await agent.get('/api/v1/auth/csrf').expect(200)).body
+        .csrfToken;
+      const login = await agent
+        .post('/api/v1/auth/login')
+        .set('X-CSRF-Token', csrf)
+        .send({ email, password: process.env.DEMO_PASSWORD })
+        .expect(200);
+      const role = users.find((user) => user.email === email).role;
+      assert.equal(login.body.user.role, role);
+      assert.equal(
+        (await agent.get('/api/v1/auth/me').expect(200)).body.role,
+        role,
+      );
+      await agent.get('/api/v1/health').expect(200);
+      await agent.get('/api/v1/orders').expect(200);
+      await agent.get('/api/v1/customers').expect(200);
+      await agent.get('/api/v1/showrooms').expect(200);
+      await agent.get('/api/v1/users').expect(role === 'admin' ? 200 : 403);
+    }
+  } finally {
+    await app.close();
+  }
+});

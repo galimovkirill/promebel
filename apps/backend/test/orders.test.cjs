@@ -78,13 +78,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
       select: { sellerLegalName: true, sellerDirectorName: true },
     },
   );
-  const roles = [
-    'admin',
-    'designer',
-    'technologist',
-    'senior_technologist',
-    'claims_manager',
-  ];
+  const roles = ['admin', 'designer'];
   const input = {
     contractNumber: `Договор-${suffix}`,
     productCost: '125000.50',
@@ -145,11 +139,11 @@ test('employees manage orders; only administrators may delete', async (t) => {
           .set('Origin', 'https://other.test')
           .send(input)
           .expect(403);
-        await agents.technologist.get('/api/v1/users').expect(403);
-        await agents.technologist.get('/api/v1/payment-recipients').expect(403);
-        await agents.technologist
+        await agents.designer.get('/api/v1/users').expect(403);
+        await agents.designer.get('/api/v1/payment-recipients').expect(403);
+        await agents.designer
           .post('/api/v1/users')
-          .set('X-CSRF-Token', agents.technologist.token)
+          .set('X-CSRF-Token', agents.designer.token)
           .send({
             firstName: 'Нарушитель',
             lastName: 'Тестовый',
@@ -285,14 +279,6 @@ test('employees manage orders; only administrators may delete', async (t) => {
         assert.equal(response.body.totalCost, '251251.74');
         assert.equal(response.body.paidAmount, '0.00');
 
-        await agents.technologist
-          .post(`/api/v1/contracts/${mattress.id}/payments`)
-          .set('X-CSRF-Token', agents.technologist.token)
-          .send({
-            amount: '20000',
-            receivedAt: '2026-10-11T12:00:00.000Z',
-          })
-          .expect(403);
         const recipients = await agents.admin
           .get('/api/v1/payment-recipients')
           .expect(200);
@@ -437,10 +423,6 @@ test('employees manage orders; only administrators may delete', async (t) => {
             sellerDirectorName: 'Сидоров Сидор Сидорович',
           },
         });
-        await agents.technologist
-          .post(`/api/v1/contracts/${furniture.id}/documents`)
-          .set('X-CSRF-Token', agents.technologist.token)
-          .expect(403);
         const document = await agents.admin
           .post(`/api/v1/contracts/${furniture.id}/documents`)
           .set('X-CSRF-Token', agents.admin.token)
@@ -479,13 +461,13 @@ test('employees manage orders; only administrators may delete', async (t) => {
           mattressDocument.body.templateVersion,
           /^mattress-docx-v1-[0-9a-f]{12}$/,
         );
-        const download = await agents.claims_manager
+        const download = await agents.designer
           .get(`/api/v1/contracts/${furniture.id}/documents/latest`)
           .expect('Content-Type', /application\/pdf/)
           .expect(200);
         assert.ok(Buffer.isBuffer(download.body));
         assert.equal(download.body.subarray(0, 4).toString(), '%PDF');
-        await agents.claims_manager
+        await agents.designer
           .post(`/api/v1/contracts/${furniture.id}/documents/mandatory`)
           .expect(403);
         const mandatoryDocument = await agents.designer
@@ -498,7 +480,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
           mandatoryDocument.body.templateVersion,
           /^mandatory-contract-docx-v1-[0-9a-f]{12}$/,
         );
-        const mandatoryDownload = await agents.claims_manager
+        const mandatoryDownload = await agents.designer
           .get(`/api/v1/contracts/${furniture.id}/documents/mandatory/latest`)
           .expect('Content-Type', /application\/pdf/)
           .expect(200);
@@ -682,7 +664,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
               cover: 'Cotton',
               quantity: 1,
               unitPrice: '30000',
-              requiredPrepayment: '10000',
+              requiredPrepayment: '20000',
             },
           ],
         }).expect(201);
@@ -696,16 +678,17 @@ test('employees manage orders; only administrators may delete', async (t) => {
         const mattress = created.body.contracts.find(
           (contract) => contract.kind === 'mattress',
         );
-        for (const [contract, amount] of [
-          [furniture, '50000'],
-          [services, '1000'],
-          [mattress, '20000'],
+        for (const [contract, amount, purpose] of [
+          [furniture, '50000', 'Предоплата'],
+          [services, '1000', undefined],
+          [mattress, '20000', 'Предоплата'],
         ]) {
           await agents.designer
             .post(`/api/v1/contracts/${contract.id}/payments`)
             .set('X-CSRF-Token', agents.designer.token)
             .send({
               amount,
+              purpose,
               receivedAt: '2026-10-13T12:00:00.000Z',
             })
             .expect(201);
@@ -882,52 +865,6 @@ test('employees manage orders; only administrators may delete', async (t) => {
       },
     );
     await t.test(
-      'only admins and designers create orders, even with valid CSRF and order data',
-      async () => {
-        const before = await prisma.order.count();
-        for (const role of [
-          'technologist',
-          'senior_technologist',
-          'claims_manager',
-        ]) {
-          await create(role, {
-            ...input,
-            contractNumber: `Запрещён-${suffix}`,
-          }).expect(403);
-          await create(role, {
-            ...input,
-            contractNumber: `Некорректный-${suffix}`,
-            productCost: '-1',
-          }).expect(403);
-        }
-        assert.equal(await prisma.order.count(), before);
-      },
-    );
-    await t.test(
-      'new roles can sign in and read orders but cannot administer users',
-      async () => {
-        for (const role of ['senior_technologist', 'claims_manager']) {
-          assert.equal(
-            (await agents[role].get('/api/v1/auth/me').expect(200)).body.role,
-            role,
-          );
-          await agents[role].get('/api/v1/orders').expect(200);
-          await agents[role].get('/api/v1/users').expect(403);
-          await agents[role]
-            .post('/api/v1/users')
-            .set('X-CSRF-Token', agents[role].token)
-            .send({
-              firstName: 'Попытка',
-              lastName: 'Запрещённая',
-              email: `attempt-${role}-${suffix}@orders.test`,
-              password,
-              role: 'admin',
-            })
-            .expect(403);
-        }
-      },
-    );
-    await t.test(
       'invalid orders are rejected without partial writes or rounding',
       async () => {
         const before = await prisma.order.count();
@@ -948,7 +885,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
           { productCost: null },
           { installationAt: '2026-11-15T14:30:00+03:00' },
           { designerId: users.designer.id.toString() },
-          { techId: users.technologist.id.toString() },
+          { techId: users.designer.id.toString() },
           { designerId: '9223372036854775808' },
           { techId: '0' },
           { customerId: 'forged' },
@@ -1032,7 +969,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
           assert.equal(installment.body.installmentPeriod, 3);
           assert.equal(installment.body.installmentSum, '62500.25');
           assert.equal(installment.body.installmentMonthlyPayment, '20833.42');
-          const installmentOrders = await agents.technologist
+          const installmentOrders = await agents.designer
             .get('/api/v1/orders?pageSize=100')
             .query({ hasInstallment: true })
             .expect(200);
@@ -1046,7 +983,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
               (order) => order.id === regular.body.id,
             ),
           );
-          const regularOrders = await agents.technologist
+          const regularOrders = await agents.designer
             .get('/api/v1/orders?pageSize=100')
             .query({ hasInstallment: false })
             .expect(200);
@@ -1060,7 +997,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
               (order) => order.id === installment.body.id,
             ),
           );
-          await agents.technologist
+          await agents.designer
             .get('/api/v1/orders')
             .query({ hasInstallment: 'invalid' })
             .expect(400);
@@ -1323,7 +1260,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
         assert.equal(updatedSchedule[1].paidAmount, '18749.87');
         assert.equal(updatedSchedule[1].balance, '12500.25');
         assert.equal(updatedSchedule[1].status, 'partial');
-        const fullyPaidPaymentDate = await agents.claims_manager
+        const fullyPaidPaymentDate = await agents.designer
           .get('/api/v1/orders?pageSize=100')
           .query({
             installmentPaymentDateFrom: '2028-02-29',
@@ -1335,7 +1272,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
             (order) => order.id === response.body.id,
           ),
         );
-        const partiallyPaidPaymentDate = await agents.claims_manager
+        const partiallyPaidPaymentDate = await agents.designer
           .get('/api/v1/orders?pageSize=100')
           .query({
             installmentPaymentDateFrom: '2028-03-31',
@@ -1347,7 +1284,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
             (order) => order.id === response.body.id,
           ),
         );
-        const combinedPaymentDateFilters = await agents.claims_manager
+        const combinedPaymentDateFilters = await agents.designer
           .get('/api/v1/orders?pageSize=1')
           .query({
             number: response.body.contractNumber,
@@ -1365,7 +1302,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
           combinedPaymentDateFilters.body.data[0].id,
           response.body.id,
         );
-        const incompatibleInstallmentFilter = await agents.claims_manager
+        const incompatibleInstallmentFilter = await agents.designer
           .get('/api/v1/orders?pageSize=100')
           .query({
             hasInstallment: false,
@@ -1374,7 +1311,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
           })
           .expect(200);
         assert.equal(incompatibleInstallmentFilter.body.total, 0);
-        const missingPaymentDate = await agents.claims_manager
+        const missingPaymentDate = await agents.designer
           .get('/api/v1/orders?pageSize=100')
           .query({
             installmentPaymentDateFrom: '2028-03-01',
@@ -1386,7 +1323,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
             (order) => order.id === response.body.id,
           ),
         );
-        await agents.claims_manager
+        await agents.designer
           .get('/api/v1/orders')
           .query({
             installmentPaymentDateFrom: '2028-03-01',
@@ -1424,7 +1361,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
         ).installmentPlan.schedule;
         assert.equal(restoredSchedule[0].paidAmount, '0.00');
         assert.equal(restoredSchedule[1].paidAmount, '0.00');
-        const refundedPaymentDate = await agents.claims_manager
+        const refundedPaymentDate = await agents.designer
           .get('/api/v1/orders?pageSize=100')
           .query({
             installmentPaymentDateFrom: '2028-02-29',
@@ -1519,10 +1456,6 @@ test('employees manage orders; only administrators may delete', async (t) => {
             reversesId: reversedAdditionalId,
           },
         });
-        await agents.technologist
-          .post(`/api/v1/orders/${legacy.id}/installment-schedule`)
-          .set('X-CSRF-Token', agents.technologist.token)
-          .expect(403);
         const generated = await agents.designer
           .post(`/api/v1/orders/${legacy.id}/installment-schedule`)
           .set('X-CSRF-Token', agents.designer.token)
@@ -1649,13 +1582,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
         let current = (
           await agents.admin.get(`/api/v1/orders/${ids[0]}`).expect(200)
         ).body;
-        for (const [index, role] of [
-          'admin',
-          'designer',
-          'technologist',
-          'senior_technologist',
-          'claims_manager',
-        ].entries()) {
+        for (const [index, role] of ['admin', 'designer'].entries()) {
           const data = {
             ...input,
             contractNumber: `Правка-${suffix}-${index}`,
@@ -1717,7 +1644,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
             contracts: { where: { kind: 'furniture' } },
           },
         });
-        await update('technologist', current.id, {
+        await update('designer', current.id, {
           ...valid,
           contractNumber: occupied.contracts[0].number,
         }).expect(409);
@@ -1746,7 +1673,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
         };
         const responses = await Promise.all([
           update('designer', current.id, { ...data, deliveryCost: '11' }),
-          update('technologist', current.id, { ...data, deliveryCost: '22' }),
+          update('designer', current.id, { ...data, deliveryCost: '22' }),
         ]);
         assert.deepEqual(
           responses.map((response) => response.status).sort(),
@@ -1913,7 +1840,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
             .expect(200);
           assert.deepEqual(lookup.body.data, [response.body]);
         }
-        const phoneLookup = await agents.technologist
+        const phoneLookup = await agents.designer
           .get('/api/v1/customers')
           .query({ search: '123-45-67' })
           .expect(200);
@@ -1956,7 +1883,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
           legalOrder.body.contracts.map((contract) => contract.number).sort(),
           [`ЮР-${suffix}/ЮР`, `ЮР-${suffix}/ЮР/У`].sort(),
         );
-        const filterOptions = await agents.claims_manager
+        const filterOptions = await agents.designer
           .get('/api/v1/orders/filter-options')
           .expect(200);
         assert.deepEqual(
@@ -2041,7 +1968,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
         customerIds.push(customer.body.id);
         for (const key of ['address', 'floor', 'elevator'])
           assert.ok(!(key in customer.body));
-        const lookup = await agents.technologist
+        const lookup = await agents.designer
           .get('/api/v1/customers')
           .query({ search: basic.lastName })
           .expect(200);
@@ -2069,14 +1996,14 @@ test('employees manage orders; only administrators may delete', async (t) => {
             canChangeType: false,
           });
           if (index === 0) {
-            const filtered = await agents.technologist
+            const filtered = await agents.designer
               .get('/api/v1/orders?pageSize=100')
               .query({ customerId: customer.body.id })
               .expect(200);
             assert.ok(
               filtered.body.data.some((order) => order.id === linked.body.id),
             );
-            const missing = await agents.technologist
+            const missing = await agents.designer
               .get('/api/v1/orders?pageSize=100')
               .query({
                 customerId: '00000000-0000-4000-8000-000000000000',
@@ -2085,7 +2012,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
             assert.ok(
               !missing.body.data.some((order) => order.id === linked.body.id),
             );
-            await agents.technologist
+            await agents.designer
               .get('/api/v1/orders')
               .query({ customerId: 'not-a-uuid' })
               .expect(400);
@@ -2093,10 +2020,10 @@ test('employees manage orders; only administrators may delete', async (t) => {
           const stored = await prisma.order.findUnique({
             where: { id: linked.body.id },
           });
-          const read = await agents.claims_manager
+          const read = await agents.designer
             .get(`/api/v1/orders/${linked.body.id}`)
             .expect(200);
-          const listed = await agents.senior_technologist
+          const listed = await agents.designer
             .get('/api/v1/orders?pageSize=100')
             .expect(200);
           for (const order of [
@@ -2108,7 +2035,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
             for (const [key, value] of Object.entries(details))
               assert.equal(order[key], value);
           }
-          const preserved = await update('technologist', linked.body.id, {
+          const preserved = await update('designer', linked.body.id, {
             ...input,
             contractNumber: linked.body.contractNumber,
             version: 0,
@@ -2117,7 +2044,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
           assert.equal(preserved.body.customer, null);
           for (const [key, value] of Object.entries(details))
             assert.equal(preserved.body[key], value);
-          const cleared = await update('senior_technologist', linked.body.id, {
+          const cleared = await update('designer', linked.body.id, {
             ...input,
             contractNumber: linked.body.contractNumber,
             version: 1,
@@ -2145,9 +2072,9 @@ test('employees manage orders; only administrators may delete', async (t) => {
           ids.push(response.body.id);
           independent.push(response.body);
         }
-        await agents.claims_manager
+        await agents.designer
           .patch(`/api/v1/customers/${customer.body.id}`)
-          .set('X-CSRF-Token', agents.claims_manager.token)
+          .set('X-CSRF-Token', agents.designer.token)
           .send({
             ...basic,
             firstName: 'Новое имя',
@@ -2192,7 +2119,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
             contractNumber: `Неверная-доставка-${suffix}`,
             ...invalid,
           }).expect(400);
-          await update('claims_manager', independent[0].id, {
+          await update('designer', independent[0].id, {
             ...input,
             contractNumber: independent[0].contractNumber,
             version: 0,
@@ -2241,7 +2168,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
           stored.orderDate.toISOString(),
           '2024-02-29T00:00:00.000Z',
         );
-        const preserved = await update('technologist', created.body.id, {
+        const preserved = await update('designer', created.body.id, {
           ...input,
           contractNumber: created.body.contractNumber,
           version: 0,
@@ -2358,17 +2285,17 @@ test('employees manage orders; only administrators may delete', async (t) => {
         assert.equal(created.body.email, 'client@example.test');
         assert.equal(created.body.passportNumber, '4510 123456');
         assert.equal(created.body.passportIssuedBy, 'Тестовый отдел');
-        const lookup = await agents.technologist
+        const lookup = await agents.designer
           .get('/api/v1/customers')
           .query({ search: basic.lastName })
           .expect(200);
         assert.deepEqual(lookup.body.data, [created.body]);
-        const emailLookup = await agents.technologist
+        const emailLookup = await agents.designer
           .get('/api/v1/customers')
           .query({ search: 'client@example.test' })
           .expect(200);
         assert.deepEqual(emailLookup.body.data, [created.body]);
-        const listed = await agents.claims_manager
+        const listed = await agents.designer
           .get('/api/v1/customers/page?pageSize=100')
           .expect(200);
         assert.deepEqual(
@@ -2387,9 +2314,9 @@ test('employees manage orders; only administrators may delete', async (t) => {
         });
         let customerVersion = created.body.version;
         const patch = (data) =>
-          agents.technologist
+          agents.designer
             .patch(`/api/v1/customers/${created.body.id}`)
-            .set('X-CSRF-Token', agents.technologist.token)
+            .set('X-CSRF-Token', agents.designer.token)
             .send({ ...data, version: customerVersion });
         const preserved = await patch(basic).expect(200);
         assert.equal(preserved.body.version, created.body.version + 1);
@@ -2464,7 +2391,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
           version: 0,
         };
         const preserved = await update(
-          'technologist',
+          'designer',
           created.body.id,
           data,
         ).expect(200);
@@ -2504,7 +2431,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
         const first = await agents.designer
           .get('/api/v1/orders?page=1&pageSize=1')
           .expect(200);
-        const second = await agents.technologist
+        const second = await agents.designer
           .get('/api/v1/orders?page=2&pageSize=1')
           .expect(200);
         assert.equal(first.body.data.length, 1);

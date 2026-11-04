@@ -1055,6 +1055,81 @@ test('order migration preserves historical data', async () => {
         .count,
       3,
     );
+    // Removing roles must preserve every user field except the retired role,
+    // along with all historical order/customer/contract data.
+    const usersBeforeRoleRemoval = (
+      await client.query('SELECT * FROM users ORDER BY id')
+    ).rows;
+    const snapshotsBeforeRoleRemoval = {};
+    for (const table of [
+      'orders',
+      'customers',
+      'contracts',
+      'contract_payments',
+      'contract_documents',
+      'sessions',
+    ]) {
+      snapshotsBeforeRoleRemoval[table] = (
+        await client.query(`SELECT * FROM ${table} ORDER BY 1`)
+      ).rows;
+    }
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202611040001_remove_employee_roles/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    assert.deepEqual(
+      (await client.query('SELECT * FROM users ORDER BY id')).rows,
+      usersBeforeRoleRemoval.map((user) => ({
+        ...user,
+        role: [
+          'technologist',
+          'senior_technologist',
+          'claims_manager',
+        ].includes(user.role)
+          ? 'designer'
+          : user.role,
+      })),
+    );
+    for (const [table, rows] of Object.entries(snapshotsBeforeRoleRemoval)) {
+      assert.deepEqual(
+        (await client.query(`SELECT * FROM ${table} ORDER BY 1`)).rows,
+        rows,
+      );
+    }
+    const targetId = usersBeforeRoleRemoval.find(
+      (user) => user.role === 'technologist',
+    ).id;
+    for (const role of [
+      'technologist',
+      'senior_technologist',
+      'claims_manager',
+      'sales',
+    ]) {
+      await assert.rejects(
+        client.query('UPDATE users SET role=$1 WHERE id=$2', [role, targetId]),
+        (error) => error.code === '23514',
+      );
+      await assert.rejects(
+        client.query(
+          `INSERT INTO users (first_name, last_name, email, password_hash, role)
+        VALUES ('Invalid', 'Role', $1, 'hash', $2)`,
+          [`${role}@retired.test`, role],
+        ),
+        (error) => error.code === '23514',
+      );
+    }
+    for (const role of ['admin', 'designer']) {
+      await client.query(
+        `INSERT INTO users (first_name, last_name, email, password_hash, role)
+        VALUES ('Supported', 'Role', $1, 'hash', $2)`,
+        [`${role}@supported.test`, role],
+      );
+    }
   } finally {
     await client.query('ROLLBACK');
     await client.query('SET search_path TO public');

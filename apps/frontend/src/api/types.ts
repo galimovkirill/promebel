@@ -57,7 +57,4 @@ export const ELEVATOR_LABELS: Record<Elevator, string> = {
 export const ROLE_LABELS: Record<Role, string> = {
   admin: 'Администратор',
   designer: 'Дизайнер',
-  technologist: 'Технолог',
-  senior_technologist: 'Старший технолог',
-  claims_manager: 'Менеджер по рекламациям',
 };

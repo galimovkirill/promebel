@@ -82,6 +82,12 @@ try:
         run(['pnpm', 'exec', 'eslint', 'apps/backend'])
         # Reuse the backend compiled by OpenAPI export; fixtures need no database.
         run(['node', 'scripts/verify-backend.mjs', '--skip-build'])
+        if scope == 'full':
+            run(['make', 'db', 'ACTION=admin'])
+            repeated = subprocess.run(['make', 'db', 'ACTION=admin'], cwd=project, env=test_env,
+                                      capture_output=True, text=True)
+            if repeated.returncode == 0 or 'An admin already exists' not in repeated.stderr:
+                raise RuntimeError('Repeated admin bootstrap did not refuse correctly.')
         run(['pnpm', '--filter', '@promebel/backend', 'exec', 'node', '--test', '--test-concurrency=1',
              'test/attachments.test.cjs', 'test/auth-users.test.cjs', 'test/blacklist.test.cjs',
              'test/orders.test.cjs',
@@ -94,14 +100,14 @@ try:
         for _ in range(2):
             run(['pnpm', '--filter', '@promebel/backend', 'exec', 'node',
                  'dist/scripts/demo-reset.js'], overrides=demo_reset_environment)
+            run(['pnpm', '--filter', '@promebel/backend', 'exec', 'node', '--test',
+                 'test/demo-reset.test.cjs'], overrides=demo_reset_environment)
     if scope == 'full':
         run(['pnpm', '--filter', '@promebel/frontend', 'build'], overrides={'NODE_ENV': 'production'})
-        run(['make', 'db', 'ACTION=admin'])
-        repeated = subprocess.run(['make', 'db', 'ACTION=admin'], cwd=project, env=test_env,
-                                  capture_output=True, text=True)
-        if repeated.returncode == 0 or 'An admin already exists' not in repeated.stderr:
-            raise RuntimeError('Repeated admin bootstrap did not refuse correctly.')
-        run(['make', 'verify', 'SCOPE=e2e'])
+        run(['make', 'verify', 'SCOPE=e2e'], overrides={
+            'E2E_ADMIN_EMAIL': demo_reset_environment['DEMO_ADMIN_EMAIL'],
+            'E2E_ADMIN_PASSWORD': demo_reset_environment['DEMO_PASSWORD'],
+        })
     print(f'PASS: {scope} verification completed against disposable PostgreSQL.', flush=True)
 finally:
     if started:

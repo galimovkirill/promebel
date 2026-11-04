@@ -7,7 +7,7 @@ The interface language is Russian, including library controls, validation, notif
 ## Implemented features
 
 - Sign in with email and password; no registration page or registration API.
-- Supported roles: `admin`, `designer`, `technologist`, `senior_technologist` and `claims_manager` (Администратор, Дизайнер, Технолог, Старший технолог, Менеджер по рекламациям). See [roles and permissions](docs/roles.md).
+- Supported roles: `admin` and `designer` (Администратор, Дизайнер). See [roles and permissions](docs/roles.md).
 - Admins have a guarded users table with server pagination and a creation form. They can create any supported role, including another admin.
 - New users can sign in immediately with the email and password entered by the admin.
 - All authenticated employees can open `/orders` from «Заказы», browse the paginated table and edit orders in a modal. Only admins and designers can create orders; only admins can delete them, with confirmation. The «Заказчик» section offers searchable customer selection and customer creation without losing the order draft. The table combines delivery and assembly prices into «Стоимость услуг». See [the orders specification](docs/orders.md).

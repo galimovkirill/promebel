@@ -38,6 +38,11 @@ Database-backed API verification requires explicit approval before execution:
 | `make verify SCOPE=local`    | Runs the complete local database, API and real-backend browser workflow in a disposable cluster.                                                                              |
 | `make verify SCOPE=docker`   | Builds and verifies an isolated stack with a disposable PostgreSQL volume.                                                                                                    |
 
+The API and local scopes reset the disposable demo database twice. After each
+reset, `demo-reset.test.cjs` checks both supported roles, administrator/designer
+login, health and user/showroom/customer/order reads, plus representative
+payment and installment data.
+
 Use public Make targets. API tests that write data remain approval-gated even
 when their database is disposable. Contract generation from an already
 approved schema does not connect to a database and needs no database approval.

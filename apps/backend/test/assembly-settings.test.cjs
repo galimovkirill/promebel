@@ -19,13 +19,7 @@ const { Prisma } = require('../dist/generated/prisma/client');
 
 // Real controller, service and guards; all reads use an in-memory substitute.
 test('all employees read factory settings; only admins edit them', async () => {
-  const roles = [
-    'admin',
-    'designer',
-    'technologist',
-    'senior_technologist',
-    'claims_manager',
-  ];
+  const roles = ['admin', 'designer'];
   let settings = {
     sellerLegalName: 'ООО «Новая мебель»',
     sellerDirectorName: 'Иванов Иван Иванович',
@@ -221,14 +215,14 @@ test('all employees read factory settings; only admins edit them', async () => {
       .expect(200);
     assert.deepEqual(empty.body, { assemblyPercent: null });
     assert.deepEqual(
-      (await request(server).get(fullPath).set('x-test-user', '5').expect(200))
+      (await request(server).get(fullPath).set('x-test-user', '2').expect(200))
         .body,
       publicSettings(),
     );
     settings = null;
     await request(server).get(path).set('x-test-user', '1').expect(404);
     await request(server).get(liftingPath).set('x-test-user', '1').expect(404);
-    await request(server).get(fullPath).set('x-test-user', '5').expect(404);
+    await request(server).get(fullPath).set('x-test-user', '2').expect(404);
     assert.equal(writes, 1);
   } finally {
     await app.close();

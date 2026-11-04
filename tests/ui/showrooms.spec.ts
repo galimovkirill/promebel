@@ -65,12 +65,7 @@ test('admin creates, edits and archives showrooms', async ({
   });
 });
 
-for (const role of [
-  'designer',
-  'technologist',
-  'senior_technologist',
-  'claims_manager',
-] as const) {
+for (const role of ['designer'] as const) {
   test(`showroom management is admin-only for ${role}`, async ({
     page,
     api,

@@ -33,7 +33,7 @@ test('admin sections are grouped in the management menu', async ({
   await expect(menu).not.toBeVisible();
 });
 
-for (const role of ['senior_technologist', 'claims_manager'] as const) {
+for (const role of ['admin', 'designer'] as const) {
   test(`admin creates ${role} with Russian role labels`, async ({
     page,
     api,
@@ -65,6 +65,11 @@ for (const role of ['senior_technologist', 'claims_manager'] as const) {
     await form
       .getByRole('combobox', { name: 'Роль', exact: true })
       .press('ArrowDown');
+    await expect(
+      page.locator(
+        '.ant-select-dropdown:visible .ant-select-item-option-content',
+      ),
+    ).toHaveText(['Администратор', 'Дизайнер']);
     await page
       .locator('.ant-select-dropdown')
       .getByText(ROLE_LABELS[role], { exact: true })
@@ -171,7 +176,7 @@ test('admin edits and deletes users with safe self-account controls', async ({
   await editForm.getByRole('combobox', { name: 'Роль' }).press('ArrowDown');
   await page
     .locator('.ant-select-dropdown')
-    .getByText('Технолог', { exact: true })
+    .getByText('Администратор', { exact: true })
     .click();
   await page.screenshot({
     path: info.outputPath('users-edit.png'),
@@ -186,7 +191,7 @@ test('admin edits and deletes users with safe self-account controls', async ({
   expect(api.mutations[0]).toMatchObject({
     method: 'PATCH',
     path: '/api/v1/users/2',
-    body: { lastName: 'Петров', role: 'technologist' },
+    body: { lastName: 'Петров', role: 'admin' },
   });
   expect(api.mutations[0].body).not.toHaveProperty('password');
 
@@ -234,12 +239,7 @@ test('admin edits and deletes users with safe self-account controls', async ({
   });
 });
 
-for (const role of [
-  'designer',
-  'technologist',
-  'senior_technologist',
-  'claims_manager',
-] as const) {
+for (const role of ['designer'] as const) {
   test(`user management is admin-only for ${role}`, async ({ page, api }) => {
     api.role = role;
     api.allowMutations = true;

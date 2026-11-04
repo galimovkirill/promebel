@@ -34,7 +34,7 @@ test('authenticated employees upload, list, rename and download order attachment
   const users = {};
   let orderId;
   try {
-    for (const role of ['admin', 'technologist']) {
+    for (const role of ['admin', 'designer']) {
       users[role] = await prisma.user.create({
         data: {
           firstName: role,
@@ -70,14 +70,14 @@ test('authenticated employees upload, list, rename and download order attachment
     await request(server)
       .get(`/api/v1/orders/${orderId}/attachments`)
       .expect(401);
-    await agents.technologist
+    await agents.designer
       .post(`/api/v1/orders/${orderId}/attachments`)
       .attach('file', Buffer.from('without csrf'), 'draft.txt')
       .expect(403);
 
-    const uploaded = await agents.technologist
+    const uploaded = await agents.designer
       .post(`/api/v1/orders/${orderId}/attachments`)
-      .set('X-CSRF-Token', agents.technologist.token)
+      .set('X-CSRF-Token', agents.designer.token)
       .field('displayName', 'Утверждённый дизайн кухни')
       .attach('file', Buffer.from('attachment contents'), {
         filename: 'kitchen-final.psd',
@@ -88,8 +88,8 @@ test('authenticated employees upload, list, rename and download order attachment
     assert.equal(uploaded.body.originalName, 'kitchen-final.psd');
     assert.equal(uploaded.body.sizeBytes, '19');
     assert.deepEqual(uploaded.body.uploadedBy, {
-      id: users.technologist.id.toString(),
-      name: `${users.technologist.lastName} ${users.technologist.firstName}`,
+      id: users.designer.id.toString(),
+      name: `${users.designer.lastName} ${users.designer.firstName}`,
     });
 
     const stored = await prisma.orderAttachment.findUniqueOrThrow({
@@ -104,9 +104,9 @@ test('authenticated employees upload, list, rename and download order attachment
     assert.equal(listed.body.length, 1);
     assert.equal(listed.body[0].id, uploaded.body.id);
 
-    const renamed = await agents.technologist
+    const renamed = await agents.designer
       .patch(`/api/v1/orders/${orderId}/attachments/${uploaded.body.id}`)
-      .set('X-CSRF-Token', agents.technologist.token)
+      .set('X-CSRF-Token', agents.designer.token)
       .send({ displayName: 'Финальный дизайн' })
       .expect(200);
     assert.equal(renamed.body.displayName, 'Финальный дизайн');

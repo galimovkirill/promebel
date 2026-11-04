@@ -1863,10 +1863,7 @@
             "type": "string",
             "enum": [
               "admin",
-              "designer",
-              "technologist",
-              "senior_technologist",
-              "claims_manager"
+              "designer"
             ]
           },
           "createdAt": {
@@ -1956,10 +1953,7 @@
             "type": "string",
             "enum": [
               "admin",
-              "designer",
-              "technologist",
-              "senior_technologist",
-              "claims_manager"
+              "designer"
             ]
           }
         },
@@ -2001,10 +1995,7 @@
             "type": "string",
             "enum": [
               "admin",
-              "designer",
-              "technologist",
-              "senior_technologist",
-              "claims_manager"
+              "designer"
             ]
           }
         }
@@ -2424,10 +2415,7 @@
             "type": "string",
             "enum": [
               "admin",
-              "designer",
-              "technologist",
-              "senior_technologist",
-              "claims_manager"
+              "designer"
             ]
           }
         },
@@ -3345,10 +3333,7 @@
             "type": "string",
             "enum": [
               "admin",
-              "designer",
-              "technologist",
-              "senior_technologist",
-              "claims_manager"
+              "designer"
             ]
           }
         },

@@ -212,10 +212,10 @@ test('email/password authentication and admin-only user management', async (t) =
       },
     );
     await t.test(
-      'administrator creates both new employee roles with hashed passwords',
+      'administrator creates both supported roles with hashed passwords',
       async () => {
-        for (const role of ['senior_technologist', 'claims_manager']) {
-          const email = `${role}-${suffix}@example.test`;
+        for (const role of ['admin', 'designer']) {
+          const email = `supported-${role}-${suffix}@example.test`;
           const response = await admin
             .post('/api/v1/users')
             .set('X-CSRF-Token', adminToken)
@@ -253,6 +253,9 @@ test('email/password authentication and admin-only user management', async (t) =
         };
         for (const changes of [
           { role: 'sales' },
+          { role: 'technologist' },
+          { role: 'senior_technologist' },
+          { role: 'claims_manager' },
           { password: 'short' },
           { password: '🔑'.repeat(30) },
           { firstName: '   ' },
@@ -267,6 +270,28 @@ test('email/password authentication and admin-only user management', async (t) =
             .send({ ...input, ...changes })
             .expect(400);
         }
+        const target = await prisma.user.findUniqueOrThrow({
+          where: { email: designerEmail },
+        });
+        for (const role of [
+          'technologist',
+          'senior_technologist',
+          'claims_manager',
+        ]) {
+          await admin
+            .patch(`/api/v1/users/${target.id}`)
+            .set('X-CSRF-Token', adminToken)
+            .send({ role })
+            .expect(400);
+          await assert.rejects(
+            prisma.user.update({ where: { id: target.id }, data: { role } }),
+          );
+        }
+        assert.equal(
+          (await prisma.user.findUniqueOrThrow({ where: { id: target.id } }))
+            .role,
+          'designer',
+        );
         await assert.rejects(
           prisma.user.updateMany({
             where: { email: designerEmail },
@@ -354,16 +379,17 @@ test('email/password authentication and admin-only user management', async (t) =
           .set('X-CSRF-Token', adminToken)
           .send({
             firstName: '  Обновлённый  ',
-            middleName: '   ',
+            lastName: 'Тестовый',
+            middleName: null,
             email: changedEmail.toUpperCase(),
             password: changedPassword,
-            role: 'technologist',
+            role: 'admin',
           })
           .expect(200);
         assert.equal(response.body.name, 'Тестовый Обновлённый');
         assert.equal(response.body.middleName, null);
         assert.equal(response.body.email, changedEmail);
-        assert.equal(response.body.role, 'technologist');
+        assert.equal(response.body.role, 'admin');
         assert.equal(response.body.password, undefined);
         const stored = await prisma.user.findUniqueOrThrow({
           where: { email: changedEmail },

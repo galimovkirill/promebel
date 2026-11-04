@@ -1,13 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Role } from '../../apps/frontend/src/api/types';
 
-for (const role of [
-  'admin',
-  'designer',
-  'technologist',
-  'senior_technologist',
-  'claims_manager',
-] satisfies Role[]) {
+for (const role of ['admin', 'designer'] satisfies Role[]) {
   test(`blacklist access is restricted for ${role}`, async ({ page, api }) => {
     api.role = role;
     api.allowMutations = true;

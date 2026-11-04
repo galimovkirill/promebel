@@ -1,14 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
-type EmployeeRole =
-  'designer' | 'technologist' | 'senior_technologist' | 'claims_manager';
+type EmployeeRole = 'designer';
 
 const roleLabels: Record<'admin' | EmployeeRole, string> = {
   admin: 'Администратор',
   designer: 'Дизайнер',
-  technologist: 'Технолог',
-  senior_technologist: 'Старший технолог',
-  claims_manager: 'Менеджер по рекламациям',
 };
 
 const employeeRoles = Object.keys(roleLabels).filter(
@@ -93,7 +89,9 @@ async function assertOrderPermissions(
 
 test.use({ locale: 'en-US' });
 
-test('current order workflow and all five employee roles', async ({ page }) => {
+test('current order workflow and both supported employee roles', async ({
+  page,
+}) => {
   test.setTimeout(120_000);
   const adminEmail = process.env.E2E_ADMIN_EMAIL;
   const adminPassword = process.env.E2E_ADMIN_PASSWORD;
@@ -155,7 +153,7 @@ test('current order workflow and all five employee roles', async ({ page }) => {
 
   await page.goto('/orders');
   for (const column of [
-    'Базовый номер договора',
+    'Номер договора',
     'Стоимость',
     'Оплачено',
     'Дизайнер',

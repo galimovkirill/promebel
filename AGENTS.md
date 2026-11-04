@@ -46,7 +46,7 @@ and affected-path verification under `docs/workflow/database.md`.
 
 ## Permissions
 
-All authenticated employees, including `senior_technologist` and `claims_manager`,
+The supported roles are `admin` and `designer`. All authenticated employees
 may list/edit orders and list/create/edit customers. Only `admin` and `designer`
 may create orders. Only `admin` may delete orders/customers or administer users.
 

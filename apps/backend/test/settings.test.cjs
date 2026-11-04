@@ -43,13 +43,7 @@ test('factory settings: singleton, admin permissions, precise percentages and co
   const update = (role, data) =>
     agents[role].patch(path).set('X-CSRF-Token', agents[role].token).send(data);
   try {
-    for (const role of [
-      'admin',
-      'designer',
-      'technologist',
-      'senior_technologist',
-      'claims_manager',
-    ]) {
+    for (const role of ['admin', 'designer']) {
       const user = await prisma.user.create({
         data: {
           firstName: role,
@@ -120,12 +114,7 @@ test('factory settings: singleton, admin permissions, precise percentages and co
           .set('Origin', 'https://other.test')
           .send(input)
           .expect(403);
-        for (const role of [
-          'designer',
-          'technologist',
-          'senior_technologist',
-          'claims_manager',
-        ]) {
+        for (const role of ['designer']) {
           assert.deepEqual(
             (await agents[role].get(path).expect(200)).body,
             (await agents.admin.get(path).expect(200)).body,

@@ -553,7 +553,7 @@ export interface components {
             /** Format: email */
             email: string;
             /** @enum {string} */
-            role: "admin" | "designer" | "technologist" | "senior_technologist" | "claims_manager";
+            role: "admin" | "designer";
             /** Format: date-time */
             createdAt: string;
         };
@@ -575,7 +575,7 @@ export interface components {
             email: string;
             password: string;
             /** @enum {string} */
-            role: "admin" | "designer" | "technologist" | "senior_technologist" | "claims_manager";
+            role: "admin" | "designer";
         };
         UpdateUserDto: {
             firstName?: string;
@@ -585,7 +585,7 @@ export interface components {
             email?: string;
             password?: string;
             /** @enum {string} */
-            role?: "admin" | "designer" | "technologist" | "senior_technologist" | "claims_manager";
+            role?: "admin" | "designer";
         };
         CustomerDto: {
             /** @enum {string} */
@@ -689,7 +689,7 @@ export interface components {
             id: string;
             name: string;
             /** @enum {string} */
-            role: "admin" | "designer" | "technologist" | "senior_technologist" | "claims_manager";
+            role: "admin" | "designer";
         };
         LatestContractDocumentDto: {
             /** Format: uuid */
@@ -940,7 +940,7 @@ export interface components {
             id: string;
             name: string;
             /** @enum {string} */
-            role: "admin" | "designer" | "technologist" | "senior_technologist" | "claims_manager";
+            role: "admin" | "designer";
         };
         ContractPaymentDto: {
             id: string;

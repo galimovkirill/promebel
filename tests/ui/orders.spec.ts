@@ -791,25 +791,6 @@ test('designer records payments for themself', async ({ page, api }) => {
   });
 });
 
-test('other employees can only view payment history', async ({ page, api }) => {
-  api.role = 'technologist';
-  await page.goto('/orders');
-  await page
-    .getByRole('button', {
-      name: `Открыть платежи заказа ${fixtureOrder.number}`,
-    })
-    .click();
-  const dialog = page.getByRole('dialog', {
-    name: `Платежи по заказу ${fixtureOrder.number}`,
-  });
-  await expect(
-    dialog.getByText('Для вашей роли доступен только просмотр платежей.'),
-  ).toBeVisible();
-  await expect(
-    dialog.getByRole('button', { name: 'Записать платёж' }),
-  ).toHaveCount(0);
-});
-
 test('order editing adds a mattress contract without installment controls', async ({
   page,
   api,
@@ -1005,7 +986,7 @@ test('employee uploads, renames and downloads an order attachment', async ({
   page,
   api,
 }, testInfo) => {
-  api.role = 'technologist';
+  api.role = 'designer';
   api.allowMutations = true;
   await page.goto('/orders');
   await page
@@ -1800,13 +1781,7 @@ test('assembly settings failure offers Russian retry without overwriting manual 
   await expect(assembly).toHaveValue('50');
 });
 
-for (const role of [
-  'admin',
-  'designer',
-  'technologist',
-  'senior_technologist',
-  'claims_manager',
-] satisfies Role[]) {
+for (const role of ['admin', 'designer'] satisfies Role[]) {
   test(`${role}: compact actions, Russian tooltips and order dialogs`, async ({
     page,
     api,
@@ -1955,24 +1930,24 @@ for (const role of [
   });
 }
 
-test('technologist empty orders list has no creation invitation', async ({
+test('designer empty orders list offers order creation', async ({
   page,
   api,
 }, info) => {
-  api.role = 'technologist';
+  api.role = 'designer';
   api.orders = [];
   await page.goto('/orders');
   await expect(
     page.getByText('Заказов пока нет.', { exact: true }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Создать заказ', exact: true }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   await expect(
     page.getByText('Заказов пока нет. Создайте первый заказ.', { exact: true }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   await page.screenshot({
-    path: info.outputPath('orders-empty-technologist.png'),
+    path: info.outputPath('orders-empty-designer.png'),
     fullPage: true,
     animations: 'disabled',
   });
