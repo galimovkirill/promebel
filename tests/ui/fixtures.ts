@@ -439,18 +439,63 @@ export const test = base.extend<{ api: MockCrm }>({
             if (path === '/api/v1/customers/page') {
               const page = Number(searchParams.get('page') ?? 1);
               const pageSize = Number(searchParams.get('pageSize') ?? 25);
-              const customers = [...api.customers].sort(
-                (a, b) =>
-                  (a.legalName ?? a.lastName ?? '').localeCompare(
-                    b.legalName ?? b.lastName ?? '',
-                    'ru-RU',
-                  ) ||
-                  (a.firstName ?? '').localeCompare(
-                    b.firstName ?? '',
-                    'ru-RU',
-                  ) ||
-                  a.id.localeCompare(b.id),
-              );
+              const filterKeys = [
+                'fullName',
+                'type',
+                'phone',
+                'passportNumber',
+                'inn',
+                'kpp',
+                'page',
+                'pageSize',
+              ];
+              for (const key of searchParams.keys()) {
+                if (!filterKeys.includes(key))
+                  throw new Error(`Unexpected customer page filter: ${key}`);
+              }
+              const customers = api.customers
+                .filter((customer) => {
+                  const type = searchParams.get('type');
+                  if (type && customer.type !== type) return false;
+                  const name = [
+                    customer.lastName,
+                    customer.firstName,
+                    customer.middleName,
+                  ]
+                    .join(' ')
+                    .toLowerCase();
+                  const terms = (searchParams.get('fullName') ?? '')
+                    .toLowerCase()
+                    .split(/\s+/)
+                    .filter(Boolean);
+                  if (!terms.every((term) => name.includes(term))) return false;
+                  const phone = searchParams.get('phone');
+                  if (phone) {
+                    let digits = phone.replace(/\D/g, '');
+                    if (digits.startsWith('8')) digits = `+7${digits.slice(1)}`;
+                    else if (digits.startsWith('7')) digits = `+${digits}`;
+                    if (!digits || !customer.phoneNumber?.includes(digits))
+                      return false;
+                  }
+                  return (['passportNumber', 'inn', 'kpp'] as const).every(
+                    (key) => {
+                      const value = searchParams.get(key);
+                      return !value || customer[key]?.includes(value);
+                    },
+                  );
+                })
+                .sort(
+                  (a, b) =>
+                    (a.legalName ?? a.lastName ?? '').localeCompare(
+                      b.legalName ?? b.lastName ?? '',
+                      'ru-RU',
+                    ) ||
+                    (a.firstName ?? '').localeCompare(
+                      b.firstName ?? '',
+                      'ru-RU',
+                    ) ||
+                    a.id.localeCompare(b.id),
+                );
               return route.fulfill({
                 json: {
                   data: customers.slice((page - 1) * pageSize, page * pageSize),

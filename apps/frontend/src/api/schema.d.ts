@@ -1384,6 +1384,12 @@ export interface operations {
     CustomersController_page: {
         parameters: {
             query?: {
+                fullName?: string;
+                phone?: string;
+                passportNumber?: string;
+                inn?: string;
+                kpp?: string;
+                type?: "individual" | "legalEntity";
                 page?: number;
                 pageSize?: number;
             };

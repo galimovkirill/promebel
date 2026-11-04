@@ -543,3 +543,136 @@ test('stale customer edits are rejected without losing form values', async ({
   await expect(form.getByLabel('Имя', { exact: true })).toHaveValue('Мария');
   expect(api.mutations).toEqual([]);
 });
+
+test('clients filters search all pages, combine fields and reset', async ({
+  page,
+  api,
+}, info) => {
+  api.customers = Array.from({ length: 61 }, (_, index) => ({
+    ...fixtureCustomer,
+    id: `client-${index}`,
+    lastName: `Клиент${String(index).padStart(2, '0')}`,
+    phoneNumber: index === 60 ? '+79161234567' : '+79990000000',
+    passportNumber: index === 60 ? '4510 123456' : null,
+  }));
+  api.customers.push({
+    ...fixtureCustomer,
+    id: 'legal',
+    type: 'legalEntity',
+    firstName: null,
+    lastName: null,
+    middleName: null,
+    phoneNumber: null,
+    legalName: 'ООО «Ромашка»',
+    inn: '7701234567',
+    kpp: '770101001',
+  });
+  await page.goto('/clients');
+  await expect(page.getByText('Клиентов: 62', { exact: true })).toBeVisible();
+  const filters = page.getByRole('region', { name: 'Фильтры', exact: true });
+  const apply = filters.getByRole('button', { name: 'Применить' });
+  const reset = filters.getByRole('button', { name: 'Сбросить', exact: true });
+  const row = page.getByRole('row').filter({ hasText: 'Клиент60' });
+  await page.getByLabel('Следующая страница', { exact: true }).click();
+  await expect(
+    page.getByRole('row').filter({ hasText: 'Клиент25' }),
+  ).toBeVisible();
+  await filters.getByLabel('ФИО', { exact: true }).fill('  АННА Клиент60  ');
+  await apply.click();
+  await expect(row).toBeVisible();
+  await expect(page.getByText('Клиентов: 1', { exact: true })).toBeVisible();
+  await expect(
+    page.getByLabel('Предыдущая страница', { exact: true }),
+  ).toBeDisabled();
+  await reset.click();
+  await expect(page.getByText('Клиентов: 62', { exact: true })).toBeVisible();
+  await filters
+    .getByLabel('Телефон', { exact: true })
+    .fill('8 (916) 123-45-67');
+  await expect(filters.getByLabel('Телефон', { exact: true })).toHaveValue(
+    '+7 (916) 123-45-67',
+  );
+  await apply.click();
+  await expect(row).toBeVisible();
+  await expect(page.getByText('Клиентов: 1', { exact: true })).toBeVisible();
+  await filters.getByLabel('Телефон', { exact: true }).fill('916');
+  await expect(filters.getByLabel('Телефон', { exact: true })).toHaveValue(
+    '+7 (916)',
+  );
+  await apply.click();
+  await expect(row).toBeVisible();
+  await expect(page.getByText('Клиентов: 1', { exact: true })).toBeVisible();
+  await reset.click();
+  await expect(page.getByText('Клиентов: 62', { exact: true })).toBeVisible();
+  await filters
+    .getByLabel('Серия и номер паспорта', { exact: true })
+    .fill('4510123456');
+  await expect(
+    filters.getByLabel('Серия и номер паспорта', { exact: true }),
+  ).toHaveValue('4510 123456');
+  await apply.click();
+  await expect(row).toBeVisible();
+  await expect(page.getByText('Клиентов: 1', { exact: true })).toBeVisible();
+  await filters
+    .getByLabel('Серия и номер паспорта', { exact: true })
+    .fill('4510');
+  await apply.click();
+  await expect(row).toBeVisible();
+  await expect(page.getByText('Клиентов: 1', { exact: true })).toBeVisible();
+  await filters.getByLabel('Телефон', { exact: true }).fill('00000000');
+  await apply.click();
+  await expect(
+    page.getByText('Клиенты не найдены', { exact: true }),
+  ).toBeVisible();
+  await reset.click();
+  await expect(page.getByText('Клиентов: 62', { exact: true })).toBeVisible();
+  await filters.getByLabel('Тип клиента', { exact: true }).click();
+  await page
+    .locator('.ant-select-dropdown:visible')
+    .getByText('Юридическое лицо', { exact: true })
+    .click();
+  await apply.click();
+  await expect(page.getByText('Клиентов: 1', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('cell', { name: 'ООО «Ромашка»', exact: true }),
+  ).toBeVisible();
+  await filters.getByLabel('ИНН', { exact: true }).fill('770123');
+  await filters.getByLabel('КПП', { exact: true }).fill('101001');
+  await apply.click();
+  await expect(page.getByText('Выбрано: 3', { exact: true })).toBeVisible();
+  await expect(page.getByText('Клиентов: 1', { exact: true })).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    )
+    .toBe(true);
+  await page.screenshot({
+    path: info.outputPath('clients-filters.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+  await filters.getByLabel('КПП', { exact: true }).fill('999');
+  await apply.click();
+  await expect(
+    page.getByText('Клиенты не найдены', { exact: true }),
+  ).toBeVisible();
+  await filters.getByLabel('КПП', { exact: true }).fill('');
+  await filters.getByLabel('ИНН', { exact: true }).fill('999');
+  await apply.click();
+  await expect(
+    page.getByText('Клиенты не найдены', { exact: true }),
+  ).toBeVisible();
+  await reset.click();
+  await expect(page.getByText('Клиентов: 62', { exact: true })).toBeVisible();
+  await expect(filters.getByLabel('ИНН', { exact: true })).toBeEmpty();
+  await filters.getByLabel('Тип клиента', { exact: true }).click();
+  await page
+    .locator('.ant-select-dropdown:visible')
+    .getByText('Физическое лицо', { exact: true })
+    .click();
+  await apply.click();
+  await expect(page.getByText('Клиентов: 61', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('cell', { name: 'ООО «Ромашка»', exact: true }),
+  ).toHaveCount(0);
+});

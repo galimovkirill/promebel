@@ -5,6 +5,9 @@ import {
   App,
   Button,
   Modal,
+  Form,
+  Input,
+  Select,
   Space,
   Table,
   Tooltip,
@@ -15,17 +18,31 @@ import { api } from '../../api/client';
 import type { Customer, CustomerPage, User } from '../../api/types';
 import { UI_LOCALE } from '../../config/locale';
 import { CustomerFormModal } from '../customers/customer-form-modal';
+import { FilterPanel } from '../../components/filter-panel';
+import { PassportNumberInput } from '../../components/passport-number-input';
 import { ActionIcon } from '../../components/action-icon';
 import { customerName } from '../customers/customer-display';
 import { canDeleteCustomer } from '../../auth/permissions';
 import { queryKeys } from '../../api/query-keys';
-import { formatPhoneNumber } from '../../components/phone-input';
+import { formatPhoneNumber, PhoneInput } from '../../components/phone-input';
 import {
   PAGE_SIZE_OPTIONS,
   russianPaginationItemRender,
 } from '../../components/table-pagination';
 
+type ClientFilters = {
+  fullName?: string;
+  type?: Customer['type'];
+  phone?: string;
+  passportNumber?: string;
+  inn?: string;
+  kpp?: string;
+};
+
 export function ClientsPage() {
+  const [filterForm] = Form.useForm<ClientFilters>();
+  const [filters, setFilters] = useState<ClientFilters>({});
+  const filterCount = Object.values(filters).filter(Boolean).length;
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [creating, setCreating] = useState(false);
@@ -52,15 +69,16 @@ export function ClientsPage() {
     },
     onError: (error: Error) => setDeleteError(error.message),
   });
+  const search = new URLSearchParams({
+    page: String(page),
+    pageSize: String(pageSize),
+  });
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) search.set(key, value);
+  }
   const query = useQuery({
-    queryKey: queryKeys.clients.page(page, pageSize),
-    queryFn: () =>
-      api<CustomerPage>(
-        `/customers/page?${new URLSearchParams({
-          page: String(page),
-          pageSize: String(pageSize),
-        })}`,
-      ),
+    queryKey: queryKeys.clients.page(page, pageSize, search.toString()),
+    queryFn: () => api<CustomerPage>(`/customers/page?${search}`),
   });
   return (
     <section className="clients-page" aria-labelledby="clients-title">
@@ -85,6 +103,63 @@ export function ClientsPage() {
           Добавить клиента
         </Button>
       </div>
+      <Form
+        form={filterForm}
+        layout="vertical"
+        onFinish={(values: ClientFilters) => {
+          setFilters(
+            Object.fromEntries(
+              Object.entries(values).map(([key, value]) => [
+                key,
+                value?.trim(),
+              ]),
+            ),
+          );
+          setPage(1);
+        }}
+      >
+        <FilterPanel
+          activeCount={filterCount}
+          loading={query.isFetching}
+          onReset={() => {
+            filterForm.resetFields();
+            setFilters({});
+            setPage(1);
+          }}
+        >
+          <div className="filter-panel-grid">
+            <Form.Item label="ФИО" name="fullName">
+              <Input
+                allowClear
+                maxLength={767}
+                placeholder="Фамилия, имя или отчество"
+              />
+            </Form.Item>
+            <Form.Item label="Тип клиента" name="type">
+              <Select
+                allowClear
+                placeholder="Все типы"
+                options={[
+                  { value: 'individual', label: 'Физическое лицо' },
+                  { value: 'legalEntity', label: 'Юридическое лицо' },
+                ]}
+              />
+            </Form.Item>
+            <Form.Item label="Телефон" name="phone">
+              <PhoneInput allowClear />
+            </Form.Item>
+            <Form.Item label="Серия и номер паспорта" name="passportNumber">
+              <PassportNumberInput allowClear />
+            </Form.Item>
+            <Form.Item label="ИНН" name="inn">
+              <Input allowClear maxLength={10} />
+            </Form.Item>
+            <Form.Item label="КПП" name="kpp">
+              <Input allowClear maxLength={9} />
+            </Form.Item>
+          </div>
+        </FilterPanel>
+      </Form>
       {query.isError && (
         <Alert
           className="form-alert"
@@ -116,7 +191,9 @@ export function ClientsPage() {
           locale={{
             emptyText: query.isError
               ? 'Список клиентов недоступен'
-              : 'Клиентов пока нет',
+              : filterCount > 0
+                ? 'Клиенты не найдены'
+                : 'Клиентов пока нет',
           }}
           pagination={{
             current: page,

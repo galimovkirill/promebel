@@ -273,6 +273,46 @@ export class CustomerListDto {
 }
 
 export class CustomerPageQueryDto {
+  @ApiProperty({ type: String, required: false, maxLength: 767 })
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(767)
+  fullName?: string;
+
+  @ApiProperty({ type: String, required: false, maxLength: 64 })
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  phone?: string;
+
+  @ApiProperty({ type: String, required: false, maxLength: 32 })
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  passportNumber?: string;
+
+  @ApiProperty({ type: String, required: false, maxLength: 10 })
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  inn?: string;
+
+  @ApiProperty({ type: String, required: false, maxLength: 9 })
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(9)
+  kpp?: string;
+
+  @ApiProperty({ type: String, required: false, enum: CUSTOMER_TYPES })
+  @IsOptional()
+  @IsIn(CUSTOMER_TYPES)
+  type?: CustomerType;
+
   @ApiProperty({ type: Number, required: false, default: 1, minimum: 1 })
   @Type(() => Number)
   @IsInt()

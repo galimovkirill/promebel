@@ -43,6 +43,7 @@ test('customer pages require a session, validate bounds and retain all records',
     version: 0,
     updatedAt: new Date('2026-10-10T00:00:00.000Z'),
   }));
+  const pageQueries = [];
   const prisma = {
     user: {
       findUnique: async ({ where }) =>
@@ -58,21 +59,23 @@ test('customer pages require a session, validate bounds and retain all records',
             }
           : null,
     },
-    customer: {
-      findMany: async ({ skip, take, orderBy }) => {
-        assert.deepEqual(orderBy, [
-          { type: 'asc' },
-          { legalName: 'asc' },
-          { lastName: 'asc' },
-          { firstName: 'asc' },
-          { id: 'asc' },
-        ]);
-        return customers.slice(skip, skip + take);
-      },
-      count: async () => customers.length,
-    },
     $transaction: async (queries) => Promise.all(queries),
-    $queryRaw: async () => customers.slice(0, 50),
+    $queryRaw: async (query) => {
+      if (!query.text.includes('OFFSET') && !query.text.includes('AS total')) {
+        return customers.slice(0, 50);
+      }
+      pageQueries.push(query);
+      if (query.text.includes('AS total')) return [{ total: 61n }];
+      assert.match(
+        query.text,
+        /ORDER BY type, legal_name, customer_last_name, customer_first_name, id/,
+      );
+      const [take, skip] = query.values.slice(-2);
+      return customers.slice(skip, skip + take).map((customer) => ({
+        ...customer,
+        linkedOrderCount: 0n,
+      }));
+    },
   };
   class TestModule {}
   Module({
@@ -132,6 +135,86 @@ test('customer pages require a session, validate bounds and retain all records',
     ]) {
       await request(server)
         .get(`/api/v1/customers/page?${query}`)
+        .set('x-test-user', '1')
+        .expect(400);
+    }
+    for (const [query, values, columns] of [
+      [
+        { fullName: '  ИВАНОВА Анна  ' },
+        ['%иванова%', '%анна%'],
+        [
+          'translate',
+          'customer_last_name',
+          'customer_first_name',
+          'customer_middle_name',
+        ],
+      ],
+      [{ phone: '8 (999) 123-45-67' }, ['%+79991234567%'], ['phone_number']],
+      [{ passportNumber: '45%_' }, ['%45\\%\\_%'], ['passport_number']],
+      [
+        { type: 'legalEntity', inn: '770', kpp: '001' },
+        ['legal_entity', '%770%', '%001%'],
+        ['type', 'inn', 'kpp'],
+      ],
+      [
+        {
+          fullName: 'Анна',
+          type: 'individual',
+          phone: '999',
+          passportNumber: '123',
+          inn: '770',
+          kpp: '001',
+        },
+        ['individual', '%анна%', '%999%', '%123%', '%770%', '%001%'],
+        ['AND'],
+      ],
+      [{ phone: 'abc' }, [], ['FALSE']],
+      [
+        {
+          fullName: '   ',
+          phone: ' ',
+          passportNumber: ' ',
+          inn: ' ',
+          kpp: ' ',
+        },
+        [],
+        [],
+      ],
+    ]) {
+      pageQueries.length = 0;
+      await request(server)
+        .get('/api/v1/customers/page')
+        .query(query)
+        .set('x-test-user', '1')
+        .expect(200);
+      assert.equal(pageQueries.length, 2);
+      assert.deepEqual(pageQueries[0].values, [...values, 25, 0]);
+      assert.deepEqual(pageQueries[1].values, values);
+      for (const column of columns) {
+        assert.ok(
+          pageQueries.every((statement) => statement.text.includes(column)),
+        );
+      }
+      // The count must use exactly the same predicate as the page query.
+      assert.equal(
+        pageQueries[0].text
+          .split('FROM customers')[1]
+          .split('ORDER BY')[0]
+          .trim(),
+        pageQueries[1].text.split('FROM customers')[1].trim(),
+      );
+    }
+    for (const query of [
+      { type: 'unknown' },
+      { fullName: 'x'.repeat(768) },
+      { phone: 'x'.repeat(65) },
+      { passportNumber: 'x'.repeat(33) },
+      { inn: '1'.repeat(11) },
+      { kpp: '1'.repeat(10) },
+    ]) {
+      await request(server)
+        .get('/api/v1/customers/page')
+        .query(query)
         .set('x-test-user', '1')
         .expect(400);
     }

@@ -335,6 +335,63 @@
         "operationId": "CustomersController_page",
         "parameters": [
           {
+            "name": "fullName",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 767,
+              "type": "string"
+            }
+          },
+          {
+            "name": "phone",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "passportNumber",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 32,
+              "type": "string"
+            }
+          },
+          {
+            "name": "inn",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 10,
+              "type": "string"
+            }
+          },
+          {
+            "name": "kpp",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 9,
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "individual",
+                "legalEntity"
+              ]
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",

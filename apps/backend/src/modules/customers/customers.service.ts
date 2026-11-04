@@ -46,6 +46,17 @@ type RawCustomer = Omit<StoredCustomer, 'updatedAt' | '_count'> & {
   linkedOrderCount: bigint;
 };
 
+const CUSTOMER_RAW_COLUMNS = Prisma.sql`id,
+        CASE WHEN type = 'legal_entity' THEN 'legalEntity' ELSE 'individual' END AS type,
+        customer_first_name AS "firstName", customer_last_name AS "lastName",
+        customer_middle_name AS "middleName", phone_number AS "phoneNumber",
+        email,
+        passport_number AS "passportNumber", passport_issued_by AS "passportIssuedBy",
+        legal_name AS "legalName", inn, kpp, ogrn, bik,
+        settlement_account AS "settlementAccount", bank_name AS "bankName",
+        director_name AS "directorName", version, updated_at AS "updatedAt",
+        (SELECT count(*) FROM orders WHERE customer_id = customers.id) AS "linkedOrderCount"`;
+
 export function publicCustomer(customer: StoredCustomer): CustomerDto {
   const { _count, ...data } = customer;
   return {
@@ -114,24 +125,57 @@ export class CustomersService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   async page(query: CustomerPageQueryDto) {
-    const [data, total] = await this.prisma.$transaction([
-      this.prisma.customer.findMany({
-        select: CUSTOMER_SELECT,
-        orderBy: [
-          { type: 'asc' },
-          { legalName: 'asc' },
-          { lastName: 'asc' },
-          { firstName: 'asc' },
-          { id: 'asc' },
-        ],
-        skip: (query.page - 1) * query.pageSize,
-        take: query.pageSize,
-      }),
-      this.prisma.customer.count(),
+    const filters: Prisma.Sql[] = [];
+    if (query.type) {
+      filters.push(
+        Prisma.sql`type = ${query.type === 'legalEntity' ? 'legal_entity' : 'individual'}::customer_type`,
+      );
+    }
+    // Use the same explicit Cyrillic folding as customer lookup, including on
+    // PostgreSQL clusters with the C locale. LIKE metacharacters stay literal.
+    for (const term of query.fullName?.split(/\s+/).filter(Boolean) ?? []) {
+      const pattern = `%${term.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
+      filters.push(Prisma.sql`lower(translate(
+        coalesce(customer_last_name, '') || ' ' ||
+        coalesce(customer_first_name, '') || ' ' ||
+        coalesce(customer_middle_name, ''),
+        'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ',
+        'абвгдеёжзийклмнопрстуфхцчшщъыьэюя')) LIKE ${pattern}`);
+    }
+    if (query.phone) {
+      const phone = normalizePhoneSearch(query.phone);
+      filters.push(
+        phone
+          ? Prisma.sql`phone_number LIKE ${`%${phone}%`}`
+          : Prisma.sql`FALSE`,
+      );
+    }
+    for (const [column, value] of [
+      [Prisma.sql`passport_number`, query.passportNumber],
+      [Prisma.sql`inn`, query.inn],
+      [Prisma.sql`kpp`, query.kpp],
+    ] as const) {
+      if (value) {
+        const pattern = `%${value.replace(/[\\%_]/g, '\\$&')}%`;
+        filters.push(Prisma.sql`${column} LIKE ${pattern}`);
+      }
+    }
+    const where = filters.length
+      ? Prisma.sql`WHERE ${Prisma.join(filters, ' AND ')}`
+      : Prisma.empty;
+    const [data, counts] = await this.prisma.$transaction([
+      this.prisma.$queryRaw<RawCustomer[]>(Prisma.sql`
+        SELECT ${CUSTOMER_RAW_COLUMNS} FROM customers ${where}
+        ORDER BY type, legal_name, customer_last_name, customer_first_name, id
+        LIMIT ${query.pageSize} OFFSET ${(query.page - 1) * query.pageSize}
+      `),
+      this.prisma.$queryRaw<{ total: bigint }[]>(Prisma.sql`
+        SELECT count(*) AS total FROM customers ${where}
+      `),
     ]);
     return {
-      data: data.map(publicCustomer),
-      total,
+      data: data.map(publicRawCustomer),
+      total: Number(counts[0].total),
       page: query.page,
       pageSize: query.pageSize,
     };
@@ -162,16 +206,7 @@ export class CustomersService {
     )`;
     });
     const data = await this.prisma.$queryRaw<RawCustomer[]>(Prisma.sql`
-      SELECT id,
-        CASE WHEN type = 'legal_entity' THEN 'legalEntity' ELSE 'individual' END AS type,
-        customer_first_name AS "firstName", customer_last_name AS "lastName",
-        customer_middle_name AS "middleName", phone_number AS "phoneNumber",
-        email,
-        passport_number AS "passportNumber", passport_issued_by AS "passportIssuedBy",
-        legal_name AS "legalName", inn, kpp, ogrn, bik,
-        settlement_account AS "settlementAccount", bank_name AS "bankName",
-        director_name AS "directorName", version, updated_at AS "updatedAt",
-        (SELECT count(*) FROM orders WHERE customer_id = customers.id) AS "linkedOrderCount"
+      SELECT ${CUSTOMER_RAW_COLUMNS}
       FROM customers
       ${filters.length ? Prisma.sql`WHERE ${Prisma.join(filters, ' AND ')}` : Prisma.empty}
       ORDER BY type, legal_name, customer_last_name, customer_first_name, id LIMIT 50
