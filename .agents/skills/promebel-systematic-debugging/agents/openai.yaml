@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Promebel systematic debugging'
+  short_description: 'Trace failures to a verified root cause'
+  default_prompt: 'Use $promebel-systematic-debugging to reproduce this failure, test its root cause, and apply a minimal fix with regression verification.'

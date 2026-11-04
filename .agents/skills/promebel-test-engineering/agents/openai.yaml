@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Promebel test engineering'
+  short_description: 'Choose test levels and cover edge cases'
+  default_prompt: 'Use $promebel-test-engineering to select suitable test levels, cover relevant edge cases, and verify regressions using the existing project tools.'

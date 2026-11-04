@@ -13,7 +13,9 @@ Use `showroom` in English technical names and prose; use «салон» in Russi
 Use these skills when their trigger applies:
 
 - `$promebel-implementation-strategy`: substantial cross-layer, API or business-rule changes; skip isolated fixes, documentation-only work and routine maintenance.
-- `$promebel-database-change`: Prisma, migrations, constraints, relationships or database-backed business-rule changes. Invocation is not database approval.
+- `$promebel-systematic-debugging`: nontrivial failures with uncertain causes, recurring errors or cross-layer symptoms; skip obvious isolated corrections.
+- `$promebel-test-engineering`: test strategy, coverage gaps or nontrivial regression cases; select levels and edge cases using existing tools, and skip mechanical test updates.
+- `$promebel-database-change`: schema/migrations, indexes/query performance, transactions, integrity or database-backed business rules. Invocation is not database approval.
 - `$promebel-api-contract-sync`: HTTP endpoints, DTOs, responses or error contracts.
 - `$promebel-ui-verification`: frontend behavior changes, before completion.
 - `$promebel-permission-audit`: authentication, authorization, guards, navigation visibility or role-dependent actions.

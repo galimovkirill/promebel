@@ -1,4 +1,4 @@
 interface:
-  display_name: 'Promebel database change'
-  short_description: 'Guide approved schema changes safely'
-  default_prompt: 'Use $promebel-database-change to plan this schema change and its data impact.'
+  display_name: 'Promebel database engineering'
+  short_description: 'Plan safe schema, query and transaction changes'
+  default_prompt: 'Use $promebel-database-change to assess this database design or performance task, explain data and concurrency risks, and implement only the approved scope.'
