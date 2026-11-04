@@ -198,6 +198,9 @@ export function App() {
         locale={ruRU}
         theme={{
           components: {
+            Select: {
+              optionSelectedColor: '#fff',
+            },
             Alert: {
               colorInfoBg: '#174f46',
               colorSuccessBg: '#236636',

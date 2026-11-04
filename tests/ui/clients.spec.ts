@@ -161,6 +161,12 @@ test('legal entity creation uses requisites instead of personal fields', async (
     path: testInfo.outputPath('legal-customer-form.png'),
     animations: 'disabled',
   });
+  await form.locator('.ant-select-selector').click();
+  await page.locator('.ant-select-dropdown:visible').screenshot({
+    path: testInfo.outputPath('customer-type-selected-option.png'),
+    animations: 'disabled',
+  });
+  await form.getByLabel('Тип клиента', { exact: true }).press('Escape');
   await form
     .getByRole('button', { name: 'Добавить клиента', exact: true })
     .click();
