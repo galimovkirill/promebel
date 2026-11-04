@@ -67,7 +67,7 @@ test('orders page marks installment order numbers and loads data once', async ({
     page.getByRole('columnheader', { name: 'Номер договора', exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole('columnheader', { name: 'Остаток', exact: true }).first(),
+    page.getByRole('columnheader', { name: 'К оплате', exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole('columnheader', { name: 'Телефон клиента', exact: true }),
@@ -199,6 +199,26 @@ test('orders page marks installment order numbers and loads data once', async ({
     fullPage: true,
     animations: 'disabled',
   });
+  if (testInfo.project.name === 'mobile') {
+    for (const [label, filename] of [
+      ['Стоимость', 'cost'],
+      ['Оплачено', 'paid'],
+      ['К оплате', 'due'],
+    ]) {
+      const header = page.getByRole('columnheader', {
+        name: label,
+        exact: true,
+      });
+      await header.evaluate((element) => {
+        const scroller = element.closest('.ant-table-content')!;
+        scroller.scrollLeft = (element as HTMLElement).offsetLeft;
+      });
+      await page.locator('.table-card').screenshot({
+        path: testInfo.outputPath(`orders-table-${filename}.png`),
+        animations: 'disabled',
+      });
+    }
+  }
 });
 
 test('installment schedule highlights rows by status', async ({
@@ -1848,7 +1868,7 @@ for (const role of ['admin', 'designer'] satisfies Role[]) {
       'Номер договора',
       'Стоимость',
       'Оплачено',
-      'Остаток',
+      'К оплате',
       'Дизайнер',
       'Телефон клиента',
       'Действия',

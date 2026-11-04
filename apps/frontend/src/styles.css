@@ -623,6 +623,11 @@ a {
   font-size: 12px;
   background: #fafbf8;
 }
+.table-card .ant-table-cell.order-money-cell {
+  padding-inline: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .visually-hidden {
   position: absolute;
   width: 1px;

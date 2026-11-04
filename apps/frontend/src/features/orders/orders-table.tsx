@@ -359,7 +359,7 @@ export const OrdersTable = memo(function OrdersTable({
         rowKey="id"
         dataSource={orders}
         loading={loading}
-        scroll={{ x: 1174 }}
+        scroll={{ x: 1150 }}
         locale={{
           emptyText: loadFailed
             ? 'Заказы недоступны'
@@ -418,8 +418,9 @@ export const OrdersTable = memo(function OrdersTable({
         <Table.Column<Order>
           title="Стоимость"
           dataIndex="totalCost"
+          className="order-money-cell"
           align="right"
-          width={140}
+          width={132}
           render={(value: string, order) => (
             <Tooltip
               title={
@@ -442,8 +443,9 @@ export const OrdersTable = memo(function OrdersTable({
         <Table.Column<Order>
           title="Оплачено"
           dataIndex="paidAmount"
+          className="order-money-cell"
           align="right"
-          width={140}
+          width={132}
           render={(value: string) => (
             <Typography.Text>
               {rubleFormatter.format(Number(value))}
@@ -451,12 +453,15 @@ export const OrdersTable = memo(function OrdersTable({
           )}
         />
         <Table.Column<Order>
-          title="Остаток"
+          title="К оплате"
           key="balance"
+          className="order-money-cell"
           align="right"
-          width={140}
+          width={132}
           render={(_, order) => (
-            <Typography.Text>{money(remainingAmount(order))}</Typography.Text>
+            <Typography.Text strong>
+              {money(remainingAmount(order))}
+            </Typography.Text>
           )}
         />
         <Table.Column<Order>
