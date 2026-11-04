@@ -18,7 +18,6 @@ test('admin sections are grouped in the management menu', async ({
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('link')).toHaveText([
     'Сотрудники',
-    'Чёрный список',
     'Настройки фабрики',
   ]);
   await page.screenshot({
@@ -26,8 +25,8 @@ test('admin sections are grouped in the management menu', async ({
     animations: 'disabled',
   });
 
-  await menu.getByRole('link', { name: 'Чёрный список', exact: true }).click();
-  await expect(page).toHaveURL(/\/blacklist$/);
+  await menu.getByRole('link', { name: 'Сотрудники', exact: true }).click();
+  await expect(page).toHaveURL(/\/users$/);
   await expect(trigger).toHaveClass(/active/);
   await expect(menu).not.toBeVisible();
 });

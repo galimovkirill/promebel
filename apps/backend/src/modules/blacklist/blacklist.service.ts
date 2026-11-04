@@ -1,9 +1,15 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { Role } from '../../common/roles';
+import type {
+  BlacklistRequestStatus,
+  ListBlacklistRequestsDto,
+} from './blacklist-request.dto';
 import { randomUUID } from 'node:crypto';
 import { contractBaseNumber } from '../../common/contract-number';
 import { normalizePhoneSearch } from '../../common/phone';
@@ -55,6 +61,31 @@ function publicEntry(entry: StoredEntry) {
   };
 }
 
+const REQUEST_INCLUDE = {
+  ...ENTRY_INCLUDE,
+  reviewedBy: { select: { id: true, ...USER_NAME_SELECT } },
+} satisfies Prisma.BlacklistRequestInclude;
+
+type StoredRequest = Prisma.BlacklistRequestGetPayload<{
+  include: typeof REQUEST_INCLUDE;
+}>;
+type Actor = { id: string; role: Role };
+function publicRequest(request: StoredRequest) {
+  return {
+    ...publicEntry(request),
+    status: request.status as BlacklistRequestStatus,
+    reviewedBy: request.reviewedBy
+      ? {
+          id: request.reviewedBy.id.toString(),
+          name: userDisplayName(request.reviewedBy),
+        }
+      : null,
+    reviewedAt: request.reviewedAt?.toISOString() ?? null,
+    rejectionReason: request.rejectionReason,
+    entryId: request.entryId,
+  };
+}
+
 @Injectable()
 export class BlacklistService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
@@ -73,7 +104,7 @@ export class BlacklistService {
     };
   }
 
-  async list(query: ListBlacklistEntriesDto) {
+  private listWhere(query: ListBlacklistEntriesDto) {
     if (
       query.createdFrom &&
       query.createdTo &&
@@ -82,7 +113,7 @@ export class BlacklistService {
       throw new BadRequestException('Invalid blacklist date range.');
     }
     const nameParts = query.fullName?.split(/\s+/).filter(Boolean) ?? [];
-    const where = {
+    return {
       ...(query.fullName
         ? {
             AND: nameParts.map((part) => ({
@@ -125,7 +156,11 @@ export class BlacklistService {
             },
           }
         : {}),
-    } satisfies Prisma.BlacklistEntryWhereInput;
+    };
+  }
+
+  async list(query: ListBlacklistEntriesDto) {
+    const where = this.listWhere(query);
     const [entries, total] = await this.prisma.$transaction([
       this.prisma.blacklistEntry.findMany({
         where,
@@ -144,9 +179,12 @@ export class BlacklistService {
     };
   }
 
-  async create(input: CreateBlacklistEntryDto, createdById: string) {
+  private async snapshot(
+    input: CreateBlacklistEntryDto,
+    tx: Prisma.TransactionClient,
+  ) {
     const customer = input.customerId
-      ? await this.prisma.customer.findUnique({
+      ? await tx.customer.findUnique({
           where: { id: input.customerId },
           select: CUSTOMER_NAME_SELECT,
         })
@@ -160,7 +198,7 @@ export class BlacklistService {
     if (input.orderId && !input.customerId)
       throw new BadRequestException('An order requires a customer.');
     const order = input.orderId
-      ? await this.prisma.order.findFirst({
+      ? await tx.order.findFirst({
           where: { id: input.orderId, customerId: input.customerId },
           select: {
             address: true,
@@ -180,23 +218,153 @@ export class BlacklistService {
       : (input.phoneNumber ?? null);
     const address = order?.address ?? null;
     const orderNumber = order ? contractBaseNumber(order.contracts) : null;
-    return publicEntry(
-      await this.prisma.blacklistEntry.create({
+    return {
+      customerId: input.customerId ?? null,
+      lastName,
+      firstName,
+      middleName,
+      phoneNumber,
+      address,
+      orderNumber,
+      reason: input.reason,
+    };
+  }
+
+  async create(input: CreateBlacklistEntryDto, createdById: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const snapshot = await this.snapshot(input, tx);
+      const now = new Date();
+      const entry = await tx.blacklistEntry.create({
         data: {
           id: randomUUID(),
-          customerId: input.customerId ?? null,
-          lastName,
-          firstName,
-          middleName,
-          phoneNumber,
-          address,
-          orderNumber,
-          reason: input.reason,
+          ...snapshot,
           createdById: BigInt(createdById),
+          createdAt: now,
         },
         include: ENTRY_INCLUDE,
+      });
+      await tx.blacklistRequest.create({
+        data: {
+          id: randomUUID(),
+          ...snapshot,
+          status: 'approved',
+          createdById: BigInt(createdById),
+          createdAt: now,
+          reviewedById: BigInt(createdById),
+          reviewedAt: now,
+          entryId: entry.id,
+        },
+      });
+      return publicEntry(entry);
+    });
+  }
+
+  async submitRequest(input: CreateBlacklistEntryDto, createdById: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const snapshot = await this.snapshot(input, tx);
+      return publicRequest(
+        await tx.blacklistRequest.create({
+          data: {
+            id: randomUUID(),
+            ...snapshot,
+            createdById: BigInt(createdById),
+          },
+          include: REQUEST_INCLUDE,
+        }),
+      );
+    });
+  }
+
+  private requestScope(actor: Actor) {
+    return actor.role === 'admin' ? {} : { createdById: BigInt(actor.id) };
+  }
+
+  async requestSummary(actor: Actor) {
+    return {
+      pending: await this.prisma.blacklistRequest.count({
+        where: { ...this.requestScope(actor), status: 'pending' },
       }),
-    );
+    };
+  }
+
+  async listRequests(query: ListBlacklistRequestsDto, actor: Actor) {
+    const where = {
+      ...this.listWhere(query),
+      ...this.requestScope(actor),
+      ...(query.status ? { status: query.status } : {}),
+    };
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.blacklistRequest.findMany({
+        where,
+        include: REQUEST_INCLUDE,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+      }),
+      this.prisma.blacklistRequest.count({ where }),
+    ]);
+    return {
+      data: rows.map(publicRequest),
+      total,
+      page: query.page,
+      pageSize: query.pageSize,
+    };
+  }
+
+  async reviewRequest(
+    id: string,
+    reviewerId: string,
+    rejectionReason?: string,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const reviewedAt = new Date();
+      // The conditional update takes the row lock. A concurrent review can only
+      // proceed after this transaction and will then find no pending row.
+      const changed = await tx.blacklistRequest.updateMany({
+        where: { id, status: 'pending' },
+        data: {
+          status: rejectionReason === undefined ? 'approved' : 'rejected',
+          reviewedById: BigInt(reviewerId),
+          reviewedAt,
+          rejectionReason: rejectionReason ?? null,
+        },
+      });
+      if (changed.count !== 1) {
+        const existing = await tx.blacklistRequest.findUnique({
+          where: { id },
+          select: { id: true },
+        });
+        if (!existing) throw new NotFoundException('Заявка не найдена.');
+        throw new ConflictException('Заявка уже рассмотрена. Обновите список.');
+      }
+      const request = await tx.blacklistRequest.findUniqueOrThrow({
+        where: { id },
+        include: REQUEST_INCLUDE,
+      });
+      if (rejectionReason !== undefined) return publicRequest(request);
+      const entry = await tx.blacklistEntry.create({
+        data: {
+          id: randomUUID(),
+          customerId: request.customerId,
+          lastName: request.lastName,
+          firstName: request.firstName,
+          middleName: request.middleName,
+          phoneNumber: request.phoneNumber,
+          address: request.address,
+          orderNumber: request.orderNumber,
+          reason: request.reason,
+          createdById: BigInt(reviewerId),
+          createdAt: reviewedAt,
+        },
+      });
+      return publicRequest(
+        await tx.blacklistRequest.update({
+          where: { id },
+          data: { entryId: entry.id },
+          include: REQUEST_INCLUDE,
+        }),
+      );
+    });
   }
 
   async update(id: string, input: UpdateBlacklistEntryDto) {

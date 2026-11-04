@@ -27,6 +27,8 @@ export const queryKeys = {
     ['statistics', 'me', dateFrom, dateTo] as const,
   blacklist: {
     all: ['blacklist'] as const,
+    requestSummary: ['blacklist', 'requests', 'summary'] as const,
+    requests: (query: string) => ['blacklist', 'requests', query] as const,
     orderOptions: ['blacklist', 'order-options'] as const,
     page: (query: string) => ['blacklist', query] as const,
   },

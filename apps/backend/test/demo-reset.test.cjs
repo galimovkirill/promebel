@@ -28,6 +28,19 @@ test('reset demo data supports both roles and representative application reads',
       'designer',
       'designer',
     ]);
+    assert.equal(await prisma.blacklistEntry.count(), 2);
+    const requests = await prisma.blacklistRequest.findMany({
+      orderBy: { id: 'asc' },
+    });
+    assert.deepEqual(requests.map(({ status }) => status).sort(), [
+      'approved',
+      'pending',
+      'rejected',
+    ]);
+    assert.ok(requests.find(({ status }) => status === 'approved').entryId);
+    assert.ok(
+      requests.find(({ status }) => status === 'rejected').rejectionReason,
+    );
     assert.equal(await prisma.order.count(), 72);
     assert.equal(await prisma.customer.count(), 40);
     assert.equal(await prisma.showroom.count(), 4);
@@ -62,6 +75,22 @@ test('reset demo data supports both roles and representative application reads',
       await agent.get('/api/v1/orders').expect(200);
       await agent.get('/api/v1/customers').expect(200);
       await agent.get('/api/v1/showrooms').expect(200);
+      await agent.get('/api/v1/blacklist').expect(200);
+      const queue = (await agent.get('/api/v1/blacklist/requests').expect(200))
+        .body;
+      const expected = requests.filter(
+        (row) =>
+          role === 'admin' ||
+          row.createdById === users.find((user) => user.email === email).id,
+      );
+      assert.equal(queue.total, expected.length);
+      const summary = (
+        await agent.get('/api/v1/blacklist/requests/summary').expect(200)
+      ).body;
+      assert.equal(
+        summary.pending,
+        expected.filter(({ status }) => status === 'pending').length,
+      );
       await agent.get('/api/v1/users').expect(role === 'admin' ? 200 : 403);
     }
   } finally {

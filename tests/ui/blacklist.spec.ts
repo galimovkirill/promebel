@@ -2,18 +2,40 @@ import { test, expect } from './fixtures';
 import type { Role } from '../../apps/frontend/src/api/types';
 
 for (const role of ['admin', 'designer'] satisfies Role[]) {
-  test(`blacklist access is restricted for ${role}`, async ({ page, api }) => {
+  test(`blacklist is readable by ${role} with admin-only mutations`, async ({
+    page,
+    api,
+  }, info) => {
     api.role = role;
     api.allowMutations = true;
-    await page.goto('/blacklist');
+    await page.goto('/orders');
     const mainNavigation = page.getByRole('navigation', {
       name: 'Основная навигация',
     });
     await expect(
       mainNavigation.getByRole('link', { name: 'Чёрный список' }),
-    ).toHaveCount(0);
+    ).toBeVisible();
+    await mainNavigation.getByRole('link', { name: 'Чёрный список' }).click();
+    await expect(page).toHaveURL(/\/blacklist$/);
+    await expect(
+      page.getByRole('heading', { name: 'Чёрный список', exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText('Сидоров Николай Павлович')).toBeVisible();
+    await page.getByLabel('ФИО', { exact: true }).fill('Нет совпадений');
+    await page.getByRole('button', { name: 'Применить' }).click();
+    await expect(page.getByText('Сидоров Николай Павлович')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Сбросить' }).click();
+    await expect(page.getByText('Сидоров Николай Павлович')).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath(`blacklist-${role}.png`),
+      fullPage: true,
+      animations: 'disabled',
+    });
 
     if (role === 'admin') {
+      await expect(
+        page.getByRole('button', { name: 'Подать заявку', exact: true }),
+      ).toHaveCount(0);
       await expect(page).toHaveURL(/\/blacklist$/);
       await expect(
         page.getByRole('heading', { name: 'Чёрный список', exact: true }),
@@ -34,9 +56,17 @@ for (const role of ['admin', 'designer'] satisfies Role[]) {
       return;
     }
 
-    await expect(page).toHaveURL(/\/orders$/);
     await expect(
-      page.getByRole('heading', { name: 'Чёрный список', exact: true }),
+      page.getByRole('button', { name: 'Подать заявку', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Добавить в ЧС', exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: /^Редактировать запись/ }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: /^Удалить запись/ }),
     ).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Открыть разделы управления' }),
@@ -67,11 +97,11 @@ for (const role of ['admin', 'designer'] satisfies Role[]) {
       ]);
       return responses.map(({ status }) => status);
     });
-    expect(statuses).toEqual([403, 403, 403, 403, 403]);
+    expect(statuses).toEqual([200, 200, 403, 403, 403]);
   });
 }
 
-test('employees view, filter and manually add people to the blacklist', async ({
+test('administrators view, filter and manually add people to the blacklist', async ({
   page,
   api,
 }) => {

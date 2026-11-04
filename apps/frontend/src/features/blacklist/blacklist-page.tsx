@@ -24,6 +24,7 @@ import type {
   BlacklistEntry,
   BlacklistEntryList,
   BlacklistOrderOptions,
+  BlacklistRequestSummary,
   CreateBlacklistEntry,
   OrderList,
   UpdateBlacklistEntry,
@@ -39,6 +40,8 @@ import {
 } from '../../components/table-pagination';
 import { UI_LOCALE } from '../../config/locale';
 import { CustomerSelect } from '../orders/customer-select';
+
+import { BlacklistRequests } from './blacklist-requests';
 
 type CreationMode = 'customer' | 'manual';
 type EntryForm = CreateBlacklistEntry;
@@ -115,6 +118,9 @@ export function BlacklistPage() {
   const [pageSize, setPageSize] = useState(25);
   const [filters, setFilters] = useState<FilterForm>({});
   const [open, setOpen] = useState(false);
+  const [requestMode, setRequestMode] = useState(false);
+  const [section, setSection] = useState('entries');
+  const [requestVersion, setRequestVersion] = useState(0);
   const [mode, setMode] = useState<CreationMode>('customer');
   const [orderSearch, setOrderSearch] = useState('');
   const [debouncedOrderSearch, setDebouncedOrderSearch] = useState('');
@@ -150,6 +156,10 @@ export function BlacklistPage() {
     queryKey: queryKeys.blacklist.orderOptions,
     queryFn: () => api<BlacklistOrderOptions>('/blacklist/order-options'),
   });
+  const requestSummary = useQuery({
+    queryKey: queryKeys.blacklist.requestSummary,
+    queryFn: () => api<BlacklistRequestSummary>('/blacklist/requests/summary'),
+  });
   const customerOrders = useQuery({
     queryKey: [
       'blacklist',
@@ -171,7 +181,7 @@ export function BlacklistPage() {
   });
   const create = useMutation({
     mutationFn: (values: CreateBlacklistEntry) =>
-      api<BlacklistEntry>('/blacklist', {
+      api<BlacklistEntry>(requestMode ? '/blacklist/requests' : '/blacklist', {
         method: 'POST',
         body: JSON.stringify(values),
       }),
@@ -183,7 +193,15 @@ export function BlacklistPage() {
       form.resetFields();
       setPage(1);
       void queryClient.invalidateQueries({ queryKey: queryKeys.blacklist.all });
-      void message.success('Человек добавлен в чёрный список.');
+      if (requestMode) {
+        setRequestVersion((value) => value + 1);
+        setSection('requests');
+      }
+      void message.success(
+        requestMode
+          ? 'Заявка отправлена на рассмотрение администратору.'
+          : 'Человек добавлен в чёрный список.',
+      );
     },
     onError: (mutationError: Error) => setError(mutationError.message),
   });
@@ -254,208 +272,263 @@ export function BlacklistPage() {
             Люди, для которых создание новых заказов запрещено.
           </Typography.Paragraph>
         </div>
-        <Button type="primary" size="large" onClick={() => setOpen(true)}>
-          Добавить в ЧС
-        </Button>
+        <Space wrap>
+          {user && canAccess(user.role, 'blacklist-requests', 'create') && (
+            <Button
+              type="primary"
+              size="large"
+              onClick={() => {
+                setRequestMode(true);
+                setOpen(true);
+              }}
+            >
+              Подать заявку
+            </Button>
+          )}
+          {user && canAccess(user.role, 'blacklist', 'create') && (
+            <Button
+              type="primary"
+              size="large"
+              onClick={() => {
+                setRequestMode(false);
+                setOpen(true);
+              }}
+            >
+              Добавить в ЧС
+            </Button>
+          )}
+        </Space>
       </div>
 
-      <Form<FilterForm>
-        name="blacklist-filters"
-        form={filterForm}
-        layout="vertical"
-        onFinish={(values) => {
-          setFilters(values);
-          setPage(1);
-        }}
-        requiredMark={false}
-      >
-        <FilterPanel
-          activeCount={activeCount(filters)}
-          loading={query.isFetching}
-          onReset={() => {
-            filterForm.resetFields();
-            setFilters({});
-            setPage(1);
-          }}
-        >
-          <div className="filter-panel-grid">
-            <Form.Item label="ФИО" name="fullName">
-              <Input
-                allowClear
-                maxLength={767}
-                placeholder="Фамилия, имя или отчество"
-              />
-            </Form.Item>
-            <Form.Item label="Телефон" name="phone">
-              <PhoneInput allowClear />
-            </Form.Item>
-            <Form.Item label="Номер заказа" name="orderNumber">
-              <Select
-                allowClear
-                showSearch
-                optionFilterProp="label"
-                loading={orderOptions.isFetching}
-                placeholder="Выберите заказ"
-                options={(orderOptions.data?.data ?? []).map((number) => ({
-                  value: number,
-                  label: number,
-                }))}
-                notFoundContent={
-                  orderOptions.isError
-                    ? 'Не удалось загрузить заказы'
-                    : 'Заказы не найдены'
-                }
-              />
-            </Form.Item>
-            <Form.Item label="Дата добавления" name="createdAt">
-              <DatePicker.RangePicker
-                format="DD.MM.YYYY"
-                placeholder={['С', 'По']}
-              />
-            </Form.Item>
-          </div>
-        </FilterPanel>
-      </Form>
-
-      {query.isError && (
+      <Tabs
+        activeKey={section}
+        onChange={setSection}
+        items={[
+          { key: 'entries', label: 'Чёрный список' },
+          {
+            key: 'requests',
+            label: `Заявки${requestSummary.data ? ` (${requestSummary.data.pending})` : ''}`,
+          },
+        ]}
+      />
+      {requestSummary.isError && (
         <Alert
           className="form-alert"
-          type="error"
+          type="warning"
           showIcon
-          role="alert"
-          message="Не удалось загрузить чёрный список."
-          description={query.error.message}
+          message="Не удалось загрузить число заявок на рассмотрении."
           action={
-            <Button onClick={() => void query.refetch()}>Повторить</Button>
+            <Button onClick={() => void requestSummary.refetch()}>
+              Повторить
+            </Button>
           }
         />
       )}
-      <div className="table-card" aria-busy={query.isFetching}>
-        <div className="table-caption">
-          <Typography.Text strong>Все записи</Typography.Text>
-          <Typography.Text type="secondary">
-            Записей:{' '}
-            {query.data && !query.isError
-              ? new Intl.NumberFormat(UI_LOCALE).format(query.data.total)
-              : '—'}
-          </Typography.Text>
-        </div>
-        <Table<BlacklistEntry>
-          rowKey="id"
-          dataSource={query.isError ? [] : (query.data?.data ?? [])}
-          loading={{
-            spinning: query.isFetching,
-            tip: 'Загрузка чёрного списка',
+      {section === 'requests' && <BlacklistRequests key={requestVersion} />}
+      <div hidden={section !== 'entries'}>
+        <Form<FilterForm>
+          name="blacklist-filters"
+          form={filterForm}
+          layout="vertical"
+          onFinish={(values) => {
+            setFilters(values);
+            setPage(1);
           }}
-          scroll={{ x: canManage ? 1024 : 920 }}
-          locale={{
-            emptyText: query.isError
-              ? 'Чёрный список недоступен'
-              : 'В чёрном списке пока никого нет',
-          }}
-          pagination={{
-            current: page,
-            pageSize,
-            total: query.data?.total ?? 0,
-            showSizeChanger: { 'aria-label': 'Записей на странице' },
-            pageSizeOptions: PAGE_SIZE_OPTIONS,
-            onChange: (nextPage, size) => {
-              setPage(size === pageSize ? nextPage : 1);
-              setPageSize(size);
-            },
-            itemRender: russianPaginationItemRender,
-          }}
-          expandable={{
-            columnTitle: <span className="visually-hidden">Подробности</span>,
-            columnWidth: 48,
-            expandedRowRender: (entry) => <BlacklistDetails entry={entry} />,
-            expandIcon: ({ expanded, onExpand, record }) => (
-              <Tooltip
-                title={expanded ? 'Скрыть подробности' : 'Показать подробности'}
-              >
-                <Button
-                  type="text"
-                  size="small"
-                  className={`blacklist-expand-button${expanded ? ' blacklist-expand-button-open' : ''}`}
-                  aria-label={`${expanded ? 'Скрыть' : 'Показать'} подробности о человеке ${record.fullName}`}
-                  aria-expanded={expanded}
-                  onClick={(event) => onExpand(record, event)}
-                >
-                  <span aria-hidden="true">›</span>
-                </Button>
-              </Tooltip>
-            ),
-          }}
+          requiredMark={false}
         >
-          <Table.Column<BlacklistEntry>
-            title="ФИО"
-            dataIndex="fullName"
-            width={250}
-          />
-          <Table.Column<BlacklistEntry>
-            title="Телефон"
-            dataIndex="phoneNumber"
-            width={170}
-            render={(value: string | null) => formatPhoneNumber(value) || '—'}
-          />
-          <Table.Column<BlacklistEntry>
-            title="Причина"
-            dataIndex="reason"
-            width={300}
-          />
-          <Table.Column<BlacklistEntry>
-            title="Дата добавления"
-            dataIndex="createdAt"
-            width={150}
-            render={(value: string) => formatCreatedAt(value)}
-          />
-          {canManage && (
-            <Table.Column<BlacklistEntry>
-              title="Действия"
-              key="actions"
-              fixed="right"
-              width={104}
-              render={(_, entry) => (
-                <Space>
-                  <Tooltip title="Редактировать запись">
-                    <Button
-                      size="small"
-                      icon={<ActionIcon action="edit" />}
-                      aria-label={`Редактировать запись ${entry.fullName}`}
-                      onClick={() => {
-                        setEditError(undefined);
-                        editForm.setFieldsValue({
-                          lastName: entry.lastName,
-                          firstName: entry.firstName,
-                          middleName: entry.middleName,
-                          phoneNumber: entry.phoneNumber,
-                          reason: entry.reason,
-                        });
-                        setEditing(entry);
-                      }}
-                    />
-                  </Tooltip>
-                  <Tooltip title="Удалить запись">
-                    <Button
-                      danger
-                      size="small"
-                      icon={<ActionIcon action="delete" />}
-                      aria-label={`Удалить запись ${entry.fullName}`}
-                      onClick={() => {
-                        setDeleteError(undefined);
-                        setDeleteTarget(entry);
-                      }}
-                    />
-                  </Tooltip>
-                </Space>
-              )}
-            />
-          )}
-        </Table>
-      </div>
+          <FilterPanel
+            activeCount={activeCount(filters)}
+            loading={query.isFetching}
+            onReset={() => {
+              filterForm.resetFields();
+              setFilters({});
+              setPage(1);
+            }}
+          >
+            <div className="filter-panel-grid">
+              <Form.Item label="ФИО" name="fullName">
+                <Input
+                  allowClear
+                  maxLength={767}
+                  placeholder="Фамилия, имя или отчество"
+                />
+              </Form.Item>
+              <Form.Item label="Телефон" name="phone">
+                <PhoneInput allowClear />
+              </Form.Item>
+              <Form.Item label="Номер заказа" name="orderNumber">
+                <Select
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  loading={orderOptions.isFetching}
+                  placeholder="Выберите заказ"
+                  options={(orderOptions.data?.data ?? []).map((number) => ({
+                    value: number,
+                    label: number,
+                  }))}
+                  notFoundContent={
+                    orderOptions.isError
+                      ? 'Не удалось загрузить заказы'
+                      : 'Заказы не найдены'
+                  }
+                />
+              </Form.Item>
+              <Form.Item label="Дата добавления" name="createdAt">
+                <DatePicker.RangePicker
+                  format="DD.MM.YYYY"
+                  placeholder={['С', 'По']}
+                />
+              </Form.Item>
+            </div>
+          </FilterPanel>
+        </Form>
 
+        {query.isError && (
+          <Alert
+            className="form-alert"
+            type="error"
+            showIcon
+            role="alert"
+            message="Не удалось загрузить чёрный список."
+            description={query.error.message}
+            action={
+              <Button onClick={() => void query.refetch()}>Повторить</Button>
+            }
+          />
+        )}
+        <div className="table-card" aria-busy={query.isFetching}>
+          <div className="table-caption">
+            <Typography.Text strong>Все записи</Typography.Text>
+            <Typography.Text type="secondary">
+              Записей:{' '}
+              {query.data && !query.isError
+                ? new Intl.NumberFormat(UI_LOCALE).format(query.data.total)
+                : '—'}
+            </Typography.Text>
+          </div>
+          <Table<BlacklistEntry>
+            rowKey="id"
+            dataSource={query.isError ? [] : (query.data?.data ?? [])}
+            loading={{
+              spinning: query.isFetching,
+              tip: 'Загрузка чёрного списка',
+            }}
+            scroll={{ x: canManage ? 1024 : 920 }}
+            locale={{
+              emptyText: query.isError
+                ? 'Чёрный список недоступен'
+                : 'В чёрном списке пока никого нет',
+            }}
+            pagination={{
+              current: page,
+              pageSize,
+              total: query.data?.total ?? 0,
+              showSizeChanger: { 'aria-label': 'Записей на странице' },
+              pageSizeOptions: PAGE_SIZE_OPTIONS,
+              onChange: (nextPage, size) => {
+                setPage(size === pageSize ? nextPage : 1);
+                setPageSize(size);
+              },
+              itemRender: russianPaginationItemRender,
+            }}
+            expandable={{
+              columnTitle: <span className="visually-hidden">Подробности</span>,
+              columnWidth: 48,
+              expandedRowRender: (entry) => <BlacklistDetails entry={entry} />,
+              expandIcon: ({ expanded, onExpand, record }) => (
+                <Tooltip
+                  title={
+                    expanded ? 'Скрыть подробности' : 'Показать подробности'
+                  }
+                >
+                  <Button
+                    type="text"
+                    size="small"
+                    className={`blacklist-expand-button${expanded ? ' blacklist-expand-button-open' : ''}`}
+                    aria-label={`${expanded ? 'Скрыть' : 'Показать'} подробности о человеке ${record.fullName}`}
+                    aria-expanded={expanded}
+                    onClick={(event) => onExpand(record, event)}
+                  >
+                    <span aria-hidden="true">›</span>
+                  </Button>
+                </Tooltip>
+              ),
+            }}
+          >
+            <Table.Column<BlacklistEntry>
+              title="ФИО"
+              dataIndex="fullName"
+              width={250}
+            />
+            <Table.Column<BlacklistEntry>
+              title="Телефон"
+              dataIndex="phoneNumber"
+              width={170}
+              render={(value: string | null) => formatPhoneNumber(value) || '—'}
+            />
+            <Table.Column<BlacklistEntry>
+              title="Причина"
+              dataIndex="reason"
+              width={300}
+            />
+            <Table.Column<BlacklistEntry>
+              title="Дата добавления"
+              dataIndex="createdAt"
+              width={150}
+              render={(value: string) => formatCreatedAt(value)}
+            />
+            {canManage && (
+              <Table.Column<BlacklistEntry>
+                title="Действия"
+                key="actions"
+                fixed="right"
+                width={104}
+                render={(_, entry) => (
+                  <Space>
+                    <Tooltip title="Редактировать запись">
+                      <Button
+                        size="small"
+                        icon={<ActionIcon action="edit" />}
+                        aria-label={`Редактировать запись ${entry.fullName}`}
+                        onClick={() => {
+                          setEditError(undefined);
+                          editForm.setFieldsValue({
+                            lastName: entry.lastName,
+                            firstName: entry.firstName,
+                            middleName: entry.middleName,
+                            phoneNumber: entry.phoneNumber,
+                            reason: entry.reason,
+                          });
+                          setEditing(entry);
+                        }}
+                      />
+                    </Tooltip>
+                    <Tooltip title="Удалить запись">
+                      <Button
+                        danger
+                        size="small"
+                        icon={<ActionIcon action="delete" />}
+                        aria-label={`Удалить запись ${entry.fullName}`}
+                        onClick={() => {
+                          setDeleteError(undefined);
+                          setDeleteTarget(entry);
+                        }}
+                      />
+                    </Tooltip>
+                  </Space>
+                )}
+              />
+            )}
+          </Table>
+        </div>
+      </div>
       <Modal
-        title="Добавить в чёрный список"
+        title={
+          requestMode
+            ? 'Заявка на добавление в чёрный список'
+            : 'Добавить в чёрный список'
+        }
         open={open}
         onCancel={() => {
           if (!create.isPending) {
@@ -467,7 +540,7 @@ export function BlacklistPage() {
           }
         }}
         confirmLoading={create.isPending}
-        okText="Добавить в ЧС"
+        okText={requestMode ? 'Отправить заявку' : 'Добавить в ЧС'}
         cancelText="Отмена"
         onOk={() => form.submit()}
         destroyOnHidden
@@ -479,6 +552,14 @@ export function BlacklistPage() {
           onFinish={submit}
           requiredMark={false}
         >
+          {requestMode && (
+            <Alert
+              className="form-alert"
+              type="info"
+              showIcon
+              message="Заявка не блокирует создание заказов. Клиент попадёт в чёрный список только после одобрения администратором."
+            />
+          )}
           <Tabs
             activeKey={mode}
             onChange={(nextMode) => {

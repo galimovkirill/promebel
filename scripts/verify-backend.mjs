@@ -32,6 +32,7 @@ try {
       '--test',
       '--test-concurrency=1',
       'test/config.test.cjs',
+      'test/blacklist-access.test.cjs',
       'test/assembly-settings.test.cjs',
       'test/customers-page.test.cjs',
       'test/statistics.test.cjs',

@@ -27,6 +27,7 @@ Its Prisma ledger contained all 32 committed migrations through
 | `202610280001_russian_phone_format`                 | 28 October 2026 | Canonicalized customer, showroom and blacklist phones as Russian E.164 `+7XXXXXXXXXX`, added format constraints and removed the redundant normalized-phone column. Backup: `backups/promebel-20261028-131512.dump`.        |
 | `202610290001_installment_payment_schedule`         | Pending         | Adds first-payment dates, immutable schedule rows and auditable receipt/refund allocations. Existing installment plans remain unchanged and await explicit schedule generation.                                            |
 | `202611040001_remove_employee_roles`                | Pending         | Converts retired employee roles to `designer`, preserves users and historical references, and restricts roles to `admin`/`designer`. Must be applied on each target database.                                              |
+| `202611040002_blacklist_requests`                   | Pending         | Adds a separate approval queue, audit links and constraints; preserves all active blacklist entries without backfill.                                                                                                      |
 
 Other committed migrations add customer email, lifting and prepayment settings,
 installment limits and calculations, UUID hardening, the order/contract

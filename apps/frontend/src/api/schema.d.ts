@@ -500,6 +500,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/blacklist/requests/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BlacklistController_requestSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blacklist/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BlacklistController_listRequests"];
+        put?: never;
+        post: operations["BlacklistController_submitRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blacklist/requests/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BlacklistController_approveRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blacklist/requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BlacklistController_rejectRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/blacklist/{id}": {
         parameters: {
             query?: never;
@@ -1102,6 +1166,40 @@ export interface components {
         BlacklistOrderOptionsDto: {
             data: string[];
         };
+        BlacklistRequestSummaryDto: {
+            pending: number;
+        };
+        BlacklistRequestDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            customerId: string | null;
+            fullName: string;
+            lastName: string;
+            firstName: string;
+            middleName: string | null;
+            phoneNumber: string | null;
+            address: string | null;
+            orderNumber: string | null;
+            reason: string;
+            createdBy: components["schemas"]["BlacklistCreatorDto"];
+            /** Format: date-time */
+            createdAt: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected";
+            reviewedBy: components["schemas"]["BlacklistCreatorDto"] | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            rejectionReason: string | null;
+            /** Format: uuid */
+            entryId: string | null;
+        };
+        BlacklistRequestListDto: {
+            data: components["schemas"]["BlacklistRequestDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
         CreateBlacklistEntryDto: {
             /** Format: uuid */
             customerId?: string | null;
@@ -1111,6 +1209,9 @@ export interface components {
             firstName?: string;
             middleName?: string | null;
             phoneNumber?: string | null;
+            reason: string;
+        };
+        RejectBlacklistRequestDto: {
             reason: string;
         };
         UpdateBlacklistEntryDto: {
@@ -2134,6 +2235,150 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BlacklistOrderOptionsDto"];
                 };
+            };
+        };
+    };
+    BlacklistController_requestSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlacklistRequestSummaryDto"];
+                };
+            };
+        };
+    };
+    BlacklistController_listRequests: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                fullName?: string;
+                phone?: string;
+                orderNumber?: string;
+                createdFrom?: string;
+                createdTo?: string;
+                status?: "pending" | "approved" | "rejected";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlacklistRequestListDto"];
+                };
+            };
+        };
+    };
+    BlacklistController_submitRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBlacklistEntryDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlacklistRequestDto"];
+                };
+            };
+        };
+    };
+    BlacklistController_approveRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlacklistRequestDto"];
+                };
+            };
+            /** @description Заявка не найдена. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Заявка уже рассмотрена. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    BlacklistController_rejectRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectBlacklistRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlacklistRequestDto"];
+                };
+            };
+            /** @description Заявка не найдена. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Заявка уже рассмотрена. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

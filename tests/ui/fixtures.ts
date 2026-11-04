@@ -2,6 +2,7 @@ import { test as base, expect } from '@playwright/test';
 import type {
   ContractPayment,
   BlacklistEntry,
+  BlacklistRequest,
   Customer,
   FactorySettings,
   Order,
@@ -247,6 +248,7 @@ export class MockCrm {
   users: User[] = [];
   orders: Order[] = [structuredClone(fixtureOrder)];
   customers: Customer[] = [structuredClone(fixtureCustomer)];
+  blacklistRequests: BlacklistRequest[] = [];
   blacklist: BlacklistEntry[] = [
     {
       id: '30000000-0000-4000-8000-000000000001',
@@ -555,12 +557,42 @@ export const test = base.extend<{ api: MockCrm }>({
               api.statisticsQueries.push(searchParams.toString());
               return route.fulfill({ json: api.statistics });
             }
-            if (path === '/api/v1/blacklist/order-options') {
-              if (api.role !== 'admin')
+            if (
+              path === '/api/v1/blacklist/requests/summary' ||
+              path === '/api/v1/blacklist/requests'
+            ) {
+              const visible = api.blacklistRequests.filter(
+                (item) => api.role === 'admin' || item.createdBy.id === user.id,
+              );
+              if (path.endsWith('/summary'))
                 return route.fulfill({
-                  status: 403,
-                  json: { message: 'You do not have access to this resource.' },
+                  json: {
+                    pending: visible.filter((item) => item.status === 'pending')
+                      .length,
+                  },
                 });
+              for (const key of searchParams.keys()) {
+                if (!['page', 'pageSize', 'status'].includes(key))
+                  api.unexpected.push(
+                    `Unexpected blacklist request parameter: ${key}`,
+                  );
+              }
+              const status = searchParams.get('status');
+              const rows = visible.filter(
+                (item) => !status || item.status === status,
+              );
+              const page = Number(searchParams.get('page') ?? 1);
+              const pageSize = Number(searchParams.get('pageSize') ?? 25);
+              return route.fulfill({
+                json: {
+                  data: rows.slice((page - 1) * pageSize, page * pageSize),
+                  total: rows.length,
+                  page,
+                  pageSize,
+                },
+              });
+            }
+            if (path === '/api/v1/blacklist/order-options') {
               return route.fulfill({
                 json: {
                   data: [
@@ -574,11 +606,6 @@ export const test = base.extend<{ api: MockCrm }>({
               });
             }
             if (path === '/api/v1/blacklist') {
-              if (api.role !== 'admin')
-                return route.fulfill({
-                  status: 403,
-                  json: { message: 'You do not have access to this resource.' },
-                });
               const page = Number(searchParams.get('page') ?? 1);
               const pageSize = Number(searchParams.get('pageSize') ?? 25);
               const normalizePhone = (value: string | null | undefined) => {
@@ -799,9 +826,59 @@ export const test = base.extend<{ api: MockCrm }>({
           if (
             api.allowMutations &&
             method === 'POST' &&
-            path === '/api/v1/blacklist'
+            /^\/api\/v1\/blacklist\/requests\/[^/]+\/(approve|reject)$/.test(
+              path,
+            )
           ) {
             if (api.role !== 'admin')
+              return route.fulfill({
+                status: 403,
+                json: { message: 'Forbidden' },
+              });
+            const id = path.split('/').at(-2)!;
+            const item = api.blacklistRequests.find((entry) => entry.id === id);
+            if (!item)
+              return route.fulfill({
+                status: 404,
+                json: { message: 'Заявка не найдена.' },
+              });
+            if (item.status !== 'pending')
+              return route.fulfill({
+                status: 409,
+                json: { message: 'Заявка уже рассмотрена. Обновите список.' },
+              });
+            const approve = path.endsWith('/approve');
+            const body = approve ? null : request.postDataJSON();
+            if (!approve && !body.reason?.trim())
+              return route.fulfill({
+                status: 400,
+                json: { message: 'Укажите причину отклонения.' },
+              });
+            item.status = approve ? 'approved' : 'rejected';
+            item.reviewedBy = { id: user.id, name: user.name };
+            item.reviewedAt = '2026-10-28T12:00:00.000Z';
+            item.rejectionReason = approve ? null : body.reason.trim();
+            if (approve) {
+              item.entryId = `30000000-0000-4000-8000-${String(api.blacklist.length + 1).padStart(12, '0')}`;
+              api.blacklist.unshift({
+                ...item,
+                id: item.entryId,
+                createdBy: item.reviewedBy,
+                createdAt: item.reviewedAt,
+              });
+            }
+            api.mutations.push({ method, path, body });
+            return route.fulfill({ json: item });
+          }
+          if (
+            api.allowMutations &&
+            method === 'POST' &&
+            ['/api/v1/blacklist', '/api/v1/blacklist/requests'].includes(path)
+          ) {
+            if (
+              (path === '/api/v1/blacklist' && api.role !== 'admin') ||
+              (path.endsWith('/requests') && api.role !== 'designer')
+            )
               return route.fulfill({
                 status: 403,
                 json: { message: 'You do not have access to this resource.' },
@@ -834,9 +911,20 @@ export const test = base.extend<{ api: MockCrm }>({
               createdBy: { id: user.id, name: user.name },
               createdAt: '2026-10-27T12:00:00.000Z',
             };
-            api.blacklist.unshift(entry);
+            const pending = path.endsWith('/requests');
+            const item: BlacklistRequest = {
+              ...entry,
+              id: `40000000-0000-4000-8000-${String(api.blacklistRequests.length + 1).padStart(12, '0')}`,
+              status: pending ? 'pending' : 'approved',
+              reviewedBy: pending ? null : entry.createdBy,
+              reviewedAt: pending ? null : entry.createdAt,
+              rejectionReason: null,
+              entryId: pending ? null : entry.id,
+            };
+            api.blacklistRequests.unshift(item);
+            if (!pending) api.blacklist.unshift(entry);
             api.mutations.push({ method, path, body });
-            return route.fulfill({ status: 201, json: entry });
+            return route.fulfill({ status: 201, json: pending ? item : entry });
           }
           if (
             api.allowMutations &&
@@ -858,6 +946,9 @@ export const test = base.extend<{ api: MockCrm }>({
             if (method === 'DELETE') {
               api.mutations.push({ method, path, body: null });
               api.blacklist = api.blacklist.filter((item) => item.id !== id);
+              api.blacklistRequests.forEach((item) => {
+                if (item.entryId === id) item.entryId = null;
+              });
               return route.fulfill({ status: 204, body: '' });
             }
             const body = request.postDataJSON();

@@ -79,7 +79,7 @@ for (const role of ['designer'] as const) {
     api.role = role;
     api.allowMutations = true;
     await page.goto('/showrooms');
-    await expect(page).toHaveURL(/\/showrooms$/);
+    await expect(page).toHaveURL((url) => url.pathname === '/showrooms');
     await expect(page.getByRole('heading', { name: 'Салоны' })).toBeVisible();
     await expect(page.getByText(fixtureShowroom.name)).toBeVisible();
     await expect(
@@ -95,7 +95,7 @@ for (const role of ['designer'] as const) {
     ).toHaveCount(0);
     await page.goto('/orders');
     await page.getByRole('link', { name: 'Салоны', exact: true }).click();
-    await expect(page).toHaveURL(/\/showrooms$/);
+    await expect(page).toHaveURL((url) => url.pathname === '/showrooms');
     await expect(page.getByText(fixtureShowroom.name)).toBeVisible();
     await page.screenshot({
       path: info.outputPath('showrooms-read-only.png'),

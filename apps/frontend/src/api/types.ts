@@ -37,6 +37,11 @@ export type Showroom = components['schemas']['ShowroomDto'];
 export type ShowroomList = components['schemas']['ShowroomListDto'];
 export type CreateShowroom = components['schemas']['CreateShowroomDto'];
 export type UpdateShowroom = components['schemas']['UpdateShowroomDto'];
+export type BlacklistRequest = components['schemas']['BlacklistRequestDto'];
+export type BlacklistRequestList =
+  components['schemas']['BlacklistRequestListDto'];
+export type BlacklistRequestSummary =
+  components['schemas']['BlacklistRequestSummaryDto'];
 export type BlacklistEntry = components['schemas']['BlacklistEntryDto'];
 export type BlacklistEntryList = components['schemas']['BlacklistEntryListDto'];
 export type BlacklistOrderOptions =

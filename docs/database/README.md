@@ -38,6 +38,14 @@ permissions. No Prisma model or relationship changes are needed. Applied
 historical migrations remain unchanged. Demo reset now creates one admin and
 two designers. See [roles and rollout](../roles.md).
 
+Migration `202611040002_blacklist_requests` adds an approval queue separately
+from active blacklist entries. It preserves existing entries without backfill.
+Requests retain person snapshots and creator/reviewer references; only approved
+requests create active entries. Removing an entry keeps its request history.
+Demo reset deletes requests before entries and seeds pending/approved/rejected
+variants. See [blacklist](../blacklist.md) and the
+[approved schema/transaction design](../proposals/blacklist-requests.md).
+
 ## Standalone creation alternative
 
 Миграция `202610100003_order_date_lifting_customer_passport` добавляет дату оформления заказа (`DATE`, значение по умолчанию — текущая дата по Москве), отдельный подъём (`NUMERIC(12,2)`, 0 для старых заказов) и необязательные паспортные поля клиента (`VARCHAR(32)`/`VARCHAR(255)`, NULL у прежних клиентов). Историческая дата оформления берётся из `created_at` по Москве. См. [журнал миграций](../history/migrations.md).

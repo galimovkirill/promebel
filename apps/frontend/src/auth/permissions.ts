@@ -20,9 +20,17 @@ export function canAccess(
       (action === 'delete' && role === 'admin')
     );
   }
+  if (resource === 'blacklist-requests') {
+    return (
+      action === 'list' ||
+      (action === 'create' && role === 'designer') ||
+      (action === 'edit' && role === 'admin')
+    );
+  }
   if (resource === 'blacklist') {
     return (
-      ['list', 'create', 'edit', 'delete'].includes(action) && role === 'admin'
+      action === 'list' ||
+      (['create', 'edit', 'delete'].includes(action) && role === 'admin')
     );
   }
   if (resource === 'users') {

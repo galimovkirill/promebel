@@ -36,7 +36,7 @@ export function AppLayout() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [adminMenuOpen, setAdminMenuOpen] = useState(false);
   const shortName = user ? userShortName(user) : '';
-  const adminSectionActive = ['/users', '/blacklist', '/app-settings'].includes(
+  const adminSectionActive = ['/users', '/app-settings'].includes(
     location.pathname,
   );
 
@@ -68,6 +68,9 @@ export function AppLayout() {
             <NavLink className="nav-link" to="/showrooms">
               Салоны
             </NavLink>
+            <NavLink className="nav-link" to="/blacklist">
+              Чёрный список
+            </NavLink>
             {canViewMyStatistics(user?.role) && (
               <NavLink className="nav-link" to="/my-statistics">
                 Моя статистика
@@ -86,13 +89,6 @@ export function AppLayout() {
                       onClick={() => setAdminMenuOpen(false)}
                     >
                       Сотрудники
-                    </NavLink>
-                    <NavLink
-                      className="admin-menu-link"
-                      to="/blacklist"
-                      onClick={() => setAdminMenuOpen(false)}
-                    >
-                      Чёрный список
                     </NavLink>
                     <NavLink
                       className="admin-menu-link"

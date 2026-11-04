@@ -281,6 +281,7 @@ async function resetDemoData(email: string, password: string) {
     await prisma.$transaction(
       async (tx) => {
         await tx.session.deleteMany();
+        await tx.blacklistRequest.deleteMany();
         await tx.blacklistEntry.deleteMany();
         await tx.installmentPaymentAllocation.deleteMany();
         await tx.contractPayment.deleteMany({ where: { direction: 'refund' } });
@@ -566,11 +567,54 @@ async function resetDemoData(email: string, password: string) {
             },
           ],
         });
+        await tx.blacklistRequest.createMany({
+          data: [
+            {
+              id: uuid(13, 1),
+              lastName: 'Петров',
+              firstName: 'Иван',
+              phoneNumber: '+79990000001',
+              reason: 'Требуется проверка обстоятельств.',
+              createdById: designers[0].id,
+              createdAt: daysBefore(today, 1, 10),
+            },
+            {
+              id: uuid(13, 2),
+              customerId: customers[0].id,
+              lastName: customers[0].lastName!,
+              firstName: customers[0].firstName!,
+              middleName: customers[0].middleName,
+              phoneNumber: customers[0].phoneNumber,
+              address: orders[0].address,
+              orderNumber: 'ДЕМО-0001',
+              reason: 'Неоднократное нарушение условий договора.',
+              status: 'approved',
+              createdById: designers[0].id,
+              createdAt: daysBefore(today, 4, 10),
+              reviewedById: administrators[0].id,
+              reviewedAt: daysBefore(today, 3, 12),
+              entryId: uuid(12, 1),
+            },
+            {
+              id: uuid(13, 3),
+              lastName: 'Кузнецов',
+              firstName: 'Алексей',
+              phoneNumber: '+79990000002',
+              reason: 'Спорная ситуация при оплате.',
+              status: 'rejected',
+              createdById: designers[1].id,
+              createdAt: daysBefore(today, 2, 10),
+              reviewedById: administrators[0].id,
+              reviewedAt: daysBefore(today, 1, 11),
+              rejectionReason: 'Оснований для блокировки недостаточно.',
+            },
+          ],
+        });
       },
       { timeout: 60000 },
     );
     console.log(
-      `Готово: ${employeeInputs.length} сотрудников, ${showrooms.length} салона, ${customers.length} клиентов, 72 заказа и 2 записи ЧС.`,
+      `Готово: ${employeeInputs.length} сотрудников, ${showrooms.length} салона, ${customers.length} клиентов, 72 заказа и 2 записи ЧС, 3 заявки.`,
     );
     console.log(`Вход администра: ${email}`);
   } finally {
