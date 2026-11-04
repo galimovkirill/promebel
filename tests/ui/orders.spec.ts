@@ -1948,7 +1948,7 @@ for (const role of ['admin', 'designer'] satisfies Role[]) {
     } else {
       await expect(remove).toHaveCount(0);
       await expect(
-        page.getByRole('link', { name: 'Пользователи', exact: true }),
+        page.getByRole('link', { name: 'Сотрудники', exact: true }),
       ).toHaveCount(0);
       await page.goto('/users');
       await expect(page).toHaveURL(/\/orders$/);

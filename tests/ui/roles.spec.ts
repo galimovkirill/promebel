@@ -17,7 +17,7 @@ test('admin sections are grouped in the management menu', async ({
   const menu = page.getByRole('navigation', { name: 'Разделы управления' });
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('link')).toHaveText([
-    'Пользователи',
+    'Сотрудники',
     'Чёрный список',
     'Настройки фабрики',
   ]);
@@ -40,10 +40,10 @@ for (const role of ['admin', 'designer'] as const) {
     api.allowMutations = true;
     await page.goto('/users');
     await page
-      .getByRole('button', { name: 'Создать пользователя', exact: true })
+      .getByRole('button', { name: 'Создать сотрудника', exact: true })
       .click();
     const form = page.getByRole('dialog', {
-      name: 'Создать пользователя',
+      name: 'Создать сотрудника',
       exact: true,
     });
     await expect(form.getByLabel('Фамилия', { exact: true })).toHaveAttribute(
@@ -89,7 +89,7 @@ for (const role of ['admin', 'designer'] as const) {
       animations: 'disabled',
     });
     await form
-      .getByRole('button', { name: 'Создать пользователя', exact: true })
+      .getByRole('button', { name: 'Создать сотрудника', exact: true })
       .click();
     await expect(form).not.toBeVisible();
     const row = page.getByRole('row').filter({
@@ -149,27 +149,27 @@ test('admin edits and deletes users with safe self-account controls', async ({
 
   await expect(
     page.getByRole('button', {
-      name: 'Удалить пользователя Тестовый сотрудник',
+      name: 'Удалить сотрудника Тестовый сотрудник',
     }),
   ).toHaveCount(0);
   await page
     .getByRole('button', {
-      name: 'Редактировать пользователя Тестовый сотрудник',
+      name: 'Редактировать сотрудника Тестовый сотрудник',
     })
     .click();
   const selfForm = page.getByRole('dialog', {
-    name: 'Редактировать пользователя',
+    name: 'Редактировать сотрудника',
   });
   await expect(selfForm.getByRole('combobox', { name: 'Роль' })).toBeDisabled();
   await selfForm.getByRole('button', { name: 'Закрыть' }).click();
 
   await page
     .getByRole('button', {
-      name: 'Редактировать пользователя Иванов Иван Иванович',
+      name: 'Редактировать сотрудника Иванов Иван Иванович',
     })
     .click();
   const editForm = page.getByRole('dialog', {
-    name: 'Редактировать пользователя',
+    name: 'Редактировать сотрудника',
   });
   await editForm.getByLabel('Фамилия', { exact: true }).fill('Петров');
   await editForm.getByRole('combobox', { name: 'Роль' }).press('ArrowDown');
@@ -177,6 +177,12 @@ test('admin edits and deletes users with safe self-account controls', async ({
     .locator('.ant-select-dropdown')
     .getByText('Администратор', { exact: true })
     .click();
+  await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    )
+    .toBe(true);
   await page.screenshot({
     path: info.outputPath('users-edit.png'),
     fullPage: true,
@@ -196,11 +202,11 @@ test('admin edits and deletes users with safe self-account controls', async ({
 
   await page
     .getByRole('button', {
-      name: 'Удалить пользователя Петров Иван Иванович',
+      name: 'Удалить сотрудника Петров Иван Иванович',
     })
     .click();
   const deleteDialog = page.getByRole('dialog', {
-    name: 'Удалить пользователя?',
+    name: 'Удалить сотрудника?',
   });
   await deleteDialog.getByRole('button', { name: 'Отмена' }).click();
   await expect(deleteDialog).not.toBeVisible();
@@ -211,11 +217,11 @@ test('admin edits and deletes users with safe self-account controls', async ({
   });
   await page
     .getByRole('button', {
-      name: 'Удалить пользователя Петров Иван Иванович',
+      name: 'Удалить сотрудника Петров Иван Иванович',
     })
     .click();
   await deleteDialog
-    .getByRole('button', { name: 'Удалить пользователя', exact: true })
+    .getByRole('button', { name: 'Удалить сотрудника', exact: true })
     .click();
   await expect(deleteDialog.getByRole('alert')).toContainText(
     'Нельзя удалить пользователя, связанного с заказами, платежами или документами.',
@@ -227,7 +233,7 @@ test('admin edits and deletes users with safe self-account controls', async ({
   });
   api.recover('DELETE', '/api/v1/users/2');
   await deleteDialog
-    .getByRole('button', { name: 'Удалить пользователя', exact: true })
+    .getByRole('button', { name: 'Удалить сотрудника', exact: true })
     .click();
   await expect(deleteDialog).not.toBeVisible();
   await expect(page.getByText('ivanov@example.test')).toHaveCount(0);
@@ -256,9 +262,7 @@ for (const role of ['designer'] as const) {
     ];
     await page.goto('/users');
     await expect(page).toHaveURL(/\/orders$/);
-    await expect(page.getByRole('link', { name: 'Пользователи' })).toHaveCount(
-      0,
-    );
+    await expect(page.getByRole('link', { name: 'Сотрудники' })).toHaveCount(0);
     const statuses = await page.evaluate(async () => {
       const responses = await Promise.all([
         fetch('/api/v1/users'),

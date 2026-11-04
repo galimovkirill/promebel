@@ -112,6 +112,36 @@
         "operationId": "UsersController_list",
         "parameters": [
           {
+            "name": "fullName",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 767,
+              "type": "string"
+            }
+          },
+          {
+            "name": "email",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 254,
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "designer"
+              ]
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",

@@ -1251,6 +1251,9 @@ export interface operations {
     UsersController_list: {
         parameters: {
             query?: {
+                fullName?: string;
+                email?: string;
+                role?: "admin" | "designer";
                 page?: number;
                 pageSize?: number;
             };

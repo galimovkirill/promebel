@@ -28,6 +28,7 @@ import { cacheCurrentUser } from '../../api/query-client';
 import { ActionIcon } from '../../components/action-icon';
 import { UI_LOCALE } from '../../config/locale';
 import { PasswordInput } from '../../components/password-input';
+import { UsersFilters } from './users-filters';
 import {
   PAGE_SIZE_OPTIONS,
   russianPaginationItemRender,
@@ -42,10 +43,13 @@ export function UsersPage() {
     pageSize,
     setCurrentPage,
     setPageSize,
+    filters,
+    setFilters,
   } = useTable<User>({
     resource: 'users',
     pagination: { pageSize: 25 },
     syncWithLocation: true,
+    errorNotification: false,
   });
   const tableProps = {
     dataSource: result.data,
@@ -119,8 +123,8 @@ export function UsersPage() {
       form.resetFields();
       void message.success(
         editing
-          ? 'Данные пользователя обновлены.'
-          : 'Пользователь создан и уже может войти в систему.',
+          ? 'Данные сотрудника обновлены.'
+          : 'Сотрудник создан и уже может войти в систему.',
       );
     };
     const onError = (requestError: HttpError) => setError(requestError.message);
@@ -159,19 +163,38 @@ export function UsersPage() {
         <div>
           <span className="eyebrow">АДМИНИСТРИРОВАНИЕ</span>
           <Typography.Title id="users-title" level={1}>
-            Пользователи
+            Сотрудники
           </Typography.Title>
           <Typography.Paragraph type="secondary">
             Управляйте доступом сотрудников к системе фабрики.
           </Typography.Paragraph>
         </div>
         <Button type="primary" size="large" onClick={openCreate}>
-          Создать пользователя
+          Создать сотрудника
         </Button>
       </div>
+      {tableQuery.isError && (
+        <Alert
+          className="page-alert"
+          type="error"
+          showIcon
+          message="Не удалось загрузить сотрудников. Попробуйте ещё раз."
+          action={
+            <Button onClick={() => void tableQuery.refetch()}>Повторить</Button>
+          }
+        />
+      )}
+      <UsersFilters
+        filters={filters}
+        loading={tableQuery.isFetching}
+        onChange={(nextFilters) => {
+          setCurrentPage(1);
+          setFilters(nextFilters, 'replace');
+        }}
+      />
       <div className="table-card">
         <div className="table-caption">
-          <Typography.Text strong>Все пользователи</Typography.Text>
+          <Typography.Text strong>Все сотрудники</Typography.Text>
           <Typography.Text type="secondary">
             Учётных записей:{' '}
             {new Intl.NumberFormat(UI_LOCALE).format(result.total ?? 0)}
@@ -221,21 +244,21 @@ export function UsersPage() {
             width={104}
             render={(_, user) => (
               <Space size={4}>
-                <Tooltip title="Редактировать пользователя">
+                <Tooltip title="Редактировать сотрудника">
                   <Button
                     size="small"
                     icon={<ActionIcon action="edit" />}
-                    aria-label={`Редактировать пользователя ${user.name}`}
+                    aria-label={`Редактировать сотрудника ${user.name}`}
                     onClick={() => openEdit(user)}
                   />
                 </Tooltip>
                 {user.id !== currentUser?.id && (
-                  <Tooltip title="Удалить пользователя">
+                  <Tooltip title="Удалить сотрудника">
                     <Button
                       danger
                       size="small"
                       icon={<ActionIcon action="delete" />}
-                      aria-label={`Удалить пользователя ${user.name}`}
+                      aria-label={`Удалить сотрудника ${user.name}`}
                       onClick={() => {
                         setDeleteError(undefined);
                         setDeleteTarget(user);
@@ -249,7 +272,7 @@ export function UsersPage() {
         </Table>
       </div>
       <Drawer
-        title={editing ? 'Редактировать пользователя' : 'Создать пользователя'}
+        title={editing ? 'Редактировать сотрудника' : 'Создать сотрудника'}
         open={open}
         onClose={close}
         closable={{ 'aria-label': 'Закрыть' }}
@@ -260,7 +283,7 @@ export function UsersPage() {
         <Typography.Paragraph type="secondary">
           {editing
             ? 'Оставьте пароль пустым, если его не нужно менять.'
-            : 'Пользователь сможет сразу войти в систему с указанной почтой и паролем.'}
+            : 'Сотрудник сможет сразу войти в систему с указанной почтой и паролем.'}
         </Typography.Paragraph>
         {error && (
           <Alert
@@ -389,19 +412,17 @@ export function UsersPage() {
           <Button
             type="primary"
             htmlType="submit"
-            aria-label={
-              editing ? 'Сохранить пользователя' : 'Создать пользователя'
-            }
+            aria-label={editing ? 'Сохранить сотрудника' : 'Создать сотрудника'}
             aria-busy={pending}
             loading={pending}
             block
           >
-            {editing ? 'Сохранить' : 'Создать пользователя'}
+            {editing ? 'Сохранить' : 'Создать сотрудника'}
           </Button>
         </Form>
       </Drawer>
       <Modal
-        title="Удалить пользователя?"
+        title="Удалить сотрудника?"
         open={!!deleteTarget}
         onCancel={() => {
           if (!deleteMutation.isPending) {
@@ -431,7 +452,7 @@ export function UsersPage() {
               danger
               type="primary"
               loading={deleteMutation.isPending}
-              aria-label="Удалить пользователя"
+              aria-label="Удалить сотрудника"
               aria-busy={deleteMutation.isPending}
               onClick={() => {
                 if (!deleteTarget || deleteMutation.isPending) return;
@@ -446,7 +467,7 @@ export function UsersPage() {
                   {
                     onSuccess: () => {
                       setDeleteTarget(undefined);
-                      void message.success('Пользователь удалён.');
+                      void message.success('Сотрудник удалён.');
                     },
                     onError: (requestError) =>
                       setDeleteError(requestError.message),
@@ -454,13 +475,13 @@ export function UsersPage() {
                 );
               }}
             >
-              Удалить пользователя
+              Удалить сотрудника
             </Button>
           </div>
         }
       >
         <Typography.Paragraph>
-          Пользователь «{deleteTarget?.name ?? ''}» больше не сможет войти в
+          Сотрудник «{deleteTarget?.name ?? ''}» больше не сможет войти в
           систему. Это действие нельзя отменить.
         </Typography.Paragraph>
         {deleteError && (

@@ -372,10 +372,45 @@ export const test = base.extend<{ api: MockCrm }>({
                 });
               const page = Number(searchParams.get('page') ?? 1);
               const pageSize = Number(searchParams.get('pageSize') ?? 25);
+              const fullName = searchParams
+                .get('fullName')
+                ?.trim()
+                .toLocaleLowerCase('ru-RU');
+              const email = searchParams
+                .get('email')
+                ?.trim()
+                .toLocaleLowerCase('ru-RU');
+              const role = searchParams.get('role');
+              for (const key of searchParams.keys()) {
+                if (
+                  !['page', 'pageSize', 'fullName', 'email', 'role'].includes(
+                    key,
+                  )
+                )
+                  api.unexpected.push(`Unexpected users parameter: ${key}`);
+              }
+              const users = api.users.filter((user) => {
+                const names = [
+                  user.lastName,
+                  user.firstName,
+                  user.middleName,
+                ].map((name) => name?.toLocaleLowerCase('ru-RU') ?? '');
+                return (
+                  (!fullName ||
+                    fullName
+                      .split(/\s+/)
+                      .every((part) =>
+                        names.some((name) => name.includes(part)),
+                      )) &&
+                  (!email ||
+                    user.email.toLocaleLowerCase('ru-RU').includes(email)) &&
+                  (!role || user.role === role)
+                );
+              });
               return route.fulfill({
                 json: {
-                  data: api.users.slice((page - 1) * pageSize, page * pageSize),
-                  total: api.users.length,
+                  data: users.slice((page - 1) * pageSize, page * pageSize),
+                  total: users.length,
                   page,
                   pageSize,
                 },

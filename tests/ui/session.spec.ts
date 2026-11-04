@@ -86,8 +86,8 @@ for (const scenario of [
   },
   {
     path: '/users',
-    action: 'Создать пользователя',
-    dialog: 'Создать пользователя',
+    action: 'Создать сотрудника',
+    dialog: 'Создать сотрудника',
     field: 'Имя',
     draft: 'Новый',
   },

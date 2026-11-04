@@ -67,6 +67,25 @@ export class CreateUserDto {
 export class UpdateUserDto extends PartialType(CreateUserDto) {}
 
 export class ListUsersDto {
+  @ApiProperty({ type: String, required: false, maxLength: 767 })
+  @Transform(optionalTrim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(767)
+  fullName?: string;
+
+  @ApiProperty({ type: String, required: false, maxLength: 254 })
+  @Transform(optionalTrim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(254)
+  email?: string;
+
+  @ApiProperty({ type: String, required: false, enum: [...SUPPORTED_ROLES] })
+  @IsOptional()
+  @IsIn(SUPPORTED_ROLES)
+  role?: Role;
+
   @ApiProperty({ type: Number, required: false, default: 1, minimum: 1 })
   @Type(() => Number)
   @IsInt()

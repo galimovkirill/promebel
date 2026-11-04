@@ -35,6 +35,7 @@ try {
       'test/assembly-settings.test.cjs',
       'test/customers-page.test.cjs',
       'test/statistics.test.cjs',
+      'test/users-list.test.cjs',
     ],
     { ...options, label: 'non-database backend tests' },
   );

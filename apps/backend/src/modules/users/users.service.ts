@@ -47,14 +47,29 @@ export class UsersService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   async list(query: ListUsersDto) {
+    const literal = (value: string) => value.replace(/[\\%_]/g, '\\$&');
+    const where: Prisma.UserWhereInput = {
+      ...(query.fullName && {
+        AND: query.fullName.split(/\s+/).map((part) => ({
+          OR: ['firstName', 'lastName', 'middleName'].map((field) => ({
+            [field]: { contains: literal(part), mode: 'insensitive' },
+          })),
+        })),
+      }),
+      ...(query.email && {
+        email: { contains: literal(query.email), mode: 'insensitive' },
+      }),
+      ...(query.role && { role: query.role }),
+    };
     const [users, total] = await this.prisma.$transaction([
       this.prisma.user.findMany({
+        where,
         select: PUBLIC_USER_SELECT,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
       }),
-      this.prisma.user.count(),
+      this.prisma.user.count({ where }),
     ]);
     return {
       data: users.map(publicUser),

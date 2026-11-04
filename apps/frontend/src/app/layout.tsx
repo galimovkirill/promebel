@@ -85,7 +85,7 @@ export function AppLayout() {
                       to="/users"
                       onClick={() => setAdminMenuOpen(false)}
                     >
-                      Пользователи
+                      Сотрудники
                     </NavLink>
                     <NavLink
                       className="admin-menu-link"

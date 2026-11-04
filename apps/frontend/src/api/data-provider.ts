@@ -30,6 +30,18 @@ export const dataProvider: DataProvider = {
       page: String(pagination?.currentPage ?? 1),
       pageSize: String(pagination?.pageSize ?? 25),
     });
+    if (resource === 'users') {
+      for (const filter of filters ?? []) {
+        if (
+          'field' in filter &&
+          ['fullName', 'email', 'role'].includes(filter.field) &&
+          filter.value != null &&
+          filter.value !== ''
+        ) {
+          query.set(filter.field, String(filter.value));
+        }
+      }
+    }
     if (resource === 'orders') {
       for (const filter of filters ?? []) {
         if (!('field' in filter) || filter.value == null || filter.value === '')

@@ -559,6 +559,9 @@ a {
 .filter-panel-grid .ant-form-item {
   margin-bottom: 10px;
 }
+.users-filter-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .filter-panel-grid .ant-picker {
   width: 100%;
 }

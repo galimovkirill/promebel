@@ -129,7 +129,7 @@ function RefineApp() {
         {
           name: 'users',
           list: '/users',
-          meta: { label: 'Пользователи' },
+          meta: { label: 'Сотрудники' },
         },
         {
           name: 'factory-settings',

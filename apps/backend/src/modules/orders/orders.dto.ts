@@ -17,7 +17,7 @@ import {
   IsArray,
   ValidateNested,
 } from 'class-validator';
-import { ApiProperty, OmitType } from '@nestjs/swagger';
+import { ApiProperty, OmitType, PickType } from '@nestjs/swagger';
 import { ListUsersDto } from '../users/users.dto';
 import { CustomerDto } from '../customers/customers.dto';
 import { SUPPORTED_ROLES } from '../../common/roles';
@@ -258,7 +258,10 @@ export class CreateOrderDto {
   mattresses?: MattressInputDto[];
 }
 
-export class ListOrdersDto extends ListUsersDto {
+export class ListOrdersDto extends PickType(ListUsersDto, [
+  'page',
+  'pageSize',
+] as const) {
   @ApiProperty({ type: String, required: false, maxLength: 255 })
   @IsOptional()
   @Transform(trim)
