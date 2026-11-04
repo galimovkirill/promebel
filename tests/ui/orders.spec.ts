@@ -1823,16 +1823,36 @@ for (const role of ['admin', 'designer'] satisfies Role[]) {
       'aria-hidden',
       'true',
     );
-    const actionsWidth = await page
-      .getByRole('columnheader', { name: 'Действия', exact: true })
-      .evaluate((element) => element.getBoundingClientRect().width);
-    expect(actionsWidth).toBeLessThanOrEqual(176);
+    const actions = row.getByRole('cell').last();
+    const controls = actions.locator('.ant-space');
+    await expect(controls).toBeVisible();
+    const actionBounds = await controls.evaluate((element) => {
+      const group = element.getBoundingClientRect();
+      const cell = element.closest('td')!.getBoundingClientRect();
+      return {
+        width: group.width,
+        leftInset: group.left - cell.left,
+        rightInset: cell.right - group.right,
+      };
+    });
+    expect(actionBounds.width).toBeLessThanOrEqual(144);
+    expect(actionBounds.leftInset).toBeGreaterThanOrEqual(0);
+    expect(actionBounds.rightInset).toBeGreaterThanOrEqual(0);
     for (const label of ['Статус', 'Технолог', 'Дата и время установки']) {
       await expect(
         page.getByRole('columnheader', { name: label, exact: true }),
       ).toHaveCount(0);
     }
-    await expect(page.getByRole('columnheader')).toHaveCount(6);
+    await expect(page.getByRole('columnheader')).toHaveText([
+      'Подробности',
+      'Номер договора',
+      'Стоимость',
+      'Оплачено',
+      'Остаток',
+      'Дизайнер',
+      'Телефон клиента',
+      'Действия',
+    ]);
     await expect(
       page.getByRole('columnheader', { name: 'Салон', exact: true }),
     ).toHaveCount(0);
@@ -1915,12 +1935,11 @@ for (const role of ['admin', 'designer'] satisfies Role[]) {
       await page.goto('/orders');
     }
     await page.getByRole('heading', { name: 'Заказы', exact: true }).hover();
-    if (role !== 'designer')
-      await page.screenshot({
-        path: info.outputPath('orders.png'),
-        fullPage: true,
-        animations: 'disabled',
-      });
+    await page.screenshot({
+      path: info.outputPath('orders.png'),
+      fullPage: true,
+      animations: 'disabled',
+    });
     const dimensions = await page.evaluate(() => ({
       document: document.documentElement.scrollWidth,
       viewport: innerWidth,
