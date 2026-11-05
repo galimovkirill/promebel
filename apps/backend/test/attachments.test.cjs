@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { randomBytes } = require('node:crypto');
+const { randomBytes, randomUUID } = require('node:crypto');
 const { existsSync, mkdtempSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
@@ -29,6 +29,13 @@ test('authenticated employees upload, list, rename and download order attachment
   const prisma = app.get(PrismaService);
   const server = app.getHttpServer();
   const suffix = randomBytes(6).toString('hex');
+  const showroom = await prisma.showroom.create({
+    data: {
+      id: randomUUID(),
+      code: `ATTACHMENTS-${suffix}`,
+      name: 'Тестовый салон',
+    },
+  });
   const password = 'Attachments-test-password-42';
   const agents = {};
   const users = {};
@@ -58,6 +65,7 @@ test('authenticated employees upload, list, rename and download order attachment
       .post('/api/v1/orders')
       .set('X-CSRF-Token', agents.admin.token)
       .send({
+        showroomId: showroom.id,
         contractNumber: `Файлы-${suffix}`,
         productCost: '100000.00',
         prepayment: '50000.00',
@@ -134,6 +142,7 @@ test('authenticated employees upload, list, rename and download order attachment
     await prisma.user.deleteMany({
       where: { email: { endsWith: `${suffix}@attachments.test` } },
     });
+    await prisma.showroom.delete({ where: { id: showroom.id } });
     await app.close();
     rmSync(attachmentStorage, { recursive: true, force: true });
   }

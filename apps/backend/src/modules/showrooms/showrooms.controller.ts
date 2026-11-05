@@ -42,6 +42,12 @@ export class ShowroomsController {
     return this.showrooms.list(query);
   }
 
+  @Get(':id')
+  @ApiOkResponse({ type: ShowroomDto })
+  get(@Param('id', ParseUUIDPipe) id: string) {
+    return this.showrooms.get(id);
+  }
+
   @Post()
   @Roles('admin')
   @ApiCreatedResponse({ type: ShowroomDto })

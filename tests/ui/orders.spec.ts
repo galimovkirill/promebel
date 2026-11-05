@@ -3,8 +3,26 @@ import type { Locator } from '@playwright/test';
 import type { ContractPayment, Role } from '../../apps/frontend/src/api/types';
 import { ROLE_LABELS } from '../../apps/frontend/src/api/types';
 
-const selectOrderTab = (dialog: Locator) =>
-  dialog.getByRole('tab', { name: 'Заказ', exact: true }).click();
+const selectOrderTab = async (dialog: Locator) => {
+  if (
+    await dialog
+      .getByRole('button', { name: 'Создать заказ', exact: true })
+      .count()
+  ) {
+    await dialog.getByRole('tab', { name: 'Клиент', exact: true }).click();
+    const showroom = dialog.getByRole('combobox', {
+      name: 'Салон',
+      exact: true,
+    });
+    await showroom.click();
+    await showroom
+      .page()
+      .locator('.ant-select-dropdown:visible .ant-select-item-option')
+      .first()
+      .click();
+  }
+  await dialog.getByRole('tab', { name: 'Заказ', exact: true }).click();
+};
 
 const activePrepayment = (
   contractId: string,
@@ -2179,6 +2197,7 @@ test('delete error permits retry and creation opens a fresh form afterwards', as
   await expect(
     create.getByRole('tab', { name: 'Рассрочка', exact: true }),
   ).toHaveCount(0);
+  await selectOrderTab(create);
   await create
     .getByRole('button', { name: 'Создать заказ', exact: true })
     .click();

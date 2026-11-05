@@ -1139,6 +1139,9 @@ export class OrdersService {
             ? input.showroomId
             : existing?.showroomId;
         const showroomChanged = showroomId !== existing?.showroomId;
+        if (!id && !showroomId) {
+          throw new BadRequestException('Выберите салон.');
+        }
         if (showroomId && (!id || showroomChanged)) {
           const showroom = await tx.showroom.findFirst({
             where: { id: showroomId, isActive: true },

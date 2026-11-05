@@ -44,6 +44,14 @@ test('reset demo data supports both roles and representative application reads',
     assert.equal(await prisma.order.count(), 72);
     assert.equal(await prisma.customer.count(), 40);
     assert.equal(await prisma.showroom.count(), 4);
+    assert.equal(
+      await prisma.showroom.count({ where: { paymentUrl: null } }),
+      2,
+    );
+    assert.equal(
+      await prisma.showroom.count({ where: { paymentUrl: { not: null } } }),
+      2,
+    );
     assert.ok(
       await prisma.contractPayment.count({ where: { direction: 'receipt' } }),
     );

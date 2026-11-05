@@ -19,6 +19,16 @@ for (const scenario of [
       name: 'Создать заказ',
       exact: true,
     });
+    const showroom = order.getByRole('combobox', {
+      name: 'Салон',
+      exact: true,
+    });
+    await showroom.click();
+    await showroom
+      .page()
+      .locator('.ant-select-dropdown:visible .ant-select-item-option')
+      .first()
+      .click();
     await order.getByRole('tab', { name: 'Заказ', exact: true }).click();
     await order
       .getByLabel('Номер договора', { exact: true })

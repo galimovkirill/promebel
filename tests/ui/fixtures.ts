@@ -49,6 +49,7 @@ export const fixtureShowroom: Showroom = {
   name: 'Салон на Ленинском',
   address: 'Москва, Ленинский проспект, 1',
   phoneNumber: '+74950000000',
+  paymentUrl: 'https://example.test/pay/msk-01',
   isActive: true,
   version: 0,
   createdAt: '2026-10-20T00:00:00.000Z',
@@ -416,6 +417,15 @@ export const test = base.extend<{ api: MockCrm }>({
                   page,
                   pageSize,
                 },
+              });
+            }
+            if (/^\/api\/v1\/showrooms\/[^/]+$/.test(path)) {
+              const showroom = api.showrooms.find(
+                (item) => item.id === path.split('/').at(-1),
+              );
+              return route.fulfill({
+                status: showroom ? 200 : 404,
+                json: showroom ?? { message: 'Салон не найден.' },
               });
             }
             if (path === '/api/v1/showrooms') {
@@ -998,6 +1008,7 @@ export const test = base.extend<{ api: MockCrm }>({
                 name: body.name,
                 address: body.address || null,
                 phoneNumber: canonicalPhone(body.phoneNumber),
+                paymentUrl: body.paymentUrl?.trim() || null,
                 isActive: true,
                 version: 0,
                 createdAt: '2026-10-20T12:00:00.000Z',

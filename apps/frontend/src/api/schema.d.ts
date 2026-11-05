@@ -459,7 +459,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["ShowroomsController_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -923,7 +923,7 @@ export interface components {
             productionDays: number;
             customerId?: string | null;
             /** Format: uuid */
-            showroomId?: string | null;
+            showroomId: string;
             contractNumber: string;
             /** @example 125000.50 */
             productCost?: string;
@@ -957,8 +957,6 @@ export interface components {
              */
             orderDate?: string;
             customerId?: string | null;
-            /** Format: uuid */
-            showroomId?: string | null;
             contractNumber: string;
             /** @example 125000.50 */
             productCost?: string;
@@ -973,6 +971,8 @@ export interface components {
             installmentPeriod?: number | null;
             /** @default [] */
             mattresses: components["schemas"]["MattressInputDto"][];
+            /** Format: uuid */
+            showroomId?: string | null;
             liftingCost?: string;
             /** @description Production period in working days. */
             productionDays?: number;
@@ -1101,6 +1101,7 @@ export interface components {
             version: number;
         };
         ShowroomDto: {
+            paymentUrl: string | null;
             /** Format: uuid */
             id: string;
             code: string;
@@ -1121,6 +1122,8 @@ export interface components {
             pageSize: number;
         };
         CreateShowroomDto: {
+            /** @description Permanent HTTP(S) payment URL, at most 2048 UTF-8 bytes. */
+            paymentUrl?: string | null;
             /** @example MSK-01 */
             code: string;
             name: string;
@@ -1128,6 +1131,8 @@ export interface components {
             phoneNumber?: string | null;
         };
         UpdateShowroomDto: {
+            /** @description Permanent HTTP(S) payment URL, at most 2048 UTF-8 bytes. */
+            paymentUrl?: string | null;
             /** @example MSK-01 */
             code?: string;
             name?: string;
@@ -2135,6 +2140,27 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowroomDto"];
+                };
+            };
+        };
+    };
+    ShowroomsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

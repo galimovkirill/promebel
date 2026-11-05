@@ -1552,6 +1552,39 @@
       }
     },
     "/api/v1/showrooms/{id}": {
+      "get": {
+        "operationId": "ShowroomsController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowroomDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "showrooms"
+        ]
+      },
       "patch": {
         "operationId": "ShowroomsController_update",
         "parameters": [
@@ -3432,8 +3465,7 @@
           },
           "showroomId": {
             "type": "string",
-            "format": "uuid",
-            "nullable": true
+            "format": "uuid"
           },
           "contractNumber": {
             "type": "string",
@@ -3484,6 +3516,7 @@
           }
         },
         "required": [
+          "showroomId",
           "contractNumber",
           "deliveryCost",
           "assemblyCost"
@@ -3526,11 +3559,6 @@
             "nullable": true,
             "maxLength": 255
           },
-          "showroomId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
           "contractNumber": {
             "type": "string",
             "maxLength": 255
@@ -3571,6 +3599,11 @@
             "items": {
               "$ref": "#/components/schemas/MattressInputDto"
             }
+          },
+          "showroomId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
           },
           "liftingCost": {
             "type": "string",
@@ -3973,6 +4006,10 @@
       "ShowroomDto": {
         "type": "object",
         "properties": {
+          "paymentUrl": {
+            "type": "string",
+            "nullable": true
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -4007,6 +4044,7 @@
           }
         },
         "required": [
+          "paymentUrl",
           "id",
           "code",
           "name",
@@ -4047,6 +4085,12 @@
       "CreateShowroomDto": {
         "type": "object",
         "properties": {
+          "paymentUrl": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2048,
+            "description": "Permanent HTTP(S) payment URL, at most 2048 UTF-8 bytes."
+          },
           "code": {
             "type": "string",
             "maxLength": 32,
@@ -4075,6 +4119,12 @@
       "UpdateShowroomDto": {
         "type": "object",
         "properties": {
+          "paymentUrl": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2048,
+            "description": "Permanent HTTP(S) payment URL, at most 2048 UTF-8 bytes."
+          },
           "code": {
             "type": "string",
             "maxLength": 32,

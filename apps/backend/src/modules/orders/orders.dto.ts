@@ -165,12 +165,9 @@ export class CreateOrderDto {
   @ApiProperty({
     type: String,
     format: 'uuid',
-    required: false,
-    nullable: true,
   })
-  @IsOptional()
-  @IsUUID('4')
-  showroomId?: string | null;
+  @IsUUID('4', { message: 'Выберите салон.' })
+  showroomId!: string;
 
   @ApiProperty({ type: String, maxLength: 255 })
   @Transform(trim)
@@ -346,7 +343,18 @@ export class OrderFilterOptionsDto {
 export class UpdateOrderDto extends OmitType(CreateOrderDto, [
   'liftingCost',
   'productionDays',
+  'showroomId',
 ] as const) {
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    required: false,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID('4')
+  showroomId?: string | null;
+
   @ApiProperty({
     type: String,
     required: false,

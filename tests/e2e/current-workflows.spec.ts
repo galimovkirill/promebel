@@ -134,7 +134,13 @@ test('current order workflow and both supported employee roles', async ({
   });
   const orderNumber = `E2E-${suffix}`;
   const contractNumber = `${orderNumber}/Р`;
+  const showroom = await post(page, '/api/v1/showrooms', token, {
+    code: `E2E-${suffix}`,
+    name: 'Тестовый салон',
+    paymentUrl: 'https://example.test/pay/e2e',
+  });
   const order = await post(page, '/api/v1/orders', token, {
+    showroomId: showroom.id,
     hasFurniture: true,
     customerId: customer.id,
     contractNumber: orderNumber,

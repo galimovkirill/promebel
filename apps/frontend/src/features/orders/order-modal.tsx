@@ -45,7 +45,8 @@ import {
   rubleFormatter,
 } from './money';
 
-type OrderForm = Omit<CreateOrder, 'orderDate'> & {
+type OrderForm = Omit<CreateOrder, 'orderDate' | 'showroomId'> & {
+  showroomId?: string | null;
   orderDate: Dayjs;
   installmentSum?: string | null;
   installmentMonthlyPayment?: string | null;
@@ -393,10 +394,14 @@ export function OrderModal({
         { onSuccess, onError },
       );
     } else {
+      if (!normalized.showroomId) {
+        setError('Выберите салон.');
+        return;
+      }
       create(
         {
           resource: 'orders',
-          values: normalized,
+          values: { ...normalized, showroomId: normalized.showroomId },
           successNotification: false,
           errorNotification: false,
         },
@@ -493,7 +498,11 @@ export function OrderModal({
           type="warning"
           showIcon
           role="alert"
-          message="Не удалось загрузить салоны. Можно сохранить заказ без салона или повторить загрузку."
+          message={
+            editing
+              ? 'Не удалось загрузить салоны. Можно сохранить заказ с текущими данными или повторить загрузку.'
+              : 'Не удалось загрузить салоны. Повторите загрузку и выберите салон перед сохранением заказа.'
+          }
           action={
             <Button onClick={() => void showrooms.refetch()}>Повторить</Button>
           }
@@ -544,11 +553,13 @@ export function OrderModal({
                     name="showroomId"
                     label="Салон"
                     className="order-form-full"
+                    rules={[{ required: !editing, message: 'Выберите салон.' }]}
                   >
                     <Select
                       showSearch
                       loading={showrooms.isLoading}
                       placeholder="Выберите салон оформления"
+                      aria-label="Салон"
                       optionFilterProp="label"
                       allowClear={{
                         clearIcon: <span aria-label="Очистить салон">×</span>,

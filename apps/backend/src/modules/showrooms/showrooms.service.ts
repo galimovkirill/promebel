@@ -20,6 +20,7 @@ const publicShowroom = (showroom: {
   name: string;
   address: string | null;
   phoneNumber: string | null;
+  paymentUrl: string | null;
   isActive: boolean;
   version: number;
   createdAt: Date;
@@ -61,12 +62,19 @@ export class ShowroomsService {
             name: input.name,
             address: input.address ?? null,
             phoneNumber: input.phoneNumber ?? null,
+            paymentUrl: input.paymentUrl ?? null,
           },
         }),
       );
     } catch (error) {
       this.rethrowKnownError(error);
     }
+  }
+
+  async get(id: string) {
+    const showroom = await this.prisma.showroom.findUnique({ where: { id } });
+    if (!showroom) throw new NotFoundException('Салон не найден.');
+    return publicShowroom(showroom);
   }
 
   async update(id: string, input: UpdateShowroomDto) {

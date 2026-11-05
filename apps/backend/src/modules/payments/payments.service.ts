@@ -160,6 +160,12 @@ export class PaymentsService {
           where: { id: contractId },
           select: {
             kind: true,
+            order: {
+              select: {
+                showroomId: true,
+                showroom: { select: { paymentUrl: true } },
+              },
+            },
             paymentScheme: true,
             totalAmount: true,
             requiredPrepayment: true,
@@ -190,6 +196,18 @@ export class PaymentsService {
           },
         });
         if (!contract) throw new NotFoundException('Contract not found.');
+        if (input.method === 'QR-код') {
+          if (!contract.order.showroomId) {
+            throw new BadRequestException(
+              'У заказа не указан салон. Укажите салон в заказе для оплаты по QR-коду.',
+            );
+          }
+          if (!contract.order.showroom?.paymentUrl) {
+            throw new BadRequestException(
+              'У салона не указана ссылка на оплату. Выберите другой способ оплаты или обратитесь к администратору.',
+            );
+          }
+        }
         if (contract.kind !== 'services' && !input.purpose) {
           throw new BadRequestException(
             'A payment purpose is required for furniture and mattress contracts.',

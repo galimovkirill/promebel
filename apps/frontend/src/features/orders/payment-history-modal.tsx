@@ -21,11 +21,16 @@ import type {
   ContractPaymentList,
   Order,
   PaymentRecipientList,
+  Showroom,
   User,
 } from '../../api/types';
 import { ROLE_LABELS } from '../../api/types';
 import { canCreatePayment } from '../../auth/permissions';
 import { MoneyInput } from '../../components/money-input';
+import {
+  MISSING_PAYMENT_SHOWROOM,
+  ShowroomPaymentDetails,
+} from '../../components/showroom-payment-details';
 import { UI_LOCALE } from '../../config/locale';
 import {
   calculateAdditionalPayment,
@@ -80,6 +85,20 @@ export function PaymentHistoryModal({
     recordedById?: string;
   }>();
   const purpose = Form.useWatch('purpose', form);
+  const method = Form.useWatch('method', form);
+  const qrSelected = method === 'QR-код';
+  const showroomQuery = useQuery({
+    queryKey: queryKeys.showrooms.detail(order?.showroom?.id),
+    queryFn: () => api<Showroom>(`/showrooms/${order!.showroom!.id}`),
+    enabled: !!order?.showroom && qrSelected,
+    staleTime: 0,
+  });
+  const qrUnavailable =
+    qrSelected &&
+    (!order?.showroom ||
+      showroomQuery.isFetching ||
+      showroomQuery.isError ||
+      !showroomQuery.data?.paymentUrl);
   const canCreate = canCreatePayment(currentUser?.role);
   const isAdmin = currentUser?.role === 'admin';
 
@@ -186,7 +205,7 @@ export function PaymentHistoryModal({
     installmentScheduleItemId?: string;
     recordedById?: string;
   }) => {
-    if (!contractId || saving) return;
+    if (!contractId || saving || qrUnavailable) return;
     setSaving(true);
     setError(undefined);
     try {
@@ -475,11 +494,50 @@ export function PaymentHistoryModal({
                     />
                   </Form.Item>
                 </div>
+                {qrSelected && (
+                  <div style={{ marginBottom: 16 }}>
+                    {!order.showroom ? (
+                      <Alert
+                        type="error"
+                        showIcon
+                        role="alert"
+                        message={MISSING_PAYMENT_SHOWROOM}
+                      />
+                    ) : showroomQuery.isFetching ? (
+                      <Typography.Paragraph role="status">
+                        Загрузка ссылки на оплату…
+                      </Typography.Paragraph>
+                    ) : showroomQuery.isError ? (
+                      <Alert
+                        type="error"
+                        showIcon
+                        role="alert"
+                        message="Не удалось загрузить ссылку на оплату."
+                        action={
+                          <Button onClick={() => void showroomQuery.refetch()}>
+                            Повторить
+                          </Button>
+                        }
+                      />
+                    ) : (
+                      <>
+                        <Typography.Paragraph strong>
+                          Салон: {showroomQuery.data?.name}
+                        </Typography.Paragraph>
+                        <ShowroomPaymentDetails
+                          paymentUrl={showroomQuery.data?.paymentUrl}
+                        />
+                      </>
+                    )}
+                  </div>
+                )}
                 <Button
                   type="primary"
                   htmlType="submit"
                   loading={saving}
-                  disabled={isAdmin && !recipientsQuery.data}
+                  aria-label="Записать платёж"
+                  aria-busy={saving}
+                  disabled={qrUnavailable || (isAdmin && !recipientsQuery.data)}
                 >
                   Записать платёж
                 </Button>

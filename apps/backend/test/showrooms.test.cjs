@@ -53,6 +53,21 @@ test('showroom reads are authenticated and management is admin-only', async () =
     }
 
     await request(server).get('/api/v1/showrooms').expect(401);
+    for (const paymentUrl of [
+      'javascript:alert(1)',
+      'https://user:password@example.test/pay',
+      'https://example.test/' + 'a'.repeat(2048),
+    ]) {
+      await agents.admin
+        .post('/api/v1/showrooms')
+        .set('X-CSRF-Token', agents.admin.token)
+        .send({
+          code: `BAD-${suffix}`,
+          name: 'Недопустимая ссылка',
+          paymentUrl,
+        })
+        .expect(400);
+    }
     await agents.designer.get('/api/v1/showrooms').expect(200);
     await agents.designer
       .post('/api/v1/showrooms')
@@ -75,6 +90,26 @@ test('showroom reads are authenticated and management is admin-only', async () =
     assert.equal(created.body.name, 'Салон на Ленинском');
     assert.equal(created.body.address, 'Москва');
     assert.equal(created.body.phoneNumber, '+74950000000');
+    assert.equal(created.body.paymentUrl, null);
+    await request(server).get(`/api/v1/showrooms/${showroomId}`).expect(401);
+    const read = await agents.designer
+      .get(`/api/v1/showrooms/${showroomId}`)
+      .expect(200);
+    assert.equal(read.body.paymentUrl, null);
+    for (const missing of [undefined, null]) {
+      await agents.admin
+        .post('/api/v1/orders')
+        .set('X-CSRF-Token', agents.admin.token)
+        .send({
+          showroomId: missing,
+          contractNumber: `Нет-салона-${suffix}`,
+          productCost: '100000.00',
+          prepayment: '100000.00',
+          deliveryCost: '1000.00',
+          assemblyCost: '5000.00',
+        })
+        .expect(400);
+    }
     assert.ok(!('email' in created.body));
 
     const order = await agents.admin
@@ -101,7 +136,7 @@ test('showroom reads are authenticated and management is admin-only', async () =
     await agents.designer
       .patch(`/api/v1/showrooms/${showroomId}`)
       .set('X-CSRF-Token', agents.designer.token)
-      .send({ version: 0, name: 'Недоступное изменение' })
+      .send({ version: 0, paymentUrl: 'https://example.test/forbidden' })
       .expect(403);
     const archived = await agents.admin
       .patch(`/api/v1/showrooms/${showroomId}`)
@@ -109,6 +144,63 @@ test('showroom reads are authenticated and management is admin-only', async () =
       .send({ version: 0, isActive: false })
       .expect(200);
     assert.equal(archived.body.isActive, false);
+
+    const contractId = order.body.contracts.find(
+      (contract) => contract.kind === 'services',
+    ).id;
+    const pay = (method) =>
+      agents.designer
+        .post(`/api/v1/contracts/${contractId}/payments`)
+        .set('X-CSRF-Token', agents.designer.token)
+        .send({
+          amount: '100.00',
+          receivedAt: new Date().toISOString(),
+          method,
+        });
+    const count = await prisma.contractPayment.count({ where: { contractId } });
+    const missingUrl = await pay('QR-код').expect(400);
+    assert.match(missingUrl.body.message, /У салона не указана ссылка/);
+    assert.equal(
+      await prisma.contractPayment.count({ where: { contractId } }),
+      count,
+    );
+    await pay('Наличные').expect(201);
+    const linked = await agents.admin
+      .patch(`/api/v1/showrooms/${showroomId}`)
+      .set('X-CSRF-Token', agents.admin.token)
+      .send({
+        version: 1,
+        paymentUrl: ' https://example.test/pay?showroom=1&bank=2 ',
+      })
+      .expect(200);
+    assert.equal(
+      linked.body.paymentUrl,
+      'https://example.test/pay?showroom=1&bank=2',
+    );
+    assert.equal(
+      (await agents.designer.get(`/api/v1/showrooms/${showroomId}`).expect(200))
+        .body.paymentUrl,
+      linked.body.paymentUrl,
+    );
+    await pay('QR-код').expect(201);
+    await agents.admin
+      .patch(`/api/v1/showrooms/${showroomId}`)
+      .set('X-CSRF-Token', agents.admin.token)
+      .send({ version: 1, paymentUrl: 'https://example.test/stale' })
+      .expect(409);
+    const cleared = await agents.admin
+      .patch(`/api/v1/showrooms/${showroomId}`)
+      .set('X-CSRF-Token', agents.admin.token)
+      .send({ version: 2, paymentUrl: '  ' })
+      .expect(200);
+    assert.equal(cleared.body.paymentUrl, null);
+    await pay('QR-код').expect(400);
+    await prisma.order.update({
+      where: { id: orderId },
+      data: { showroomId: null },
+    });
+    const missingShowroom = await pay('QR-код').expect(400);
+    assert.match(missingShowroom.body.message, /У заказа не указан салон/);
 
     await agents.admin
       .post('/api/v1/orders')

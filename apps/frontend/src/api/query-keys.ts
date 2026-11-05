@@ -2,6 +2,7 @@ export const queryKeys = {
   orderFilterOptions: ['orders', 'filter-options'] as const,
   showrooms: {
     all: ['showrooms'] as const,
+    detail: (id?: string) => ['showrooms', 'payment-details', id] as const,
   },
   sessionIdentity: ['session', 'identity'] as const,
   clients: {

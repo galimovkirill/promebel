@@ -2,9 +2,11 @@ import { ApiProperty, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsByteLength,
   IsInt,
   IsOptional,
   IsString,
+  IsUrl,
   Matches,
   Max,
   MaxLength,
@@ -21,6 +23,25 @@ const normalizeCode = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toUpperCase() : value;
 
 export class CreateShowroomDto {
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    maxLength: 2048,
+    description: 'Permanent HTTP(S) payment URL, at most 2048 UTF-8 bytes.',
+  })
+  @Transform(trimNullable)
+  @IsOptional()
+  @IsString()
+  @MaxLength(2048)
+  @IsByteLength(0, 2048)
+  @IsUrl({
+    protocols: ['http', 'https'],
+    require_protocol: true,
+    disallow_auth: true,
+  })
+  paymentUrl?: string | null;
+
   @ApiProperty({ type: String, maxLength: 32, example: 'MSK-01' })
   @Transform(normalizeCode)
   @IsString()
@@ -93,6 +114,7 @@ export class ListShowroomsDto {
 }
 
 export class ShowroomDto {
+  @ApiProperty({ type: String, nullable: true }) paymentUrl!: string | null;
   @ApiProperty({ type: String, format: 'uuid' }) id!: string;
   @ApiProperty({ type: String }) code!: string;
   @ApiProperty({ type: String }) name!: string;

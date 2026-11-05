@@ -24,6 +24,13 @@ test('administrators manage blacklist entries and blocked customers cannot creat
   const prisma = app.get(PrismaService);
   const server = app.getHttpServer();
   const suffix = randomBytes(6).toString('hex');
+  const showroom = await prisma.showroom.create({
+    data: {
+      id: randomUUID(),
+      code: `BLACKLIST-${suffix}`,
+      name: 'Тестовый салон',
+    },
+  });
   const password = 'Blacklist-test-password-42';
   const userIds = [];
   const customerIds = [];
@@ -98,6 +105,7 @@ test('administrators manage blacklist entries and blocked customers cannot creat
       .post('/api/v1/orders')
       .set('X-CSRF-Token', agents.admin.token)
       .send({
+        showroomId: showroom.id,
         customerId: linkedCustomer.id,
         address: 'Москва, ул. Тестовая, д. 1',
         contractNumber: `ЧС-${suffix}-1`,
@@ -137,6 +145,7 @@ test('administrators manage blacklist entries and blocked customers cannot creat
       .post('/api/v1/orders')
       .set('X-CSRF-Token', agents.admin.token)
       .send({
+        showroomId: showroom.id,
         customerId: linkedCustomer.id,
         contractNumber: `ЧС-${suffix}-blocked-link`,
         productCost: '100000.00',
@@ -172,6 +181,7 @@ test('administrators manage blacklist entries and blocked customers cannot creat
       .post('/api/v1/orders')
       .set('X-CSRF-Token', agents.admin.token)
       .send({
+        showroomId: showroom.id,
         contractNumber: `ЧС-${suffix}-unassigned`,
         productCost: '100000.00',
         prepayment: '100000.00',
@@ -236,6 +246,7 @@ test('administrators manage blacklist entries and blocked customers cannot creat
       .post('/api/v1/orders')
       .set('X-CSRF-Token', agents.admin.token)
       .send({
+        showroomId: showroom.id,
         customerId: phoneCustomer.id,
         contractNumber: `ЧС-${suffix}-blocked-phone`,
         productCost: '100000.00',
@@ -290,6 +301,7 @@ test('administrators manage blacklist entries and blocked customers cannot creat
       .post('/api/v1/orders')
       .set('X-CSRF-Token', agents.admin.token)
       .send({
+        showroomId: showroom.id,
         customerId: phoneCustomer.id,
         contractNumber: `ЧС-${suffix}-unblocked`,
         productCost: '100000.00',
@@ -313,6 +325,7 @@ test('administrators manage blacklist entries and blocked customers cannot creat
       await prisma.customer.deleteMany({ where: { id: { in: customerIds } } });
     if (userIds.length)
       await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+    await prisma.showroom.delete({ where: { id: showroom.id } });
     await app.close();
   }
 });
@@ -323,6 +336,13 @@ test('employees submit requests; admin approval alone activates blacklist entrie
   const prisma = app.get(PrismaService);
   const server = app.getHttpServer();
   const suffix = randomBytes(6).toString('hex');
+  const showroom = await prisma.showroom.create({
+    data: {
+      id: randomUUID(),
+      code: `BLACKLIST-${suffix}`,
+      name: 'Тестовый салон',
+    },
+  });
   const users = [];
   const customerId = randomUUID();
   const agents = [];
@@ -394,6 +414,7 @@ test('employees submit requests; admin approval alone activates blacklist entrie
     );
     const createOrder = (expected) =>
       post(designer, '/api/v1/orders', {
+        showroomId: showroom.id,
         customerId,
         contractNumber: `ЗАЯВКА-${suffix}-${randomBytes(3).toString('hex')}`,
         productCost: '100000.00',
@@ -476,6 +497,7 @@ test('employees submit requests; admin approval alone activates blacklist entrie
       },
     });
     await post(designer, '/api/v1/orders', {
+      showroomId: showroom.id,
       customerId: matchingPhone.id,
       contractNumber: `ЗАЯВКА-${suffix}-phone`,
       productCost: '100000.00',
@@ -540,6 +562,7 @@ test('employees submit requests; admin approval alone activates blacklist entrie
     await prisma.order.deleteMany({ where: { customerId } });
     await prisma.customer.deleteMany({ where: { id: customerId } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+    await prisma.showroom.delete({ where: { id: showroom.id } });
     await app.close();
   }
 });

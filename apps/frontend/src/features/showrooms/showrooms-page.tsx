@@ -12,6 +12,7 @@ import {
   Drawer,
   Form,
   Input,
+  Modal,
   Space,
   Table,
   Tag,
@@ -28,6 +29,7 @@ import type {
 import { canAdminister } from '../../auth/permissions';
 import { ActionIcon } from '../../components/action-icon';
 import { formatPhoneNumber, PhoneInput } from '../../components/phone-input';
+import { ShowroomPaymentDetails } from '../../components/showroom-payment-details';
 import {
   PAGE_SIZE_OPTIONS,
   russianPaginationItemRender,
@@ -64,6 +66,7 @@ export function ShowroomsPage() {
   const { message } = App.useApp();
   const [form] = Form.useForm<ShowroomForm>();
   const [editing, setEditing] = useState<Showroom>();
+  const [viewingPayment, setViewingPayment] = useState<Showroom>();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>();
   const pending = createMutation.isPending || updateMutation.isPending;
@@ -91,6 +94,7 @@ export function ShowroomsPage() {
       name: showroom.name,
       address: showroom.address,
       phoneNumber: showroom.phoneNumber,
+      paymentUrl: showroom.paymentUrl,
     });
     setOpen(true);
   };
@@ -103,6 +107,7 @@ export function ShowroomsPage() {
       name: values.name.trim(),
       address: values.address?.trim() || null,
       phoneNumber: values.phoneNumber?.trim() || null,
+      paymentUrl: values.paymentUrl?.trim() || null,
     };
     const wasEditing = Boolean(editing);
     const onSuccess = () => {
@@ -237,6 +242,20 @@ export function ShowroomsPage() {
             width={170}
           />
           <Table.Column<Showroom>
+            title="Оплата"
+            key="payment"
+            width={130}
+            render={(_, showroom) => (
+              <Button
+                size="small"
+                onClick={() => setViewingPayment(showroom)}
+                aria-label={`Оплата в салоне ${showroom.name}`}
+              >
+                {showroom.paymentUrl ? 'Показать QR' : 'Нет ссылки'}
+              </Button>
+            )}
+          />
+          <Table.Column<Showroom>
             title="Статус"
             dataIndex="isActive"
             width={130}
@@ -276,6 +295,17 @@ export function ShowroomsPage() {
           )}
         </Table>
       </div>
+      <Modal
+        title={viewingPayment ? `Оплата — ${viewingPayment.name}` : 'Оплата'}
+        open={!!viewingPayment}
+        onCancel={() => setViewingPayment(undefined)}
+        footer={
+          <Button onClick={() => setViewingPayment(undefined)}>Закрыть</Button>
+        }
+        destroyOnHidden
+      >
+        <ShowroomPaymentDetails paymentUrl={viewingPayment?.paymentUrl} />
+      </Modal>
       <Drawer
         title={editing ? 'Редактировать салон' : 'Создать салон'}
         open={canManage && open}
@@ -358,6 +388,38 @@ export function ShowroomsPage() {
             ]}
           >
             <PhoneInput />
+          </Form.Item>
+          <Form.Item
+            name="paymentUrl"
+            label="Ссылка на оплату"
+            extra="Постоянная ссылка банка. QR-код формируется автоматически."
+            rules={[
+              {
+                validator: async (_, value?: string) => {
+                  if (!value?.trim()) return;
+                  try {
+                    const url = new URL(value.trim());
+                    if (
+                      !['https:', 'http:'].includes(url.protocol) ||
+                      url.username ||
+                      url.password ||
+                      new TextEncoder().encode(value.trim()).length > 2048
+                    )
+                      throw new Error();
+                  } catch {
+                    throw new Error(
+                      'Введите ссылку http:// или https:// без логина и пароля, не более 2048 байт.',
+                    );
+                  }
+                },
+              },
+            ]}
+          >
+            <Input
+              maxLength={2048}
+              placeholder="https://…"
+              autoComplete="off"
+            />
           </Form.Item>
           <Button
             type="primary"

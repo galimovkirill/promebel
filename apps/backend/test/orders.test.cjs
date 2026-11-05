@@ -79,7 +79,16 @@ test('employees manage orders; only administrators may delete', async (t) => {
     },
   );
   const roles = ['admin', 'designer'];
+  const showroom = await prisma.showroom.create({
+    data: {
+      id: randomUUID(),
+      code: `ORD-${suffix}`,
+      name: 'Тестовый салон',
+      paymentUrl: 'https://example.test/pay/orders',
+    },
+  });
   const input = {
+    showroomId: showroom.id,
     contractNumber: `Договор-${suffix}`,
     productCost: '125000.50',
     prepayment: '62500.25',
@@ -2447,6 +2456,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
       data: originalSellerSettings,
     });
     await prisma.order.deleteMany({ where: { id: { in: ids } } });
+    await prisma.showroom.delete({ where: { id: showroom.id } });
     await prisma.customer.deleteMany({ where: { id: { in: customerIds } } });
     await prisma.user.deleteMany({
       where: { email: { endsWith: `${suffix}@orders.test` } },

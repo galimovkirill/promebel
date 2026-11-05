@@ -238,6 +238,8 @@ async function resetDemoData(email: string, password: string) {
     name,
     address,
     phoneNumber,
+    paymentUrl:
+      index % 2 === 0 ? `https://example.test/pay/showroom-${index + 1}` : null,
     isActive: true,
     createdAt: daysBefore(today, 500 - index, 9),
     updatedAt: daysBefore(today, 500 - index, 9),

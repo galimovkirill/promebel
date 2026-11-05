@@ -170,6 +170,7 @@ model Showroom {
   name        String   @db.VarChar(255)
   address     String?
   phoneNumber String?  @map("phone_number") @db.VarChar(12)
+  paymentUrl  String?  @map("payment_url") @db.VarChar(2048)
   isActive    Boolean  @default(true) @map("is_active")
   version     Int      @default(0)
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz

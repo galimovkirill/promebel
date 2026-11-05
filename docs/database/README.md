@@ -120,6 +120,12 @@ Account editing, deactivation, update timestamps and audit history can be added 
 
 ## Demo reset maintenance contract
 
+Migration `202611050001_showroom_payment_url` adds nullable
+`showrooms.payment_url` without backfill. Demo reset includes showrooms with and
+without a payment URL; deletion order is unchanged because no relationship is
+added. New orders require a showroom in UI/API, while historical NULL showroom
+assignments remain valid. QR payment recording requires a current showroom URL.
+
 [`demo-reset.ts`](../../apps/backend/src/scripts/demo-reset.ts) is part of the
 database contract, not a one-off fixture. Any change to the Prisma schema,
 committed migrations or database-backed business rules must review it in the
