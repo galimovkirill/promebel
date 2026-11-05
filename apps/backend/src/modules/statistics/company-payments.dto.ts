@@ -1,0 +1,128 @@
+import { Type } from 'class-transformer';
+import { ApiProperty } from '@nestjs/swagger';
+import {
+  IsDateString,
+  IsIn,
+  IsInt,
+  IsOptional,
+  Matches,
+  Max,
+  Min,
+} from 'class-validator';
+import {
+  CompanyAnalyticsFoundationDto,
+  CompanyStatisticsQueryDto,
+  CompanyStatisticsScopeDto,
+} from './company-statistics.dto';
+import { CompanyExposureDto } from './company-overview.dto';
+
+export const AGING_BUCKETS = ['1-7', '8-30', '31-60', '61+'] as const;
+export type AgingBucket = (typeof AGING_BUCKETS)[number];
+export const PAYMENT_VIEWS = [
+  'ledger',
+  'balance',
+  'overdue',
+  'dueToday',
+  'upcoming',
+] as const;
+export type PaymentView = (typeof PAYMENT_VIEWS)[number];
+
+export class CompanyCashSummaryDto {
+  @ApiProperty() paymentCount!: number;
+  @ApiProperty() receiptsAmount!: string;
+  @ApiProperty() refundsAmount!: string;
+  @ApiProperty() netReceiptsAmount!: string;
+}
+export class CompanyCashDayDto extends CompanyCashSummaryDto {
+  @ApiProperty({ format: 'date' }) date!: string;
+}
+export class CompanyPaymentExposureDto extends CompanyExposureDto {
+  @ApiProperty() dueTodayAmount!: string;
+  @ApiProperty() dueTodayOrderCount!: number;
+}
+export class CompanyAgingDto {
+  @ApiProperty({ enum: AGING_BUCKETS }) bucket!: AgingBucket;
+  @ApiProperty() amount!: string;
+  @ApiProperty() orderCount!: number;
+  @ApiProperty() itemCount!: number;
+}
+export class CompanyScheduledDayDto {
+  @ApiProperty({ format: 'date' }) date!: string;
+  @ApiProperty() amount!: string;
+  @ApiProperty() orderCount!: number;
+}
+export class CompanyPaymentsDto extends CompanyAnalyticsFoundationDto {
+  @ApiProperty({ type: CompanyCashSummaryDto }) summary!: CompanyCashSummaryDto;
+  @ApiProperty({ type: CompanyCashSummaryDto, nullable: true })
+  comparisonSummary!: CompanyCashSummaryDto | null;
+  @ApiProperty({ type: [CompanyCashDayDto] }) daily!: CompanyCashDayDto[];
+  @ApiProperty({ type: [CompanyCashDayDto] })
+  comparisonDaily!: CompanyCashDayDto[];
+  @ApiProperty({ type: CompanyPaymentExposureDto })
+  exposure!: CompanyPaymentExposureDto;
+  @ApiProperty({ type: [CompanyAgingDto] }) aging!: CompanyAgingDto[];
+  @ApiProperty({ type: [CompanyScheduledDayDto] })
+  upcomingDaily!: CompanyScheduledDayDto[];
+}
+export class CompanyPaymentDetailsQueryDto extends CompanyStatisticsQueryDto {
+  @ApiProperty({ enum: PAYMENT_VIEWS, required: false, default: 'ledger' })
+  @IsOptional()
+  @IsIn(PAYMENT_VIEWS)
+  view?: PaymentView;
+  @ApiProperty({ enum: ['receipt', 'refund'], required: false })
+  @IsOptional()
+  @IsIn(['receipt', 'refund'])
+  direction?: 'receipt' | 'refund';
+  @ApiProperty({ enum: AGING_BUCKETS, required: false })
+  @IsOptional()
+  @IsIn(AGING_BUCKETS)
+  bucket?: AgingBucket;
+  @ApiProperty({ format: 'date', required: false })
+  @IsOptional()
+  @Matches(/^(?!0000)\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  dueDate?: string;
+  @ApiProperty({ required: false, default: 1, minimum: 1, maximum: 1000000 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(1000000)
+  page?: number;
+  @ApiProperty({ required: false, default: 25, minimum: 1, maximum: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  pageSize?: number;
+}
+export class CompanyPaymentRowDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() orderId!: string;
+  @ApiProperty() contractId!: string;
+  @ApiProperty() number!: string;
+  @ApiProperty({ format: 'date' }) date!: string;
+  @ApiProperty({ type: String, nullable: true }) customerName!: string | null;
+  @ApiProperty({ type: String, nullable: true }) showroomName!: string | null;
+  @ApiProperty() creatorName!: string;
+  @ApiProperty() amount!: string;
+  @ApiProperty({ enum: ['receipt', 'refund'], type: String, nullable: true })
+  direction!: 'receipt' | 'refund' | null;
+  @ApiProperty({ type: String, nullable: true }) scheduledAmount!:
+    string | null;
+  @ApiProperty({ type: String, nullable: true }) paidAmount!: string | null;
+  @ApiProperty({ type: Number, nullable: true }) daysOverdue!: number | null;
+  @ApiProperty({ type: String, nullable: true }) purpose!: string | null;
+}
+export class CompanyPaymentDetailsDto {
+  @ApiProperty({ type: CompanyStatisticsScopeDto })
+  scope!: CompanyStatisticsScopeDto;
+  @ApiProperty({ enum: PAYMENT_VIEWS }) view!: PaymentView;
+  @ApiProperty({ format: 'date' }) asOfDate!: string;
+  @ApiProperty({ type: [CompanyPaymentRowDto] }) data!: CompanyPaymentRowDto[];
+  @ApiProperty() total!: number;
+  @ApiProperty() totalAmount!: string;
+  @ApiProperty() page!: number;
+  @ApiProperty() pageSize!: number;
+}

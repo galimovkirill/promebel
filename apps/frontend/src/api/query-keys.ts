@@ -25,6 +25,22 @@ export const queryKeys = {
   paymentRecipients: ['payment-recipients'] as const,
   myStatistics: (dateFrom: string, dateTo: string) =>
     ['statistics', 'me', dateFrom, dateTo] as const,
+  companyAnalyticsFoundation: (query: string) =>
+    ['statistics', 'company', 'foundation', query] as const,
+  companyAnalyticsOverview: (query: string) =>
+    ['statistics', 'company', 'overview', query] as const,
+  companyAnalyticsPayments: (query: string) =>
+    ['statistics', 'company', 'payments', query] as const,
+  companyAnalyticsComposition: (query: string) =>
+    ['statistics', 'company', 'composition', query] as const,
+  companyAnalyticsBuyers: (query: string) =>
+    ['statistics', 'company', 'buyers', query] as const,
+  companyAnalyticsPaymentDetails: (query: string) =>
+    ['statistics', 'company', 'payment-details', query] as const,
+  companyAnalyticsTeam: (query: string) =>
+    ['statistics', 'company', 'team', query] as const,
+  companyAnalyticsDetails: (query: string) =>
+    ['statistics', 'company', 'details', query] as const,
   blacklist: {
     all: ['blacklist'] as const,
     requestSummary: ['blacklist', 'requests', 'summary'] as const,

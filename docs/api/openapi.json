@@ -2084,6 +2084,1700 @@
         ]
       }
     },
+    "/api/v1/statistics/company/details.csv": {
+      "get": {
+        "operationId": "StatisticsController_companyDetailsCsv",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "comparison",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "previous",
+              "type": "string",
+              "enum": [
+                "previous",
+                "year",
+                "none"
+              ]
+            }
+          },
+          {
+            "name": "showroomIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "creatorIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "view",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "orders",
+              "type": "string",
+              "enum": [
+                "orders",
+                "payments",
+                "balance",
+                "overdue",
+                "upcoming",
+                "withoutShowroom",
+                "withoutCustomer",
+                "withoutSchedule"
+              ]
+            }
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "description": "Only supported for the orders view; amounts include this kind only.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "furniture",
+                "mattress",
+                "services"
+              ]
+            }
+          },
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "serviceKind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "delivery",
+                "assembly",
+                "lifting",
+                "other"
+              ]
+            }
+          },
+          {
+            "name": "mattressSeries",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
+            "name": "mattressDetails",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "unknown"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All matching records, UTF-8 CSV; pagination ignored.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid export filters."
+          },
+          "403": {
+            "description": "Available only to administrators."
+          },
+          "422": {
+            "description": "More than 10,000 matching records; narrow filters."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "statistics"
+        ]
+      }
+    },
+    "/api/v1/statistics/company/payment-details.csv": {
+      "get": {
+        "operationId": "StatisticsController_companyPaymentDetailsCsv",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "comparison",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "previous",
+              "type": "string",
+              "enum": [
+                "previous",
+                "year",
+                "none"
+              ]
+            }
+          },
+          {
+            "name": "showroomIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "creatorIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "view",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "ledger",
+              "type": "string",
+              "enum": [
+                "ledger",
+                "balance",
+                "overdue",
+                "dueToday",
+                "upcoming"
+              ]
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "receipt",
+                "refund"
+              ]
+            }
+          },
+          {
+            "name": "bucket",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1-7",
+                "8-30",
+                "31-60",
+                "61+"
+              ]
+            }
+          },
+          {
+            "name": "dueDate",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All matching records, UTF-8 CSV; pagination ignored.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid export filters."
+          },
+          "403": {
+            "description": "Available only to administrators."
+          },
+          "422": {
+            "description": "More than 10,000 matching records; narrow filters."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "statistics"
+        ]
+      }
+    },
+    "/api/v1/statistics/company/buyers.csv": {
+      "get": {
+        "operationId": "StatisticsController_companyBuyersCsv",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "comparison",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "previous",
+              "type": "string",
+              "enum": [
+                "previous",
+                "year",
+                "none"
+              ]
+            }
+          },
+          {
+            "name": "showroomIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "creatorIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "segment",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "first",
+                "repeat"
+              ]
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "individual",
+                "legalEntity"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All matching records, UTF-8 CSV; pagination ignored.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid export filters."
+          },
+          "403": {
+            "description": "Available only to administrators."
+          },
+          "422": {
+            "description": "More than 10,000 matching records; narrow filters."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "statistics"
+        ]
+      }
+    },
+    "/api/v1/statistics/company/team.csv": {
+      "get": {
+        "operationId": "StatisticsController_companyTeamCsv",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "comparison",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "previous",
+              "type": "string",
+              "enum": [
+                "previous",
+                "year",
+                "none"
+              ]
+            }
+          },
+          {
+            "name": "showroomIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "creatorIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "table",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "showrooms",
+              "type": "string",
+              "enum": [
+                "showrooms",
+                "creators"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 767,
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "amount",
+              "type": "string",
+              "enum": [
+                "name",
+                "count",
+                "amount",
+                "average",
+                "showroomCount"
+              ]
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All matching records, UTF-8 CSV; pagination ignored.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid export filters."
+          },
+          "403": {
+            "description": "Available only to administrators."
+          },
+          "422": {
+            "description": "More than 10,000 matching records; narrow filters."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "statistics"
+        ]
+      }
+    },
+    "/api/v1/statistics/company/composition.csv": {
+      "get": {
+        "operationId": "StatisticsController_companyCompositionCsv",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "comparison",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "previous",
+              "type": "string",
+              "enum": [
+                "previous",
+                "year",
+                "none"
+              ]
+            }
+          },
+          {
+            "name": "showroomIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "creatorIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "table",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "mattressSeries",
+              "type": "string",
+              "enum": [
+                "contracts",
+                "services",
+                "mattressSeries"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All matching records, UTF-8 CSV; pagination ignored.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid export filters."
+          },
+          "403": {
+            "description": "Available only to administrators."
+          },
+          "422": {
+            "description": "More than 10,000 matching records; narrow filters."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "statistics"
+        ]
+      }
+    },
+    "/api/v1/statistics/company/composition": {
+      "get": {
+        "operationId": "StatisticsController_companyComposition",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "comparison",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "previous",
+              "type": "string",
+              "enum": [
+                "previous",
+                "year",
+                "none"
+              ]
+            }
+          },
+          {
+            "name": "showroomIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "creatorIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyCompositionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid analytics filters."
+          },
+          "403": {
+            "description": "Available only to administrators."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "statistics"
+        ]
+      }
+    },
+    "/api/v1/statistics/company/buyers": {
+      "get": {
+        "operationId": "StatisticsController_companyBuyers",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "comparison",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "previous",
+              "type": "string",
+              "enum": [
+                "previous",
+                "year",
+                "none"
+              ]
+            }
+          },
+          {
+            "name": "showroomIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "creatorIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "segment",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "first",
+                "repeat"
+              ]
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "individual",
+                "legalEntity"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyBuyersDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid buyer filters."
+          },
+          "403": {
+            "description": "Available only to administrators."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "statistics"
+        ]
+      }
+    },
+    "/api/v1/statistics/company/payments": {
+      "get": {
+        "operationId": "StatisticsController_companyPayments",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "comparison",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "previous",
+              "type": "string",
+              "enum": [
+                "previous",
+                "year",
+                "none"
+              ]
+            }
+          },
+          {
+            "name": "showroomIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "creatorIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyPaymentsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid analytics filters."
+          },
+          "403": {
+            "description": "Available only to administrators."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "statistics"
+        ]
+      }
+    },
+    "/api/v1/statistics/company/payment-details": {
+      "get": {
+        "operationId": "StatisticsController_companyPaymentDetails",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "comparison",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "previous",
+              "type": "string",
+              "enum": [
+                "previous",
+                "year",
+                "none"
+              ]
+            }
+          },
+          {
+            "name": "showroomIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "creatorIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "view",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "ledger",
+              "type": "string",
+              "enum": [
+                "ledger",
+                "balance",
+                "overdue",
+                "dueToday",
+                "upcoming"
+              ]
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "receipt",
+                "refund"
+              ]
+            }
+          },
+          {
+            "name": "bucket",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1-7",
+                "8-30",
+                "31-60",
+                "61+"
+              ]
+            }
+          },
+          {
+            "name": "dueDate",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyPaymentDetailsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid payment detail filters."
+          },
+          "403": {
+            "description": "Available only to administrators."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "statistics"
+        ]
+      }
+    },
+    "/api/v1/statistics/company/team": {
+      "get": {
+        "operationId": "StatisticsController_companyTeam",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "comparison",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "previous",
+              "type": "string",
+              "enum": [
+                "previous",
+                "year",
+                "none"
+              ]
+            }
+          },
+          {
+            "name": "showroomIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "creatorIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyTeamDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid analytics filters."
+          },
+          "403": {
+            "description": "Available only to administrators."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "statistics"
+        ]
+      }
+    },
+    "/api/v1/statistics/company/overview": {
+      "get": {
+        "operationId": "StatisticsController_companyOverview",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "comparison",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "previous",
+              "type": "string",
+              "enum": [
+                "previous",
+                "year",
+                "none"
+              ]
+            }
+          },
+          {
+            "name": "showroomIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "creatorIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyOverviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid analytics filters."
+          },
+          "403": {
+            "description": "Available only to administrators."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "statistics"
+        ]
+      }
+    },
+    "/api/v1/statistics/company/details": {
+      "get": {
+        "operationId": "StatisticsController_companyDetails",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "comparison",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "previous",
+              "type": "string",
+              "enum": [
+                "previous",
+                "year",
+                "none"
+              ]
+            }
+          },
+          {
+            "name": "showroomIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "creatorIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "view",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "orders",
+              "type": "string",
+              "enum": [
+                "orders",
+                "payments",
+                "balance",
+                "overdue",
+                "upcoming",
+                "withoutShowroom",
+                "withoutCustomer",
+                "withoutSchedule"
+              ]
+            }
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "description": "Only supported for the orders view; amounts include this kind only.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "furniture",
+                "mattress",
+                "services"
+              ]
+            }
+          },
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "serviceKind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "delivery",
+                "assembly",
+                "lifting",
+                "other"
+              ]
+            }
+          },
+          {
+            "name": "mattressSeries",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
+            "name": "mattressDetails",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "unknown"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyDetailsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid analytics detail filters."
+          },
+          "403": {
+            "description": "Available only to administrators."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "statistics"
+        ]
+      }
+    },
+    "/api/v1/statistics/company/foundation": {
+      "get": {
+        "operationId": "StatisticsController_companyFoundation",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "comparison",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "previous",
+              "type": "string",
+              "enum": [
+                "previous",
+                "year",
+                "none"
+              ]
+            }
+          },
+          {
+            "name": "showroomIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "creatorIds",
+            "required": false,
+            "in": "query",
+            "description": "Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyAnalyticsFoundationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid analytics filters."
+          },
+          "403": {
+            "description": "Available only to administrators."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "statistics"
+        ]
+      }
+    },
     "/api/v1/statistics/me": {
       "get": {
         "operationId": "StatisticsController_mine",
@@ -4464,6 +6158,1386 @@
         "required": [
           "dateFrom",
           "dateTo"
+        ]
+      },
+      "CompanyStatisticsScopeDto": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/StatisticsPeriodDto"
+          },
+          "comparisonPeriod": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StatisticsPeriodDto"
+              }
+            ]
+          },
+          "comparison": {
+            "type": "string",
+            "enum": [
+              "previous",
+              "year",
+              "none"
+            ]
+          },
+          "showroomIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "creatorIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "period",
+          "comparisonPeriod",
+          "comparison",
+          "showroomIds",
+          "creatorIds"
+        ]
+      },
+      "AnalyticsShowroomOptionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "code",
+          "isActive"
+        ]
+      },
+      "AnalyticsCreatorOptionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "designer"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role"
+        ]
+      },
+      "AnalyticsFilterOptionsDto": {
+        "type": "object",
+        "properties": {
+          "showrooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsShowroomOptionDto"
+            }
+          },
+          "creators": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsCreatorOptionDto"
+            }
+          }
+        },
+        "required": [
+          "showrooms",
+          "creators"
+        ]
+      },
+      "AnalyticsCoverageDto": {
+        "type": "object",
+        "properties": {
+          "firstOrderDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "lastOrderDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "orderCount": {
+            "type": "number"
+          },
+          "withoutShowroom": {
+            "type": "number"
+          },
+          "withoutCustomer": {
+            "type": "number"
+          },
+          "installmentPlanCount": {
+            "type": "number"
+          },
+          "withoutSchedule": {
+            "type": "number"
+          },
+          "serviceMismatchCount": {
+            "type": "number"
+          },
+          "mattressMissingDetailsCount": {
+            "type": "number"
+          },
+          "zeroValueContractCount": {
+            "type": "number"
+          },
+          "paymentCount": {
+            "type": "number"
+          },
+          "withoutPaymentMethod": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "firstOrderDate",
+          "lastOrderDate",
+          "orderCount",
+          "withoutShowroom",
+          "withoutCustomer",
+          "installmentPlanCount",
+          "withoutSchedule",
+          "serviceMismatchCount",
+          "mattressMissingDetailsCount",
+          "zeroValueContractCount",
+          "paymentCount",
+          "withoutPaymentMethod"
+        ]
+      },
+      "CompanyBuyerSummaryDto": {
+        "type": "object",
+        "properties": {
+          "orderCount": {
+            "type": "number"
+          },
+          "salesAmount": {
+            "type": "string"
+          },
+          "linkedOrderCount": {
+            "type": "number"
+          },
+          "withoutCustomerOrderCount": {
+            "type": "number"
+          },
+          "buyerCount": {
+            "type": "number"
+          },
+          "firstBuyerCount": {
+            "type": "number"
+          },
+          "repeatBuyerCount": {
+            "type": "number"
+          },
+          "individualBuyerCount": {
+            "type": "number"
+          },
+          "legalEntityBuyerCount": {
+            "type": "number"
+          },
+          "mattressOrderCount": {
+            "type": "number"
+          },
+          "mattressContractCount": {
+            "type": "number"
+          },
+          "mattressKnownQuantity": {
+            "type": "number"
+          },
+          "mattressMissingDetailsCount": {
+            "type": "number"
+          },
+          "serviceOrderCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "orderCount",
+          "salesAmount",
+          "linkedOrderCount",
+          "withoutCustomerOrderCount",
+          "buyerCount",
+          "firstBuyerCount",
+          "repeatBuyerCount",
+          "individualBuyerCount",
+          "legalEntityBuyerCount",
+          "mattressOrderCount",
+          "mattressContractCount",
+          "mattressKnownQuantity",
+          "mattressMissingDetailsCount",
+          "serviceOrderCount"
+        ]
+      },
+      "CompanyContractMixDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "furniture",
+              "mattress",
+              "services"
+            ]
+          },
+          "amount": {
+            "type": "string"
+          },
+          "orderCount": {
+            "type": "number"
+          },
+          "contractCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "amount",
+          "orderCount",
+          "contractCount"
+        ]
+      },
+      "CompanyServiceMixDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "delivery",
+              "assembly",
+              "lifting",
+              "other"
+            ]
+          },
+          "amount": {
+            "type": "string"
+          },
+          "orderCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "amount",
+          "orderCount"
+        ]
+      },
+      "CompanyServiceCoverageDto": {
+        "type": "object",
+        "properties": {
+          "contractAmount": {
+            "type": "string"
+          },
+          "lineAmount": {
+            "type": "string"
+          },
+          "differenceAmount": {
+            "type": "string"
+          },
+          "mismatchContractCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "contractAmount",
+          "lineAmount",
+          "differenceAmount",
+          "mismatchContractCount"
+        ]
+      },
+      "CompanyMattressSeriesDto": {
+        "type": "object",
+        "properties": {
+          "series": {
+            "type": "string",
+            "nullable": true
+          },
+          "amount": {
+            "type": "string"
+          },
+          "contractCount": {
+            "type": "number"
+          },
+          "orderCount": {
+            "type": "number"
+          },
+          "knownQuantity": {
+            "type": "number"
+          },
+          "quantity": {
+            "type": "number",
+            "nullable": true
+          },
+          "missingDetailsCount": {
+            "type": "number"
+          },
+          "averageUnitAmount": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "series",
+          "amount",
+          "contractCount",
+          "orderCount",
+          "knownQuantity",
+          "quantity",
+          "missingDetailsCount",
+          "averageUnitAmount"
+        ]
+      },
+      "CompanyCompositionDto": {
+        "type": "object",
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "methodologyVersion": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/CompanyStatisticsScopeDto"
+          },
+          "options": {
+            "$ref": "#/components/schemas/AnalyticsFilterOptionsDto"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/AnalyticsCoverageDto"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/CompanyBuyerSummaryDto"
+          },
+          "comparisonSummary": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CompanyBuyerSummaryDto"
+              }
+            ]
+          },
+          "mix": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanyContractMixDto"
+            }
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanyServiceMixDto"
+            }
+          },
+          "serviceCoverage": {
+            "$ref": "#/components/schemas/CompanyServiceCoverageDto"
+          },
+          "mattressSeries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanyMattressSeriesDto"
+            }
+          }
+        },
+        "required": [
+          "generatedAt",
+          "methodologyVersion",
+          "scope",
+          "options",
+          "coverage",
+          "summary",
+          "comparisonSummary",
+          "mix",
+          "services",
+          "serviceCoverage",
+          "mattressSeries"
+        ]
+      },
+      "CompanyBuyerRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "individual",
+              "legalEntity"
+            ]
+          },
+          "segment": {
+            "type": "string",
+            "enum": [
+              "first",
+              "repeat"
+            ]
+          },
+          "firstOrderDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "lastOrderDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "orderCount": {
+            "type": "number"
+          },
+          "salesAmount": {
+            "type": "string"
+          },
+          "averageOrderAmount": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "type",
+          "segment",
+          "firstOrderDate",
+          "lastOrderDate",
+          "orderCount",
+          "salesAmount",
+          "averageOrderAmount"
+        ]
+      },
+      "CompanyBuyersDto": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/CompanyStatisticsScopeDto"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanyBuyerRowDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "totalAmount": {
+            "type": "string"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "scope",
+          "data",
+          "total",
+          "totalAmount",
+          "page",
+          "pageSize"
+        ]
+      },
+      "CompanyCashSummaryDto": {
+        "type": "object",
+        "properties": {
+          "paymentCount": {
+            "type": "number"
+          },
+          "receiptsAmount": {
+            "type": "string"
+          },
+          "refundsAmount": {
+            "type": "string"
+          },
+          "netReceiptsAmount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "paymentCount",
+          "receiptsAmount",
+          "refundsAmount",
+          "netReceiptsAmount"
+        ]
+      },
+      "CompanyCashDayDto": {
+        "type": "object",
+        "properties": {
+          "paymentCount": {
+            "type": "number"
+          },
+          "receiptsAmount": {
+            "type": "string"
+          },
+          "refundsAmount": {
+            "type": "string"
+          },
+          "netReceiptsAmount": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "paymentCount",
+          "receiptsAmount",
+          "refundsAmount",
+          "netReceiptsAmount",
+          "date"
+        ]
+      },
+      "CompanyPaymentExposureDto": {
+        "type": "object",
+        "properties": {
+          "asOfDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "balanceAmount": {
+            "type": "string"
+          },
+          "balanceOrderCount": {
+            "type": "number"
+          },
+          "overdueAmount": {
+            "type": "string"
+          },
+          "overdueOrderCount": {
+            "type": "number"
+          },
+          "upcomingAmount": {
+            "type": "string"
+          },
+          "upcomingOrderCount": {
+            "type": "number"
+          },
+          "withoutSchedule": {
+            "type": "number"
+          },
+          "installmentPlanCount": {
+            "type": "number"
+          },
+          "overpaidContractCount": {
+            "type": "number"
+          },
+          "dueTodayAmount": {
+            "type": "string"
+          },
+          "dueTodayOrderCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "asOfDate",
+          "balanceAmount",
+          "balanceOrderCount",
+          "overdueAmount",
+          "overdueOrderCount",
+          "upcomingAmount",
+          "upcomingOrderCount",
+          "withoutSchedule",
+          "installmentPlanCount",
+          "overpaidContractCount",
+          "dueTodayAmount",
+          "dueTodayOrderCount"
+        ]
+      },
+      "CompanyAgingDto": {
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "1-7",
+              "8-30",
+              "31-60",
+              "61+"
+            ]
+          },
+          "amount": {
+            "type": "string"
+          },
+          "orderCount": {
+            "type": "number"
+          },
+          "itemCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "bucket",
+          "amount",
+          "orderCount",
+          "itemCount"
+        ]
+      },
+      "CompanyScheduledDayDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "orderCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "amount",
+          "orderCount"
+        ]
+      },
+      "CompanyPaymentsDto": {
+        "type": "object",
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "methodologyVersion": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/CompanyStatisticsScopeDto"
+          },
+          "options": {
+            "$ref": "#/components/schemas/AnalyticsFilterOptionsDto"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/AnalyticsCoverageDto"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/CompanyCashSummaryDto"
+          },
+          "comparisonSummary": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CompanyCashSummaryDto"
+              }
+            ]
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanyCashDayDto"
+            }
+          },
+          "comparisonDaily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanyCashDayDto"
+            }
+          },
+          "exposure": {
+            "$ref": "#/components/schemas/CompanyPaymentExposureDto"
+          },
+          "aging": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanyAgingDto"
+            }
+          },
+          "upcomingDaily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanyScheduledDayDto"
+            }
+          }
+        },
+        "required": [
+          "generatedAt",
+          "methodologyVersion",
+          "scope",
+          "options",
+          "coverage",
+          "summary",
+          "comparisonSummary",
+          "daily",
+          "comparisonDaily",
+          "exposure",
+          "aging",
+          "upcomingDaily"
+        ]
+      },
+      "CompanyPaymentRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "contractId": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "showroomName": {
+            "type": "string",
+            "nullable": true
+          },
+          "creatorName": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "receipt",
+              "refund"
+            ],
+            "nullable": true
+          },
+          "scheduledAmount": {
+            "type": "string",
+            "nullable": true
+          },
+          "paidAmount": {
+            "type": "string",
+            "nullable": true
+          },
+          "daysOverdue": {
+            "type": "number",
+            "nullable": true
+          },
+          "purpose": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "orderId",
+          "contractId",
+          "number",
+          "date",
+          "customerName",
+          "showroomName",
+          "creatorName",
+          "amount",
+          "direction",
+          "scheduledAmount",
+          "paidAmount",
+          "daysOverdue",
+          "purpose"
+        ]
+      },
+      "CompanyPaymentDetailsDto": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/CompanyStatisticsScopeDto"
+          },
+          "view": {
+            "type": "string",
+            "enum": [
+              "ledger",
+              "balance",
+              "overdue",
+              "dueToday",
+              "upcoming"
+            ]
+          },
+          "asOfDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanyPaymentRowDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "totalAmount": {
+            "type": "string"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "scope",
+          "view",
+          "asOfDate",
+          "data",
+          "total",
+          "totalAmount",
+          "page",
+          "pageSize"
+        ]
+      },
+      "CompanyOrderMetricsDto": {
+        "type": "object",
+        "properties": {
+          "orderCount": {
+            "type": "number"
+          },
+          "salesAmount": {
+            "type": "string"
+          },
+          "averageOrderAmount": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "orderCount",
+          "salesAmount",
+          "averageOrderAmount"
+        ]
+      },
+      "CompanyTeamShowroomDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/CompanyOrderMetricsDto"
+          },
+          "comparison": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CompanyOrderMetricsDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isActive",
+          "metrics",
+          "comparison"
+        ]
+      },
+      "CompanyTeamCreatorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "designer"
+            ]
+          },
+          "showroomCount": {
+            "type": "number"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/CompanyOrderMetricsDto"
+          },
+          "comparison": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CompanyOrderMetricsDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "showroomCount",
+          "metrics",
+          "comparison"
+        ]
+      },
+      "CompanyDailyDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "orderCount": {
+            "type": "number"
+          },
+          "salesAmount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "orderCount",
+          "salesAmount"
+        ]
+      },
+      "CompanyTeamDto": {
+        "type": "object",
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "methodologyVersion": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/CompanyStatisticsScopeDto"
+          },
+          "options": {
+            "$ref": "#/components/schemas/AnalyticsFilterOptionsDto"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/AnalyticsCoverageDto"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/CompanyOrderMetricsDto"
+          },
+          "comparisonSummary": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CompanyOrderMetricsDto"
+              }
+            ]
+          },
+          "showrooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanyTeamShowroomDto"
+            }
+          },
+          "creators": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanyTeamCreatorDto"
+            }
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanyDailyDto"
+            }
+          },
+          "comparisonDaily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanyDailyDto"
+            }
+          }
+        },
+        "required": [
+          "generatedAt",
+          "methodologyVersion",
+          "scope",
+          "options",
+          "coverage",
+          "summary",
+          "comparisonSummary",
+          "showrooms",
+          "creators",
+          "daily",
+          "comparisonDaily"
+        ]
+      },
+      "CompanySummaryDto": {
+        "type": "object",
+        "properties": {
+          "orderCount": {
+            "type": "number"
+          },
+          "salesAmount": {
+            "type": "string"
+          },
+          "averageOrderAmount": {
+            "type": "string",
+            "nullable": true
+          },
+          "receiptsAmount": {
+            "type": "string"
+          },
+          "refundsAmount": {
+            "type": "string"
+          },
+          "netReceiptsAmount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderCount",
+          "salesAmount",
+          "averageOrderAmount",
+          "receiptsAmount",
+          "refundsAmount",
+          "netReceiptsAmount"
+        ]
+      },
+      "CompanyShowroomDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "orderCount": {
+            "type": "number"
+          },
+          "salesAmount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isActive",
+          "orderCount",
+          "salesAmount"
+        ]
+      },
+      "CompanyMixDto": {
+        "type": "object",
+        "properties": {
+          "furniture": {
+            "type": "string"
+          },
+          "mattress": {
+            "type": "string"
+          },
+          "services": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "furniture",
+          "mattress",
+          "services"
+        ]
+      },
+      "CompanyExposureDto": {
+        "type": "object",
+        "properties": {
+          "asOfDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "balanceAmount": {
+            "type": "string"
+          },
+          "balanceOrderCount": {
+            "type": "number"
+          },
+          "overdueAmount": {
+            "type": "string"
+          },
+          "overdueOrderCount": {
+            "type": "number"
+          },
+          "upcomingAmount": {
+            "type": "string"
+          },
+          "upcomingOrderCount": {
+            "type": "number"
+          },
+          "withoutSchedule": {
+            "type": "number"
+          },
+          "installmentPlanCount": {
+            "type": "number"
+          },
+          "overpaidContractCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "asOfDate",
+          "balanceAmount",
+          "balanceOrderCount",
+          "overdueAmount",
+          "overdueOrderCount",
+          "upcomingAmount",
+          "upcomingOrderCount",
+          "withoutSchedule",
+          "installmentPlanCount",
+          "overpaidContractCount"
+        ]
+      },
+      "CompanyOverviewDto": {
+        "type": "object",
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "methodologyVersion": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/CompanyStatisticsScopeDto"
+          },
+          "options": {
+            "$ref": "#/components/schemas/AnalyticsFilterOptionsDto"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/AnalyticsCoverageDto"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/CompanySummaryDto"
+          },
+          "comparisonSummary": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CompanySummaryDto"
+              }
+            ]
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanyDailyDto"
+            }
+          },
+          "comparisonDaily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanyDailyDto"
+            }
+          },
+          "showrooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanyShowroomDto"
+            }
+          },
+          "mix": {
+            "$ref": "#/components/schemas/CompanyMixDto"
+          },
+          "exposure": {
+            "$ref": "#/components/schemas/CompanyExposureDto"
+          }
+        },
+        "required": [
+          "generatedAt",
+          "methodologyVersion",
+          "scope",
+          "options",
+          "coverage",
+          "summary",
+          "comparisonSummary",
+          "daily",
+          "comparisonDaily",
+          "showrooms",
+          "mix",
+          "exposure"
+        ]
+      },
+      "CompanyDetailRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "showroomName": {
+            "type": "string",
+            "nullable": true
+          },
+          "creatorName": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "receipt",
+              "refund"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "orderId",
+          "number",
+          "date",
+          "showroomName",
+          "creatorName",
+          "amount",
+          "direction"
+        ]
+      },
+      "CompanyDetailsDto": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/CompanyStatisticsScopeDto"
+          },
+          "view": {
+            "type": "string",
+            "enum": [
+              "orders",
+              "payments",
+              "balance",
+              "overdue",
+              "upcoming",
+              "withoutShowroom",
+              "withoutCustomer",
+              "withoutSchedule"
+            ]
+          },
+          "asOfDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "orderDate",
+              "paymentDate",
+              "current"
+            ]
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanyDetailRowDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "totalAmount": {
+            "type": "string"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "scope",
+          "view",
+          "asOfDate",
+          "basis",
+          "data",
+          "total",
+          "totalAmount",
+          "page",
+          "pageSize"
+        ]
+      },
+      "CompanyAnalyticsFoundationDto": {
+        "type": "object",
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "methodologyVersion": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/CompanyStatisticsScopeDto"
+          },
+          "options": {
+            "$ref": "#/components/schemas/AnalyticsFilterOptionsDto"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/AnalyticsCoverageDto"
+          }
+        },
+        "required": [
+          "generatedAt",
+          "methodologyVersion",
+          "scope",
+          "options",
+          "coverage"
         ]
       },
       "StatisticsSummaryDto": {

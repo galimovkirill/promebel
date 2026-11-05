@@ -580,6 +580,214 @@ export interface paths {
         patch: operations["BlacklistController_update"];
         trace?: never;
     };
+    "/api/v1/statistics/company/details.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StatisticsController_companyDetailsCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statistics/company/payment-details.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StatisticsController_companyPaymentDetailsCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statistics/company/buyers.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StatisticsController_companyBuyersCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statistics/company/team.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StatisticsController_companyTeamCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statistics/company/composition.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StatisticsController_companyCompositionCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statistics/company/composition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StatisticsController_companyComposition"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statistics/company/buyers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StatisticsController_companyBuyers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statistics/company/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StatisticsController_companyPayments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statistics/company/payment-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StatisticsController_companyPaymentDetails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statistics/company/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StatisticsController_companyTeam"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statistics/company/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StatisticsController_companyOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statistics/company/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StatisticsController_companyDetails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statistics/company/foundation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StatisticsController_companyFoundation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/statistics/me": {
         parameters: {
             query?: never;
@@ -1226,6 +1434,338 @@ export interface components {
             dateFrom: string;
             /** Format: date */
             dateTo: string;
+        };
+        CompanyStatisticsScopeDto: {
+            period: components["schemas"]["StatisticsPeriodDto"];
+            comparisonPeriod: components["schemas"]["StatisticsPeriodDto"] | null;
+            /** @enum {string} */
+            comparison: "previous" | "year" | "none";
+            showroomIds: string[];
+            creatorIds: string[];
+        };
+        AnalyticsShowroomOptionDto: {
+            id: string;
+            name: string;
+            code: string;
+            isActive: boolean;
+        };
+        AnalyticsCreatorOptionDto: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            role: "admin" | "designer";
+        };
+        AnalyticsFilterOptionsDto: {
+            showrooms: components["schemas"]["AnalyticsShowroomOptionDto"][];
+            creators: components["schemas"]["AnalyticsCreatorOptionDto"][];
+        };
+        AnalyticsCoverageDto: {
+            /** Format: date */
+            firstOrderDate: string | null;
+            /** Format: date */
+            lastOrderDate: string | null;
+            orderCount: number;
+            withoutShowroom: number;
+            withoutCustomer: number;
+            installmentPlanCount: number;
+            withoutSchedule: number;
+            serviceMismatchCount: number;
+            mattressMissingDetailsCount: number;
+            zeroValueContractCount: number;
+            paymentCount: number;
+            withoutPaymentMethod: number;
+        };
+        CompanyBuyerSummaryDto: {
+            orderCount: number;
+            salesAmount: string;
+            linkedOrderCount: number;
+            withoutCustomerOrderCount: number;
+            buyerCount: number;
+            firstBuyerCount: number;
+            repeatBuyerCount: number;
+            individualBuyerCount: number;
+            legalEntityBuyerCount: number;
+            mattressOrderCount: number;
+            mattressContractCount: number;
+            mattressKnownQuantity: number;
+            mattressMissingDetailsCount: number;
+            serviceOrderCount: number;
+        };
+        CompanyContractMixDto: {
+            /** @enum {string} */
+            kind: "furniture" | "mattress" | "services";
+            amount: string;
+            orderCount: number;
+            contractCount: number;
+        };
+        CompanyServiceMixDto: {
+            /** @enum {string} */
+            kind: "delivery" | "assembly" | "lifting" | "other";
+            amount: string;
+            orderCount: number;
+        };
+        CompanyServiceCoverageDto: {
+            contractAmount: string;
+            lineAmount: string;
+            differenceAmount: string;
+            mismatchContractCount: number;
+        };
+        CompanyMattressSeriesDto: {
+            series: string | null;
+            amount: string;
+            contractCount: number;
+            orderCount: number;
+            knownQuantity: number;
+            quantity: number | null;
+            missingDetailsCount: number;
+            averageUnitAmount: string | null;
+        };
+        CompanyCompositionDto: {
+            /** Format: date-time */
+            generatedAt: string;
+            methodologyVersion: string;
+            scope: components["schemas"]["CompanyStatisticsScopeDto"];
+            options: components["schemas"]["AnalyticsFilterOptionsDto"];
+            coverage: components["schemas"]["AnalyticsCoverageDto"];
+            summary: components["schemas"]["CompanyBuyerSummaryDto"];
+            comparisonSummary: components["schemas"]["CompanyBuyerSummaryDto"] | null;
+            mix: components["schemas"]["CompanyContractMixDto"][];
+            services: components["schemas"]["CompanyServiceMixDto"][];
+            serviceCoverage: components["schemas"]["CompanyServiceCoverageDto"];
+            mattressSeries: components["schemas"]["CompanyMattressSeriesDto"][];
+        };
+        CompanyBuyerRowDto: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            type: "individual" | "legalEntity";
+            /** @enum {string} */
+            segment: "first" | "repeat";
+            /** Format: date */
+            firstOrderDate: string;
+            /** Format: date */
+            lastOrderDate: string;
+            orderCount: number;
+            salesAmount: string;
+            averageOrderAmount: string | null;
+        };
+        CompanyBuyersDto: {
+            scope: components["schemas"]["CompanyStatisticsScopeDto"];
+            data: components["schemas"]["CompanyBuyerRowDto"][];
+            total: number;
+            totalAmount: string;
+            page: number;
+            pageSize: number;
+        };
+        CompanyCashSummaryDto: {
+            paymentCount: number;
+            receiptsAmount: string;
+            refundsAmount: string;
+            netReceiptsAmount: string;
+        };
+        CompanyCashDayDto: {
+            paymentCount: number;
+            receiptsAmount: string;
+            refundsAmount: string;
+            netReceiptsAmount: string;
+            /** Format: date */
+            date: string;
+        };
+        CompanyPaymentExposureDto: {
+            /** Format: date */
+            asOfDate: string;
+            balanceAmount: string;
+            balanceOrderCount: number;
+            overdueAmount: string;
+            overdueOrderCount: number;
+            upcomingAmount: string;
+            upcomingOrderCount: number;
+            withoutSchedule: number;
+            installmentPlanCount: number;
+            overpaidContractCount: number;
+            dueTodayAmount: string;
+            dueTodayOrderCount: number;
+        };
+        CompanyAgingDto: {
+            /** @enum {string} */
+            bucket: "1-7" | "8-30" | "31-60" | "61+";
+            amount: string;
+            orderCount: number;
+            itemCount: number;
+        };
+        CompanyScheduledDayDto: {
+            /** Format: date */
+            date: string;
+            amount: string;
+            orderCount: number;
+        };
+        CompanyPaymentsDto: {
+            /** Format: date-time */
+            generatedAt: string;
+            methodologyVersion: string;
+            scope: components["schemas"]["CompanyStatisticsScopeDto"];
+            options: components["schemas"]["AnalyticsFilterOptionsDto"];
+            coverage: components["schemas"]["AnalyticsCoverageDto"];
+            summary: components["schemas"]["CompanyCashSummaryDto"];
+            comparisonSummary: components["schemas"]["CompanyCashSummaryDto"] | null;
+            daily: components["schemas"]["CompanyCashDayDto"][];
+            comparisonDaily: components["schemas"]["CompanyCashDayDto"][];
+            exposure: components["schemas"]["CompanyPaymentExposureDto"];
+            aging: components["schemas"]["CompanyAgingDto"][];
+            upcomingDaily: components["schemas"]["CompanyScheduledDayDto"][];
+        };
+        CompanyPaymentRowDto: {
+            id: string;
+            orderId: string;
+            contractId: string;
+            number: string;
+            /** Format: date */
+            date: string;
+            customerName: string | null;
+            showroomName: string | null;
+            creatorName: string;
+            amount: string;
+            /** @enum {string|null} */
+            direction: "receipt" | "refund" | null;
+            scheduledAmount: string | null;
+            paidAmount: string | null;
+            daysOverdue: number | null;
+            purpose: string | null;
+        };
+        CompanyPaymentDetailsDto: {
+            scope: components["schemas"]["CompanyStatisticsScopeDto"];
+            /** @enum {string} */
+            view: "ledger" | "balance" | "overdue" | "dueToday" | "upcoming";
+            /** Format: date */
+            asOfDate: string;
+            data: components["schemas"]["CompanyPaymentRowDto"][];
+            total: number;
+            totalAmount: string;
+            page: number;
+            pageSize: number;
+        };
+        CompanyOrderMetricsDto: {
+            orderCount: number;
+            salesAmount: string;
+            averageOrderAmount: string | null;
+        };
+        CompanyTeamShowroomDto: {
+            id: string | null;
+            name: string;
+            isActive: boolean;
+            metrics: components["schemas"]["CompanyOrderMetricsDto"];
+            comparison: components["schemas"]["CompanyOrderMetricsDto"] | null;
+        };
+        CompanyTeamCreatorDto: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            role: "admin" | "designer";
+            showroomCount: number;
+            metrics: components["schemas"]["CompanyOrderMetricsDto"];
+            comparison: components["schemas"]["CompanyOrderMetricsDto"] | null;
+        };
+        CompanyDailyDto: {
+            /** Format: date */
+            date: string;
+            orderCount: number;
+            salesAmount: string;
+        };
+        CompanyTeamDto: {
+            /** Format: date-time */
+            generatedAt: string;
+            methodologyVersion: string;
+            scope: components["schemas"]["CompanyStatisticsScopeDto"];
+            options: components["schemas"]["AnalyticsFilterOptionsDto"];
+            coverage: components["schemas"]["AnalyticsCoverageDto"];
+            summary: components["schemas"]["CompanyOrderMetricsDto"];
+            comparisonSummary: components["schemas"]["CompanyOrderMetricsDto"] | null;
+            showrooms: components["schemas"]["CompanyTeamShowroomDto"][];
+            creators: components["schemas"]["CompanyTeamCreatorDto"][];
+            daily: components["schemas"]["CompanyDailyDto"][];
+            comparisonDaily: components["schemas"]["CompanyDailyDto"][];
+        };
+        CompanySummaryDto: {
+            orderCount: number;
+            salesAmount: string;
+            averageOrderAmount: string | null;
+            receiptsAmount: string;
+            refundsAmount: string;
+            netReceiptsAmount: string;
+        };
+        CompanyShowroomDto: {
+            id: string | null;
+            name: string;
+            isActive: boolean;
+            orderCount: number;
+            salesAmount: string;
+        };
+        CompanyMixDto: {
+            furniture: string;
+            mattress: string;
+            services: string;
+        };
+        CompanyExposureDto: {
+            /** Format: date */
+            asOfDate: string;
+            balanceAmount: string;
+            balanceOrderCount: number;
+            overdueAmount: string;
+            overdueOrderCount: number;
+            upcomingAmount: string;
+            upcomingOrderCount: number;
+            withoutSchedule: number;
+            installmentPlanCount: number;
+            overpaidContractCount: number;
+        };
+        CompanyOverviewDto: {
+            /** Format: date-time */
+            generatedAt: string;
+            methodologyVersion: string;
+            scope: components["schemas"]["CompanyStatisticsScopeDto"];
+            options: components["schemas"]["AnalyticsFilterOptionsDto"];
+            coverage: components["schemas"]["AnalyticsCoverageDto"];
+            summary: components["schemas"]["CompanySummaryDto"];
+            comparisonSummary: components["schemas"]["CompanySummaryDto"] | null;
+            daily: components["schemas"]["CompanyDailyDto"][];
+            comparisonDaily: components["schemas"]["CompanyDailyDto"][];
+            showrooms: components["schemas"]["CompanyShowroomDto"][];
+            mix: components["schemas"]["CompanyMixDto"];
+            exposure: components["schemas"]["CompanyExposureDto"];
+        };
+        CompanyDetailRowDto: {
+            id: string;
+            orderId: string;
+            number: string;
+            /** Format: date */
+            date: string;
+            showroomName: string | null;
+            creatorName: string;
+            amount: string;
+            /** @enum {string|null} */
+            direction: "receipt" | "refund" | null;
+        };
+        CompanyDetailsDto: {
+            scope: components["schemas"]["CompanyStatisticsScopeDto"];
+            /** @enum {string} */
+            view: "orders" | "payments" | "balance" | "overdue" | "upcoming" | "withoutShowroom" | "withoutCustomer" | "withoutSchedule";
+            /** Format: date */
+            asOfDate: string;
+            /** @enum {string} */
+            basis: "orderDate" | "paymentDate" | "current";
+            data: components["schemas"]["CompanyDetailRowDto"][];
+            total: number;
+            totalAmount: string;
+            page: number;
+            pageSize: number;
+        };
+        CompanyAnalyticsFoundationDto: {
+            /** Format: date-time */
+            generatedAt: string;
+            methodologyVersion: string;
+            scope: components["schemas"]["CompanyStatisticsScopeDto"];
+            options: components["schemas"]["AnalyticsFilterOptionsDto"];
+            coverage: components["schemas"]["AnalyticsCoverageDto"];
         };
         StatisticsSummaryDto: {
             orderCount: number;
@@ -2433,6 +2973,624 @@ export interface operations {
             };
             /** @description Blacklist entry not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StatisticsController_companyDetailsCsv: {
+        parameters: {
+            query?: {
+                dateFrom?: string;
+                dateTo?: string;
+                comparison?: "previous" | "year" | "none";
+                /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
+                showroomIds?: string[];
+                /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
+                creatorIds?: string[];
+                view?: "orders" | "payments" | "balance" | "overdue" | "upcoming" | "withoutShowroom" | "withoutCustomer" | "withoutSchedule";
+                /** @description Only supported for the orders view; amounts include this kind only. */
+                kind?: "furniture" | "mattress" | "services";
+                customerId?: string;
+                serviceKind?: "delivery" | "assembly" | "lifting" | "other";
+                mattressSeries?: string;
+                mattressDetails?: "unknown";
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All matching records, UTF-8 CSV; pagination ignored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Invalid export filters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Available only to administrators. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description More than 10,000 matching records; narrow filters. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StatisticsController_companyPaymentDetailsCsv: {
+        parameters: {
+            query?: {
+                dateFrom?: string;
+                dateTo?: string;
+                comparison?: "previous" | "year" | "none";
+                /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
+                showroomIds?: string[];
+                /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
+                creatorIds?: string[];
+                view?: "ledger" | "balance" | "overdue" | "dueToday" | "upcoming";
+                direction?: "receipt" | "refund";
+                bucket?: "1-7" | "8-30" | "31-60" | "61+";
+                dueDate?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All matching records, UTF-8 CSV; pagination ignored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Invalid export filters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Available only to administrators. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description More than 10,000 matching records; narrow filters. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StatisticsController_companyBuyersCsv: {
+        parameters: {
+            query?: {
+                dateFrom?: string;
+                dateTo?: string;
+                comparison?: "previous" | "year" | "none";
+                /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
+                showroomIds?: string[];
+                /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
+                creatorIds?: string[];
+                segment?: "first" | "repeat";
+                type?: "individual" | "legalEntity";
+                search?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All matching records, UTF-8 CSV; pagination ignored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Invalid export filters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Available only to administrators. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description More than 10,000 matching records; narrow filters. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StatisticsController_companyTeamCsv: {
+        parameters: {
+            query?: {
+                dateFrom?: string;
+                dateTo?: string;
+                comparison?: "previous" | "year" | "none";
+                /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
+                showroomIds?: string[];
+                /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
+                creatorIds?: string[];
+                table?: "showrooms" | "creators";
+                search?: string;
+                sort?: "name" | "count" | "amount" | "average" | "showroomCount";
+                direction?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All matching records, UTF-8 CSV; pagination ignored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Invalid export filters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Available only to administrators. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description More than 10,000 matching records; narrow filters. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StatisticsController_companyCompositionCsv: {
+        parameters: {
+            query?: {
+                dateFrom?: string;
+                dateTo?: string;
+                comparison?: "previous" | "year" | "none";
+                /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
+                showroomIds?: string[];
+                /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
+                creatorIds?: string[];
+                table?: "contracts" | "services" | "mattressSeries";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All matching records, UTF-8 CSV; pagination ignored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Invalid export filters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Available only to administrators. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description More than 10,000 matching records; narrow filters. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StatisticsController_companyComposition: {
+        parameters: {
+            query?: {
+                dateFrom?: string;
+                dateTo?: string;
+                comparison?: "previous" | "year" | "none";
+                /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
+                showroomIds?: string[];
+                /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
+                creatorIds?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyCompositionDto"];
+                };
+            };
+            /** @description Invalid analytics filters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Available only to administrators. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StatisticsController_companyBuyers: {
+        parameters: {
+            query?: {
+                dateFrom?: string;
+                dateTo?: string;
+                comparison?: "previous" | "year" | "none";
+                /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
+                showroomIds?: string[];
+                /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
+                creatorIds?: string[];
+                segment?: "first" | "repeat";
+                type?: "individual" | "legalEntity";
+                search?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyBuyersDto"];
+                };
+            };
+            /** @description Invalid buyer filters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Available only to administrators. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StatisticsController_companyPayments: {
+        parameters: {
+            query?: {
+                dateFrom?: string;
+                dateTo?: string;
+                comparison?: "previous" | "year" | "none";
+                /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
+                showroomIds?: string[];
+                /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
+                creatorIds?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyPaymentsDto"];
+                };
+            };
+            /** @description Invalid analytics filters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Available only to administrators. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StatisticsController_companyPaymentDetails: {
+        parameters: {
+            query?: {
+                dateFrom?: string;
+                dateTo?: string;
+                comparison?: "previous" | "year" | "none";
+                /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
+                showroomIds?: string[];
+                /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
+                creatorIds?: string[];
+                view?: "ledger" | "balance" | "overdue" | "dueToday" | "upcoming";
+                direction?: "receipt" | "refund";
+                bucket?: "1-7" | "8-30" | "31-60" | "61+";
+                dueDate?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyPaymentDetailsDto"];
+                };
+            };
+            /** @description Invalid payment detail filters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Available only to administrators. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StatisticsController_companyTeam: {
+        parameters: {
+            query?: {
+                dateFrom?: string;
+                dateTo?: string;
+                comparison?: "previous" | "year" | "none";
+                /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
+                showroomIds?: string[];
+                /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
+                creatorIds?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyTeamDto"];
+                };
+            };
+            /** @description Invalid analytics filters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Available only to administrators. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StatisticsController_companyOverview: {
+        parameters: {
+            query?: {
+                dateFrom?: string;
+                dateTo?: string;
+                comparison?: "previous" | "year" | "none";
+                /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
+                showroomIds?: string[];
+                /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
+                creatorIds?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyOverviewDto"];
+                };
+            };
+            /** @description Invalid analytics filters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Available only to administrators. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StatisticsController_companyDetails: {
+        parameters: {
+            query?: {
+                dateFrom?: string;
+                dateTo?: string;
+                comparison?: "previous" | "year" | "none";
+                /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
+                showroomIds?: string[];
+                /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
+                creatorIds?: string[];
+                view?: "orders" | "payments" | "balance" | "overdue" | "upcoming" | "withoutShowroom" | "withoutCustomer" | "withoutSchedule";
+                /** @description Only supported for the orders view; amounts include this kind only. */
+                kind?: "furniture" | "mattress" | "services";
+                customerId?: string;
+                serviceKind?: "delivery" | "assembly" | "lifting" | "other";
+                mattressSeries?: string;
+                mattressDetails?: "unknown";
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyDetailsDto"];
+                };
+            };
+            /** @description Invalid analytics detail filters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Available only to administrators. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StatisticsController_companyFoundation: {
+        parameters: {
+            query?: {
+                dateFrom?: string;
+                dateTo?: string;
+                comparison?: "previous" | "year" | "none";
+                /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
+                showroomIds?: string[];
+                /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
+                creatorIds?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyAnalyticsFoundationDto"];
+                };
+            };
+            /** @description Invalid analytics filters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Available only to administrators. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

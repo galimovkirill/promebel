@@ -1,3 +1,8 @@
+import { analyticsCompositionFixture } from './analytics-composition-fixtures';
+import {
+  analyticsFinanceResponse,
+  analyticsFinanceHistory,
+} from './analytics-payment-fixtures';
 import { test as base, expect } from '@playwright/test';
 import type {
   ContractPayment,
@@ -8,6 +13,10 @@ import type {
   Order,
   OrderAttachment,
   MyStatistics,
+  CompanyAnalyticsFoundation,
+  CompanyOverview,
+  CompanyTeam,
+  CompanyDetails,
   Role,
   Showroom,
   User,
@@ -203,6 +212,50 @@ export const fixtureOrder: Order = {
   ],
 };
 
+function analyticsOrderRows(): (CompanyDetails['data'][number] & {
+  showroomId: string | null;
+  creatorId: string;
+})[] {
+  return Array.from({ length: 62 }, (_, index) => {
+    const showroomId =
+      index < 32
+        ? fixtureShowroom.id
+        : index < 58
+          ? '10000000-0000-4000-8000-000000000002'
+          : null;
+    const amount =
+      index < 31
+        ? '300000.00'
+        : index === 31
+          ? '500000.00'
+          : index < 57
+            ? '280000.00'
+            : index === 57
+              ? '400000.00'
+              : index < 61
+                ? '300000.00'
+                : '360000.00';
+    return {
+      id: `analytics-order-${index + 1}`,
+      orderId: `analytics-order-${index + 1}`,
+      number: `ОБЗОР-${index + 1}/У`,
+      date: `2026-10-${String((index % 31) + 1).padStart(2, '0')}`,
+      showroomName:
+        showroomId === fixtureShowroom.id
+          ? fixtureShowroom.name
+          : showroomId
+            ? 'Архивный салон'
+            : null,
+      creatorName:
+        index < 8 ? 'Администратор Алексей' : 'Иванова Анна Сергеевна',
+      amount,
+      direction: null,
+      showroomId,
+      creatorId: index < 8 ? '1' : '2',
+    };
+  });
+}
+
 export class MockCrm {
   role: Role = 'admin';
   identity: Pick<User, 'name' | 'firstName' | 'lastName' | 'middleName'> = {
@@ -227,6 +280,132 @@ export class MockCrm {
   orderReads = 0;
   orderQueries: string[] = [];
   statisticsQueries: string[] = [];
+  analyticsQueries: string[] = [];
+  analyticsDetailsQueries: string[] = [];
+  analyticsTeamQueries: string[] = [];
+  analyticsCsvQueries: string[] = [];
+  analyticsCompositionQueries: string[] = [];
+  analyticsBuyerQueries: string[] = [];
+  analyticsCompositionMode: 'normal' | 'empty' | 'mismatch' = 'normal';
+  analyticsPaymentsQueries: string[] = [];
+  analyticsPaymentDetailsQueries: string[] = [];
+  analyticsFinanceMode: 'cash' | 'all' | null = null;
+  analyticsDetails: CompanyDetails | null = null;
+  analyticsOverview: Omit<CompanyOverview, keyof CompanyAnalyticsFoundation> = {
+    summary: {
+      orderCount: 62,
+      salesAmount: '18460000.00',
+      averageOrderAmount: '297741.94',
+      receiptsAmount: '14020000.00',
+      refundsAmount: '1180000.00',
+      netReceiptsAmount: '12840000.00',
+    },
+    comparisonSummary: {
+      orderCount: 54,
+      salesAmount: '14480000.00',
+      averageOrderAmount: '268148.15',
+      receiptsAmount: '12100000.00',
+      refundsAmount: '100000.00',
+      netReceiptsAmount: '12000000.00',
+    },
+    daily: Array.from({ length: 31 }, (_, i) => {
+      const date = `2026-10-${String(i + 1).padStart(2, '0')}`;
+      const rows = analyticsOrderRows().filter((row) => row.date === date);
+      return {
+        date,
+        orderCount: rows.length,
+        salesAmount: rows
+          .reduce((sum, row) => sum + Number(row.amount), 0)
+          .toFixed(2),
+      };
+    }),
+    comparisonDaily: Array.from({ length: 31 }, (_, i) => ({
+      date: new Date(Date.UTC(2026, 7, 31 + i)).toISOString().slice(0, 10),
+      orderCount: i < 23 ? 2 : 1,
+      salesAmount: i < 30 ? '470000.00' : '380000.00',
+    })),
+    showrooms: [
+      {
+        id: fixtureShowroom.id,
+        name: fixtureShowroom.name,
+        isActive: true,
+        orderCount: 32,
+        salesAmount: '9800000.00',
+      },
+      {
+        id: '10000000-0000-4000-8000-000000000002',
+        name: 'Архивный салон',
+        isActive: false,
+        orderCount: 26,
+        salesAmount: '7400000.00',
+      },
+      {
+        id: null,
+        name: 'Без салона',
+        isActive: false,
+        orderCount: 4,
+        salesAmount: '1260000.00',
+      },
+    ],
+    mix: {
+      furniture: '15200000.00',
+      mattress: '1160000.00',
+      services: '2100000.00',
+    },
+    exposure: {
+      asOfDate: '2026-11-05',
+      balanceAmount: '7320000.00',
+      balanceOrderCount: 27,
+      overdueAmount: '840000.00',
+      overdueOrderCount: 8,
+      upcomingAmount: '1920000.00',
+      upcomingOrderCount: 12,
+      withoutSchedule: 9,
+      installmentPlanCount: 13,
+      overpaidContractCount: 0,
+    },
+  };
+  analytics: CompanyAnalyticsFoundation = {
+    generatedAt: '2026-11-05T07:30:00.000Z',
+    methodologyVersion: 'company-v1',
+    scope: {
+      period: { dateFrom: '2026-10-01', dateTo: '2026-10-31' },
+      comparison: 'previous',
+      comparisonPeriod: { dateFrom: '2026-08-31', dateTo: '2026-09-30' },
+      showroomIds: [],
+      creatorIds: [],
+    },
+    options: {
+      showrooms: [
+        structuredClone(fixtureShowroom),
+        {
+          ...structuredClone(fixtureShowroom),
+          id: '10000000-0000-4000-8000-000000000002',
+          code: 'SPB-02',
+          name: 'Салон с длинным названием на проспекте Просвещения',
+          isActive: false,
+        },
+      ],
+      creators: [
+        { id: '1', name: 'Администратор Алексей', role: 'admin' },
+        { id: '2', name: 'Иванова Анна Сергеевна', role: 'designer' },
+      ],
+    },
+    coverage: {
+      firstOrderDate: '2025-03-12',
+      lastOrderDate: '2026-10-31',
+      orderCount: 62,
+      withoutShowroom: 4,
+      withoutCustomer: 3,
+      installmentPlanCount: 12,
+      withoutSchedule: 2,
+      serviceMismatchCount: 0,
+      mattressMissingDetailsCount: 0,
+      zeroValueContractCount: 1,
+      paymentCount: 45,
+      withoutPaymentMethod: 5,
+    },
+  };
   statistics: MyStatistics = {
     period: { dateFrom: '2026-10-01', dateTo: '2026-10-31' },
     summary: {
@@ -557,6 +736,585 @@ export const test = base.extend<{ api: MockCrm }>({
               api.statisticsQueries.push(searchParams.toString());
               return route.fulfill({ json: api.statistics });
             }
+            const csvExport =
+              /\/company\/(?:details|payment-details|buyers|team|composition)\.csv$/.test(
+                path,
+              );
+            const analyticsPath = csvExport ? path.slice(0, -4) : path;
+            if (
+              analyticsPath === '/api/v1/statistics/company/composition' ||
+              analyticsPath === '/api/v1/statistics/company/buyers' ||
+              analyticsPath === '/api/v1/statistics/company/payments' ||
+              analyticsPath === '/api/v1/statistics/company/payment-details' ||
+              analyticsPath === '/api/v1/statistics/company/team' ||
+              analyticsPath === '/api/v1/statistics/company/foundation' ||
+              analyticsPath === '/api/v1/statistics/company/overview' ||
+              analyticsPath === '/api/v1/statistics/company/details'
+            ) {
+              if (api.role !== 'admin')
+                return route.fulfill({
+                  status: 403,
+                  json: { message: 'Forbidden' },
+                });
+              const csvQuery = searchParams.toString();
+              const fulfillAnalytics = (reply: { json: unknown }) => {
+                if (!csvExport) return route.fulfill(reply);
+                const payload = reply.json as {
+                  data?: unknown[];
+                  total?: number;
+                  showrooms?: unknown[];
+                  creators?: unknown[];
+                  mix?: unknown[];
+                  services?: unknown[];
+                  mattressSeries?: unknown[];
+                };
+                const table = searchParams.get('table');
+                let rows =
+                  payload.data ??
+                  (table === 'creators'
+                    ? payload.creators
+                    : table === 'showrooms'
+                      ? payload.showrooms
+                      : table === 'contracts'
+                        ? payload.mix
+                        : table === 'services'
+                          ? payload.services
+                          : payload.mattressSeries) ??
+                  [];
+                if (
+                  analyticsPath.endsWith('/team') &&
+                  searchParams.get('search')
+                )
+                  rows = rows.filter((r) =>
+                    String((r as { name?: string }).name)
+                      .toLocaleLowerCase('ru-RU')
+                      .includes(
+                        searchParams.get('search')!.toLocaleLowerCase('ru-RU'),
+                      ),
+                  );
+                const quote = (v: unknown) =>
+                  `"${String(v ?? '').replaceAll('"', '""')}"`;
+                return route.fulfill({
+                  contentType: 'text/csv; charset=utf-8',
+                  headers: {
+                    'Content-Disposition':
+                      'attachment; filename="analytics-fixture.csv"',
+                  },
+                  body:
+                    '\ufeff' +
+                    [
+                      ['Параметры', csvQuery],
+                      ['ID', 'Название', 'Данные'],
+                      ...rows.map((r, i) => {
+                        const record = r as Record<string, unknown>;
+                        return [
+                          record.id ?? String(i + 1),
+                          record.name ??
+                            record.number ??
+                            record.series ??
+                            record.kind,
+                          JSON.stringify(r),
+                        ];
+                      }),
+                    ]
+                      .map((r) => r.map(quote).join(';'))
+                      .join('\r\n') +
+                    '\r\n',
+                });
+              };
+              const keys = [
+                'dateFrom',
+                'dateTo',
+                'comparison',
+                'showroomIds',
+                'creatorIds',
+              ];
+              if (analyticsPath.endsWith('/payment-details'))
+                keys.push(
+                  'view',
+                  'direction',
+                  'bucket',
+                  'dueDate',
+                  'page',
+                  'pageSize',
+                );
+              if (csvExport && analyticsPath.endsWith('/team'))
+                keys.push('table', 'search', 'sort', 'direction');
+              if (csvExport && analyticsPath.endsWith('/composition'))
+                keys.push('table');
+              if (analyticsPath.endsWith('/buyers'))
+                keys.push('segment', 'type', 'search', 'page', 'pageSize');
+              if (analyticsPath.endsWith('/details'))
+                keys.push(
+                  'view',
+                  'kind',
+                  'page',
+                  'pageSize',
+                  'customerId',
+                  'serviceKind',
+                  'mattressSeries',
+                  'mattressDetails',
+                );
+              for (const key of searchParams.keys())
+                if (!keys.includes(key))
+                  api.unexpected.push(`Unexpected analytics parameter: ${key}`);
+              if (csvExport)
+                api.analyticsCsvQueries.push(`${path}?${csvQuery}`);
+              else if (analyticsPath.endsWith('/composition'))
+                api.analyticsCompositionQueries.push(searchParams.toString());
+              else if (analyticsPath.endsWith('/buyers'))
+                api.analyticsBuyerQueries.push(searchParams.toString());
+              else if (analyticsPath.endsWith('/payments'))
+                api.analyticsPaymentsQueries.push(searchParams.toString());
+              else if (analyticsPath.endsWith('/payment-details'))
+                api.analyticsPaymentDetailsQueries.push(
+                  searchParams.toString(),
+                );
+              else if (analyticsPath.endsWith('/team'))
+                api.analyticsTeamQueries.push(searchParams.toString());
+              else if (analyticsPath.endsWith('/details'))
+                api.analyticsDetailsQueries.push(searchParams.toString());
+              else api.analyticsQueries.push(searchParams.toString());
+              if (csvExport) {
+                searchParams.set('page', '1');
+                searchParams.set('pageSize', '10001');
+              }
+              const result = structuredClone(api.analytics);
+              const dateFrom = searchParams.get('dateFrom')!;
+              const dateTo = searchParams.get('dateTo')!;
+              const comparison = (searchParams.get('comparison') ??
+                'previous') as CompanyAnalyticsFoundation['scope']['comparison'];
+              const from = Date.parse(`${dateFrom}T00:00:00Z`);
+              const to = Date.parse(`${dateTo}T00:00:00Z`);
+              const iso = (value: number) =>
+                new Date(value).toISOString().slice(0, 10);
+              const previousYear = (value: string) => {
+                const d = new Date(`${value}T00:00:00Z`);
+                const day = d.getUTCDate();
+                d.setUTCFullYear(d.getUTCFullYear() - 1);
+                if (d.getUTCDate() !== day) d.setUTCDate(0);
+                return d.toISOString().slice(0, 10);
+              };
+              result.scope = {
+                period: { dateFrom, dateTo },
+                comparison,
+                comparisonPeriod:
+                  comparison === 'none'
+                    ? null
+                    : comparison === 'year'
+                      ? {
+                          dateFrom: previousYear(dateFrom),
+                          dateTo: previousYear(dateTo),
+                        }
+                      : {
+                          dateFrom: iso(from - (to - from) - 86400000),
+                          dateTo: iso(from - 86400000),
+                        },
+                showroomIds: searchParams.getAll('showroomIds'),
+                creatorIds: searchParams.getAll('creatorIds'),
+              };
+              if (
+                analyticsPath.endsWith('/composition') ||
+                analyticsPath.endsWith('/buyers')
+              )
+                return fulfillAnalytics({
+                  json: analyticsCompositionFixture(
+                    result,
+                    searchParams,
+                    analyticsPath.endsWith('/buyers')
+                      ? 'buyers'
+                      : 'composition',
+                    api.analyticsCompositionMode,
+                  ),
+                });
+              if (
+                analyticsPath.endsWith('/details') &&
+                (searchParams.has('kind') ||
+                  searchParams.has('customerId') ||
+                  searchParams.has('serviceKind') ||
+                  searchParams.has('mattressSeries') ||
+                  searchParams.has('mattressDetails') ||
+                  searchParams.get('view') === 'withoutCustomer')
+              )
+                return fulfillAnalytics({
+                  json: analyticsCompositionFixture(
+                    result,
+                    searchParams,
+                    'details',
+                    api.analyticsCompositionMode,
+                  ),
+                });
+              if (
+                analyticsPath.endsWith('/payments') ||
+                analyticsPath.endsWith('/payment-details')
+              )
+                return fulfillAnalytics({
+                  json: analyticsFinanceResponse(
+                    result,
+                    searchParams,
+                    analyticsPath.endsWith('/payment-details'),
+                    api.analyticsFinanceMode,
+                  ),
+                });
+              if (analyticsPath.endsWith('/team')) {
+                const cents = (value: string) => BigInt(value.replace('.', ''));
+                const money = (value: bigint) =>
+                  `${value / 100n}.${String(value % 100n).padStart(2, '0')}`;
+                const current = analyticsOrderRows();
+                const prior = analyticsOrderRows().slice(0, 54);
+                const priorWhole = prior.reduce(
+                  (n, r) => n + cents(r.amount),
+                  0n,
+                );
+                let allocated = 0n;
+                const previous = prior.map((r, i) => {
+                  const value =
+                    i === prior.length - 1
+                      ? 1448000000n - allocated
+                      : (cents(r.amount) * 1448000000n) / priorWhole;
+                  allocated += value;
+                  return {
+                    ...r,
+                    date: iso(Date.UTC(2026, 7, 31 + (i % 31))),
+                    amount: money(value),
+                  };
+                });
+                const selected = [...current, ...previous].filter(
+                  (r) =>
+                    (!result.scope.showroomIds.length ||
+                      result.scope.showroomIds.includes(
+                        r.showroomId ?? 'unassigned',
+                      )) &&
+                    (!result.scope.creatorIds.length ||
+                      result.scope.creatorIds.includes(r.creatorId)),
+                );
+                const inPeriod = (
+                  rows: typeof current,
+                  p: typeof result.scope.comparisonPeriod,
+                ) =>
+                  p
+                    ? rows.filter(
+                        (r) => r.date >= p.dateFrom && r.date <= p.dateTo,
+                      )
+                    : [];
+                const nowRows = inPeriod(selected, result.scope.period);
+                const previousRows = inPeriod(
+                  selected,
+                  result.scope.comparisonPeriod,
+                );
+                const metrics = (
+                  rows: typeof current,
+                ): CompanyTeam['summary'] => {
+                  const amount = rows.reduce((n, r) => n + cents(r.amount), 0n);
+                  return {
+                    orderCount: rows.length,
+                    salesAmount: money(amount),
+                    averageOrderAmount: rows.length
+                      ? money(
+                          (amount + BigInt(Math.floor(rows.length / 2))) /
+                            BigInt(rows.length),
+                        )
+                      : null,
+                  };
+                };
+                const groups = result.options.showrooms
+                  .filter(
+                    (r) =>
+                      !result.scope.showroomIds.length ||
+                      result.scope.showroomIds.includes(r.id),
+                  )
+                  .map((r) => ({
+                    id: r.id as string | null,
+                    name: r.name,
+                    isActive: r.isActive,
+                  }));
+                if ([...nowRows, ...previousRows].some((r) => !r.showroomId))
+                  groups.push({
+                    id: null,
+                    name: 'Без салона',
+                    isActive: false,
+                  });
+                const showrooms = groups
+                  .map((r) => ({
+                    ...r,
+                    metrics: metrics(
+                      nowRows.filter((v) => v.showroomId === r.id),
+                    ),
+                    comparison:
+                      comparison === 'none'
+                        ? null
+                        : metrics(
+                            previousRows.filter((v) => v.showroomId === r.id),
+                          ),
+                  }))
+                  .sort((a, b) =>
+                    Number(
+                      cents(b.metrics.salesAmount) -
+                        cents(a.metrics.salesAmount),
+                    ),
+                  );
+                const creators = result.options.creators
+                  .filter(
+                    (u) =>
+                      !result.scope.creatorIds.length ||
+                      result.scope.creatorIds.includes(u.id),
+                  )
+                  .map((u) => ({
+                    ...u,
+                    showroomCount: new Set(
+                      nowRows
+                        .filter((r) => r.creatorId === u.id && r.showroomId)
+                        .map((r) => r.showroomId),
+                    ).size,
+                    metrics: metrics(
+                      nowRows.filter((r) => r.creatorId === u.id),
+                    ),
+                    comparison:
+                      comparison === 'none'
+                        ? null
+                        : metrics(
+                            previousRows.filter((r) => r.creatorId === u.id),
+                          ),
+                  }))
+                  .sort((a, b) =>
+                    Number(
+                      cents(b.metrics.salesAmount) -
+                        cents(a.metrics.salesAmount),
+                    ),
+                  );
+                const daily = (
+                  rows: typeof current,
+                  p: typeof result.scope.comparisonPeriod,
+                ) =>
+                  p
+                    ? Array.from(
+                        {
+                          length:
+                            (Date.parse(p.dateTo) - Date.parse(p.dateFrom)) /
+                              86400000 +
+                            1,
+                        },
+                        (_, i) => {
+                          const date = iso(
+                            Date.parse(p.dateFrom) + i * 86400000,
+                          );
+                          return {
+                            date,
+                            ...metrics(rows.filter((r) => r.date === date)),
+                          };
+                        },
+                      )
+                    : [];
+                const team: CompanyTeam = {
+                  ...result,
+                  summary: metrics(nowRows),
+                  comparisonSummary:
+                    comparison === 'none' ? null : metrics(previousRows),
+                  showrooms,
+                  creators,
+                  daily: daily(nowRows, result.scope.period),
+                  comparisonDaily: daily(
+                    previousRows,
+                    result.scope.comparisonPeriod,
+                  ),
+                };
+                return fulfillAnalytics({ json: team });
+              }
+              if (analyticsPath.endsWith('/overview')) {
+                const overview = structuredClone(api.analyticsOverview);
+                if (comparison === 'none') {
+                  overview.comparisonSummary = null;
+                  overview.comparisonDaily = [];
+                }
+                if (result.coverage.orderCount === 0) {
+                  overview.summary = {
+                    orderCount: 0,
+                    salesAmount: '0.00',
+                    averageOrderAmount: null,
+                    receiptsAmount: '0.00',
+                    refundsAmount: '0.00',
+                    netReceiptsAmount: '0.00',
+                  };
+                  overview.comparisonSummary =
+                    comparison === 'none' ? null : { ...overview.summary };
+                  overview.mix = {
+                    furniture: '0.00',
+                    mattress: '0.00',
+                    services: '0.00',
+                  };
+                  overview.showrooms = [];
+                }
+                const dailyFrom = (
+                  start: string,
+                  end: string,
+                  rows: CompanyOverview['daily'],
+                ) => {
+                  const length =
+                    (Date.parse(end) - Date.parse(start)) / 86400000 + 1;
+                  return Array.from({ length }, (_, i) => ({
+                    date: iso(Date.parse(start) + i * 86400000),
+                    orderCount:
+                      result.coverage.orderCount === 0
+                        ? 0
+                        : (rows[i]?.orderCount ?? 0),
+                    salesAmount:
+                      result.coverage.orderCount === 0
+                        ? '0.00'
+                        : (rows[i]?.salesAmount ?? '0.00'),
+                  }));
+                };
+                overview.daily = dailyFrom(dateFrom, dateTo, overview.daily);
+                overview.comparisonDaily = result.scope.comparisonPeriod
+                  ? dailyFrom(
+                      result.scope.comparisonPeriod.dateFrom,
+                      result.scope.comparisonPeriod.dateTo,
+                      overview.comparisonDaily,
+                    )
+                  : [];
+                return fulfillAnalytics({ json: { ...result, ...overview } });
+              }
+              if (analyticsPath.endsWith('/details')) {
+                if (api.analyticsDetails)
+                  return fulfillAnalytics({ json: api.analyticsDetails });
+                const view = (searchParams.get('view') ??
+                  'orders') as CompanyDetails['view'];
+                const page = Number(searchParams.get('page') ?? 1);
+                const pageSize = Number(searchParams.get('pageSize') ?? 25);
+                let rows = analyticsOrderRows();
+                if (view === 'withoutShowroom')
+                  rows = rows.filter((row) => !row.showroomId);
+                else if (view === 'withoutCustomer') rows = rows.slice(0, 3);
+                else if (view === 'withoutSchedule') rows = rows.slice(0, 9);
+                else if (view === 'payments')
+                  rows = [
+                    {
+                      ...rows[0],
+                      amount: api.analyticsOverview.summary.receiptsAmount,
+                      direction: 'receipt',
+                    },
+                    {
+                      ...rows[1],
+                      amount: `-${api.analyticsOverview.summary.refundsAmount}`,
+                      direction: 'refund',
+                    },
+                  ] as typeof rows;
+                else if (['balance', 'overdue', 'upcoming'].includes(view)) {
+                  const total =
+                    view === 'balance' ? 27 : view === 'overdue' ? 8 : 12;
+                  const amount =
+                    view === 'balance'
+                      ? 7320000
+                      : view === 'overdue'
+                        ? 840000
+                        : 1920000;
+                  rows = rows.slice(0, total).map((row, i) => ({
+                    ...row,
+                    amount: (i === total - 1
+                      ? amount - Math.floor(amount / total) * (total - 1)
+                      : Math.floor(amount / total)
+                    ).toFixed(2),
+                    date:
+                      view === 'overdue'
+                        ? '2026-11-01'
+                        : view === 'upcoming'
+                          ? '2026-11-12'
+                          : row.date,
+                  }));
+                }
+                if (
+                  ![
+                    'balance',
+                    'overdue',
+                    'upcoming',
+                    'withoutSchedule',
+                  ].includes(view)
+                )
+                  rows = rows.filter(
+                    (row) =>
+                      view === 'payments' ||
+                      (row.date >= dateFrom && row.date <= dateTo),
+                  );
+                const showroomIds = searchParams.getAll('showroomIds');
+                const creatorIds = searchParams.getAll('creatorIds');
+                rows = rows.filter(
+                  (row) =>
+                    (!showroomIds.length ||
+                      showroomIds.includes(row.showroomId ?? 'unassigned')) &&
+                    (!creatorIds.length || creatorIds.includes(row.creatorId)),
+                );
+                rows.sort(
+                  (a, b) =>
+                    b.date.localeCompare(a.date) || b.id.localeCompare(a.id),
+                );
+                const kind = searchParams.get('kind') as
+                  keyof CompanyOverview['mix'] | null;
+                if (kind) {
+                  const cents = (value: string) =>
+                    BigInt(value.replace('.', ''));
+                  const whole = cents(
+                    api.analyticsOverview.summary.salesAmount,
+                  );
+                  const part = cents(api.analyticsOverview.mix[kind]);
+                  const target = whole
+                    ? (rows.reduce((sum, row) => sum + cents(row.amount), 0n) *
+                        part +
+                        whole / 2n) /
+                      whole
+                    : 0n;
+                  let allocated = 0n;
+                  rows = rows.map((row, index) => {
+                    const amount =
+                      index === rows.length - 1
+                        ? target - allocated
+                        : whole
+                          ? (cents(row.amount) * part + whole / 2n) / whole
+                          : 0n;
+                    allocated += amount;
+                    return {
+                      ...row,
+                      amount: `${amount / 100n}.${String(amount % 100n).padStart(2, '0')}`,
+                    };
+                  });
+                }
+                const data = rows
+                  .slice((page - 1) * pageSize, page * pageSize)
+                  .map((row) => ({
+                    id: row.id,
+                    orderId: row.orderId,
+                    number: row.number,
+                    date: row.date,
+                    showroomName: row.showroomName,
+                    creatorName: row.creatorName,
+                    amount: row.amount,
+                    direction: row.direction,
+                  }));
+                return fulfillAnalytics({
+                  json: {
+                    scope: result.scope,
+                    view,
+                    asOfDate: api.analyticsOverview.exposure.asOfDate,
+                    basis: [
+                      'balance',
+                      'overdue',
+                      'upcoming',
+                      'withoutSchedule',
+                    ].includes(view)
+                      ? 'current'
+                      : view === 'payments'
+                        ? 'paymentDate'
+                        : 'orderDate',
+                    page,
+                    pageSize,
+                    total: rows.length,
+                    totalAmount: rows
+                      .reduce((sum, row) => sum + Number(row.amount), 0)
+                      .toFixed(2),
+                    data,
+                  },
+                });
+              }
+              return fulfillAnalytics({ json: result });
+            }
             if (
               path === '/api/v1/blacklist/requests/summary' ||
               path === '/api/v1/blacklist/requests'
@@ -764,6 +1522,10 @@ export const test = base.extend<{ api: MockCrm }>({
               /^\/api\/v1\/contracts\/([^/]+)\/payments$/,
             );
             if (paymentMatch) {
+              if (paymentMatch[1].startsWith('analytics-finance-contract-'))
+                return route.fulfill({
+                  json: analyticsFinanceHistory(paymentMatch[1]),
+                });
               const data = api.payments.get(paymentMatch[1]) ?? [];
               const paidAmount = data
                 .reduce(

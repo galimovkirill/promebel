@@ -77,6 +77,11 @@ export function AppLayout() {
               </NavLink>
             )}
             {canAdminister(user?.role) && (
+              <NavLink className="nav-link" to="/analytics">
+                Аналитика
+              </NavLink>
+            )}
+            {canAdminister(user?.role) && (
               <Popover
                 content={
                   <nav

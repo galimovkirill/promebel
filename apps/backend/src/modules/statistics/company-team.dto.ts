@@ -1,0 +1,41 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { CompanyAnalyticsFoundationDto } from './company-statistics.dto';
+import { CompanyDailyDto } from './company-overview.dto';
+
+export class CompanyOrderMetricsDto {
+  @ApiProperty() orderCount!: number;
+  @ApiProperty() salesAmount!: string;
+  @ApiProperty({ type: String, nullable: true }) averageOrderAmount!:
+    string | null;
+}
+export class CompanyTeamShowroomDto {
+  @ApiProperty({ type: String, nullable: true }) id!: string | null;
+  @ApiProperty() name!: string;
+  @ApiProperty() isActive!: boolean;
+  @ApiProperty({ type: CompanyOrderMetricsDto })
+  metrics!: CompanyOrderMetricsDto;
+  @ApiProperty({ type: CompanyOrderMetricsDto, nullable: true })
+  comparison!: CompanyOrderMetricsDto | null;
+}
+export class CompanyTeamCreatorDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ enum: ['admin', 'designer'] }) role!: 'admin' | 'designer';
+  @ApiProperty() showroomCount!: number;
+  @ApiProperty({ type: CompanyOrderMetricsDto })
+  metrics!: CompanyOrderMetricsDto;
+  @ApiProperty({ type: CompanyOrderMetricsDto, nullable: true })
+  comparison!: CompanyOrderMetricsDto | null;
+}
+export class CompanyTeamDto extends CompanyAnalyticsFoundationDto {
+  @ApiProperty({ type: CompanyOrderMetricsDto })
+  summary!: CompanyOrderMetricsDto;
+  @ApiProperty({ type: CompanyOrderMetricsDto, nullable: true })
+  comparisonSummary!: CompanyOrderMetricsDto | null;
+  @ApiProperty({ type: [CompanyTeamShowroomDto] })
+  showrooms!: CompanyTeamShowroomDto[];
+  @ApiProperty({ type: [CompanyTeamCreatorDto] })
+  creators!: CompanyTeamCreatorDto[];
+  @ApiProperty({ type: [CompanyDailyDto] }) daily!: CompanyDailyDto[];
+  @ApiProperty({ type: [CompanyDailyDto] }) comparisonDaily!: CompanyDailyDto[];
+}

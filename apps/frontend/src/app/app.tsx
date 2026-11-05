@@ -57,6 +57,11 @@ const MyStatisticsPage = lazy(() =>
     default: module.MyStatisticsPage,
   })),
 );
+const AnalyticsPage = lazy(() =>
+  import('../features/analytics/analytics-page').then((module) => ({
+    default: module.AnalyticsPage,
+  })),
+);
 
 function Loading() {
   return (
@@ -119,6 +124,7 @@ function RefineApp() {
       dataProvider={dataProvider}
       notificationProvider={notifications}
       resources={[
+        { name: 'analytics', list: '/analytics', meta: { label: 'Аналитика' } },
         { name: 'orders', list: '/orders', meta: { label: 'Заказы' } },
         { name: 'customers', list: '/clients', meta: { label: 'Клиенты' } },
         {
@@ -156,6 +162,14 @@ function RefineApp() {
           <Route element={<ProtectedRoute />}>
             <Route index element={<HomeRedirect />} />
             <Route path="/orders" element={<OrdersPage />} />
+            <Route
+              path="/analytics"
+              element={
+                <AdminOnly>
+                  <AnalyticsPage />
+                </AdminOnly>
+              }
+            />
             <Route path="/clients" element={<ClientsPage />} />
             <Route
               path="/my-statistics"

@@ -2,6 +2,64 @@ import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { MyStatisticsQueryDto } from './statistics.dto';
+import type { CompanyStatisticsQueryDto } from './company-statistics.dto';
+import { companyStatisticsScope } from './company-statistics.scope';
+import { companyFoundationQuery } from './company-statistics.query';
+import type { FoundationRow } from './company-statistics.query';
+import type {
+  CompanyDetailRowDto,
+  CompanyDetailsQueryDto,
+  CompanyDetailsDto,
+} from './company-overview.dto';
+import {
+  companyDetailsQuery,
+  companyOverviewQuery,
+} from './company-overview.query';
+import {
+  analyticsMoney,
+  presentCompanyOverview,
+} from './company-overview.presenter';
+import type { OverviewRow } from './company-overview.presenter';
+
+import { companyTeamQuery } from './company-team.query';
+import { presentCompanyTeam } from './company-team.presenter';
+import type { TeamRow } from './company-team.presenter';
+
+import {
+  companyPaymentsQuery,
+  companyPaymentDetailsQuery,
+} from './company-payments.query';
+import { presentCompanyPayments } from './company-payments.presenter';
+import type { PaymentsRow } from './company-payments.presenter';
+import type {
+  CompanyPaymentDetailsQueryDto,
+  CompanyPaymentRowDto,
+} from './company-payments.dto';
+
+import {
+  companyCompositionQuery,
+  companyBuyersQuery,
+} from './company-composition.query';
+import { presentCompanyComposition } from './company-composition.presenter';
+import type { CompositionRow } from './company-composition.presenter';
+import type {
+  CompanyBuyersQueryDto,
+  CompanyBuyerRowDto,
+} from './company-composition.dto';
+import { analyticsOrderMetrics } from './company-overview.presenter';
+
+import type {
+  CompanyTeamExportQueryDto,
+  CompanyCompositionExportQueryDto,
+} from './company-export.dto';
+import {
+  COMPANY_EXPORT_MAX_ROWS,
+  detailsCsv,
+  paymentDetailsCsv,
+  buyersCsv,
+  teamCsv,
+  compositionCsv,
+} from './company-export';
 
 type StatisticsRow = {
   date: string;
@@ -57,6 +115,243 @@ function dateRange(input: MyStatisticsQueryDto) {
 @Injectable()
 export class StatisticsService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+
+  private validateCompanySelections(
+    scope: ReturnType<typeof companyStatisticsScope>,
+    row: Pick<FoundationRow, 'options'>,
+  ) {
+    if (
+      scope.creatorIds.some(
+        (id) => !row.options.creators.some((option) => option.id === id),
+      ) ||
+      scope.showroomIds.some(
+        (id) =>
+          id !== 'unassigned' &&
+          !row.options.showrooms.some((option) => option.id === id),
+      )
+    ) {
+      throw new BadRequestException(
+        'Выбранный салон или создатель недоступен. Сбросьте фильтры.',
+      );
+    }
+  }
+
+  // The public DTO caps pageSize at 100. Internal exports use a bounded single
+  // statement, overriding pagination so a CSV never combines different pages.
+  async exportCompanyDetails(input: CompanyDetailsQueryDto) {
+    return detailsCsv(
+      await this.companyDetails({
+        ...input,
+        page: 1,
+        pageSize: COMPANY_EXPORT_MAX_ROWS + 1,
+      }),
+      input,
+    );
+  }
+  async exportCompanyPaymentDetails(input: CompanyPaymentDetailsQueryDto) {
+    return paymentDetailsCsv(
+      await this.companyPaymentDetails({
+        ...input,
+        page: 1,
+        pageSize: COMPANY_EXPORT_MAX_ROWS + 1,
+      }),
+      input,
+    );
+  }
+  async exportCompanyBuyers(input: CompanyBuyersQueryDto) {
+    return buyersCsv(
+      await this.companyBuyers({
+        ...input,
+        page: 1,
+        pageSize: COMPANY_EXPORT_MAX_ROWS + 1,
+      }),
+      input,
+    );
+  }
+  async exportCompanyTeam(input: CompanyTeamExportQueryDto) {
+    if (input.table !== 'creators' && input.sort === 'showroomCount')
+      throw new BadRequestException(
+        'Сортировка по числу салонов доступна только для сотрудников.',
+      );
+    return teamCsv(await this.companyTeam(input), input);
+  }
+  async exportCompanyComposition(input: CompanyCompositionExportQueryDto) {
+    return compositionCsv(await this.companyComposition(input), input);
+  }
+
+  async companyComposition(input: CompanyStatisticsQueryDto) {
+    const now = new Date(),
+      scope = companyStatisticsScope(input, now);
+    const [row] = await this.prisma.$queryRaw<CompositionRow[]>(
+      companyCompositionQuery(scope),
+    );
+    this.validateCompanySelections(scope, row);
+    return presentCompanyComposition(row, scope, now);
+  }
+  async companyBuyers(input: CompanyBuyersQueryDto) {
+    const scope = companyStatisticsScope(input);
+    const [row] = await this.prisma.$queryRaw<
+      {
+        options: FoundationRow['options'];
+        data: CompanyBuyerRowDto[];
+        total: number;
+        totalAmount: string;
+      }[]
+    >(companyBuyersQuery(scope, input));
+    this.validateCompanySelections(scope, row);
+    return {
+      scope,
+      data: row.data.map((r) => ({ ...r, ...analyticsOrderMetrics(r) })),
+      total: row.total,
+      totalAmount: analyticsMoney(row.totalAmount),
+      page: input.page ?? 1,
+      pageSize: input.pageSize ?? 25,
+    };
+  }
+
+  async companyPayments(input: CompanyStatisticsQueryDto) {
+    const now = new Date();
+    const scope = companyStatisticsScope(input, now);
+    const today = companyStatisticsScope({}, now).period.dateTo;
+    const [row] = await this.prisma.$queryRaw<PaymentsRow[]>(
+      companyPaymentsQuery(scope, today),
+    );
+    this.validateCompanySelections(scope, row);
+    return presentCompanyPayments(row, scope, now);
+  }
+
+  async companyPaymentDetails(input: CompanyPaymentDetailsQueryDto) {
+    const now = new Date();
+    const scope = companyStatisticsScope(input, now);
+    const asOfDate = companyStatisticsScope({}, now).period.dateTo;
+    const view = input.view ?? 'ledger';
+    if (
+      (input.direction && view !== 'ledger') ||
+      (input.bucket && view !== 'overdue') ||
+      (input.dueDate && view !== 'upcoming')
+    ) {
+      throw new BadRequestException(
+        'Проверьте фильтры выбранного списка платежей.',
+      );
+    }
+    const [row] = await this.prisma.$queryRaw<
+      {
+        selectionValid: boolean;
+        data: CompanyPaymentRowDto[];
+        total: number;
+        totalAmount: string;
+      }[]
+    >(companyPaymentDetailsQuery(scope, input, asOfDate));
+    if (!row.selectionValid)
+      throw new BadRequestException(
+        'Выбранный салон или создатель недоступен. Сбросьте фильтры.',
+      );
+    return {
+      scope,
+      asOfDate,
+      view,
+      page: input.page ?? 1,
+      pageSize: input.pageSize ?? 25,
+      total: row.total,
+      totalAmount: analyticsMoney(row.totalAmount),
+      data: row.data.map((r) => ({
+        ...r,
+        amount: analyticsMoney(r.amount),
+        scheduledAmount:
+          r.scheduledAmount === null ? null : analyticsMoney(r.scheduledAmount),
+        paidAmount: r.paidAmount === null ? null : analyticsMoney(r.paidAmount),
+      })),
+    };
+  }
+
+  async companyTeam(input: CompanyStatisticsQueryDto) {
+    const now = new Date();
+    const scope = companyStatisticsScope(input, now);
+    const [row] = await this.prisma.$queryRaw<TeamRow[]>(
+      companyTeamQuery(scope),
+    );
+    this.validateCompanySelections(scope, row);
+    return presentCompanyTeam(row, scope, now);
+  }
+
+  async companyOverview(input: CompanyStatisticsQueryDto) {
+    const now = new Date();
+    const scope = companyStatisticsScope(input, now);
+    const today = companyStatisticsScope({}, now).period.dateTo;
+    const [row] = await this.prisma.$queryRaw<OverviewRow[]>(
+      companyOverviewQuery(scope, today),
+    );
+    this.validateCompanySelections(scope, row);
+    return presentCompanyOverview(row, scope, now);
+  }
+
+  async companyDetails(
+    input: CompanyDetailsQueryDto,
+  ): Promise<CompanyDetailsDto> {
+    const now = new Date();
+    const scope = companyStatisticsScope(input, now);
+    const asOfDate = companyStatisticsScope({}, now).period.dateTo;
+    const view = input.view ?? 'orders';
+    if (
+      (input.customerId && view !== 'orders') ||
+      (input.serviceKind && (view !== 'orders' || input.kind !== 'services')) ||
+      ((input.mattressSeries || input.mattressDetails) &&
+        (view !== 'orders' || input.kind !== 'mattress')) ||
+      (input.mattressSeries && input.mattressDetails)
+    ) {
+      throw new BadRequestException('Проверьте фильтры состава заказов.');
+    }
+    if (input.kind && view !== 'orders')
+      throw new BadRequestException(
+        'Вид договора доступен только для списка заказов.',
+      );
+    const [row] = await this.prisma.$queryRaw<
+      {
+        selectionValid: boolean;
+        data: CompanyDetailRowDto[];
+        total: number;
+        totalAmount: string;
+      }[]
+    >(companyDetailsQuery(scope, input, asOfDate));
+    if (!row.selectionValid)
+      throw new BadRequestException(
+        'Выбранный салон или создатель недоступен. Сбросьте фильтры.',
+      );
+    return {
+      total: row.total,
+      scope,
+      asOfDate,
+      view,
+      basis: ['balance', 'overdue', 'upcoming', 'withoutSchedule'].includes(
+        view,
+      )
+        ? 'current'
+        : view === 'payments'
+          ? 'paymentDate'
+          : 'orderDate',
+      page: input.page ?? 1,
+      pageSize: input.pageSize ?? 25,
+      totalAmount: analyticsMoney(row.totalAmount),
+      data: row.data.map((item) => ({
+        ...item,
+        amount: analyticsMoney(item.amount),
+      })),
+    };
+  }
+
+  async companyFoundation(input: CompanyStatisticsQueryDto) {
+    const scope = companyStatisticsScope(input);
+    const [row] = await this.prisma.$queryRaw<FoundationRow[]>(
+      companyFoundationQuery(scope),
+    );
+    this.validateCompanySelections(scope, row);
+    return {
+      generatedAt: new Date().toISOString(),
+      methodologyVersion: 'company-v1',
+      scope,
+      ...row,
+    };
+  }
 
   async mine(input: MyStatisticsQueryDto, userId: string) {
     const { dateFrom, dateTo, from, days } = dateRange(input);

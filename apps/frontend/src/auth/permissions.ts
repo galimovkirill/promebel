@@ -49,6 +49,7 @@ export function canAccess(
   }
   if (resource === 'my-statistics')
     return action === 'list' && role === 'designer';
+  if (resource === 'analytics') return action === 'list' && role === 'admin';
   return false;
 }
 

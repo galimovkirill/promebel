@@ -47,6 +47,10 @@ export type BlacklistEntryList = components['schemas']['BlacklistEntryListDto'];
 export type BlacklistOrderOptions =
   components['schemas']['BlacklistOrderOptionsDto'];
 export type MyStatistics = components['schemas']['MyStatisticsDto'];
+export type CompanyAnalyticsFoundation =
+  components['schemas']['CompanyAnalyticsFoundationDto'];
+export type CompanyOverview = components['schemas']['CompanyOverviewDto'];
+export type CompanyDetails = components['schemas']['CompanyDetailsDto'];
 export type CreateBlacklistEntry =
   components['schemas']['CreateBlacklistEntryDto'];
 export type UpdateBlacklistEntry =
@@ -63,3 +67,11 @@ export const ROLE_LABELS: Record<Role, string> = {
   admin: 'Администратор',
   designer: 'Дизайнер',
 };
+
+export type CompanyTeam = components['schemas']['CompanyTeamDto'];
+
+export type CompanyPayments = components['schemas']['CompanyPaymentsDto'];
+export type CompanyComposition = components['schemas']['CompanyCompositionDto'];
+export type CompanyBuyers = components['schemas']['CompanyBuyersDto'];
+export type CompanyPaymentDetails =
+  components['schemas']['CompanyPaymentDetailsDto'];

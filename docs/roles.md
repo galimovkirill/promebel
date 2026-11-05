@@ -39,6 +39,7 @@
 | Прямое добавление записей чёрного списка       | Нет      | Да            |
 | Изменение и удаление записей чёрного списка    | Нет      | Да            |
 | Просмотр раздела «Моя статистика»              | Да       | Нет           |
+| Просмотр аналитики компании                    | Нет      | Да            |
 
 Права проверяются и в интерфейсе, и в API. Дизайнер регистрирует только принятый
 им платёж; администратор выбирает принявшего оплату администратора или дизайнера.
@@ -46,6 +47,19 @@
 Раздел [«Моя статистика»](my-statistics.md) и его API доступны только дизайнеру.
 Статистика всегда строится по идентификатору текущей сессии; выбрать другого
 сотрудника через запрос нельзя.
+
+Раздел [«Аналитика»](analytics.md) `/analytics` и
+`GET /api/v1/statistics/company/foundation`,
+`GET /api/v1/statistics/company/overview`,
+`GET /api/v1/statistics/company/team`,
+`GET /api/v1/statistics/company/payments`,
+`GET /api/v1/statistics/company/composition`,
+`GET /api/v1/statistics/company/buyers`,
+`GET /api/v1/statistics/company/payment-details` и
+`GET /api/v1/statistics/company/details` доступны только администратору.
+CSV-выгрузки `details.csv`, `payment-details.csv`, `buyers.csv`, `team.csv` и
+`composition.csv` в том же разделе API также независимо требуют роль `admin`.
+Ограничение применяется независимо в навигации, маршруте и API.
 
 Страница [настроек фабрики](settings.md) `/app-settings` и изменение данных
 через `PATCH /api/v1/factory-settings` доступны только администраторам.
