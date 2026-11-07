@@ -1,11 +1,10 @@
-import { selectOrderAssignments } from './order-form';
+import { selectOrderAssignments, fillOrderDeliveryRange } from './order-form';
 import { test, expect, fixtureCustomer, fixtureOrder } from './fixtures';
 import type { Locator } from '@playwright/test';
 import type { ContractPayment, Role } from '../../apps/frontend/src/api/types';
 import { ROLE_LABELS } from '../../apps/frontend/src/api/types';
 
-const selectOrderTab = (dialog: Locator) =>
-  dialog.getByRole('tab', { name: 'Заказ', exact: true }).click();
+const selectOrderTab = (dialog: Locator) => fillOrderDeliveryRange(dialog);
 
 const activePrepayment = (
   contractId: string,
@@ -1966,6 +1965,7 @@ for (const role of ['admin', 'designer'] satisfies Role[]) {
       'Стоимость',
       'Оплачено',
       'К оплате',
+      'Дата доставки',
       'Дизайнер',
       'Телефон клиента',
       'Действия',

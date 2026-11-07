@@ -54,6 +54,8 @@ export const dataProvider: DataProvider = {
           hasInstallment: 'hasInstallment',
           orderDateFrom: 'orderDateFrom',
           orderDateTo: 'orderDateTo',
+          deliveryDateFrom: 'deliveryDateFrom',
+          deliveryDateTo: 'deliveryDateTo',
           installmentPaymentDateFrom: 'installmentPaymentDateFrom',
           installmentPaymentDateTo: 'installmentPaymentDateTo',
         }[filter.field];

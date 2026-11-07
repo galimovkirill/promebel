@@ -16,6 +16,7 @@ type OrderFilterForm = {
   createdById?: string;
   hasInstallment?: 'true' | 'false';
   orderDate?: [Dayjs, Dayjs];
+  deliveryDate?: [Dayjs, Dayjs];
   installmentPaymentDate?: [Dayjs, Dayjs];
 };
 
@@ -27,6 +28,8 @@ function filterValue(filters: CrudFilter[], field: string) {
 }
 
 function formValues(filters: CrudFilter[]): OrderFilterForm {
+  const deliveryDateFrom = filterValue(filters, 'deliveryDateFrom');
+  const deliveryDateTo = filterValue(filters, 'deliveryDateTo');
   const orderDateFrom = filterValue(filters, 'orderDateFrom');
   const orderDateTo = filterValue(filters, 'orderDateTo');
   const installmentPaymentDateFrom = filterValue(
@@ -44,6 +47,10 @@ function formValues(filters: CrudFilter[]): OrderFilterForm {
     createdById: filterValue(filters, 'createdById'),
     hasInstallment: filterValue(filters, 'hasInstallment') as
       'true' | 'false' | undefined,
+    deliveryDate:
+      deliveryDateFrom && deliveryDateTo
+        ? [dayjs(deliveryDateFrom), dayjs(deliveryDateTo)]
+        : undefined,
     orderDate:
       orderDateFrom && orderDateTo
         ? [dayjs(orderDateFrom), dayjs(orderDateTo)]
@@ -67,6 +74,7 @@ function activeFilterCount(filters: CrudFilter[]) {
       'createdById',
       'hasInstallment',
     ].filter((field) => fields.has(field)).length +
+    (fields.has('deliveryDateFrom') || fields.has('deliveryDateTo') ? 1 : 0) +
     (fields.has('orderDateFrom') || fields.has('orderDateTo') ? 1 : 0) +
     (fields.has('installmentPaymentDateFrom') ||
     fields.has('installmentPaymentDateTo')
@@ -126,6 +134,18 @@ export function OrdersFilters({
         operator: 'eq',
         value: values.hasInstallment,
       });
+    if (values.deliveryDate) {
+      next.push({
+        field: 'deliveryDateFrom',
+        operator: 'gte',
+        value: values.deliveryDate[0].format('YYYY-MM-DD'),
+      });
+      next.push({
+        field: 'deliveryDateTo',
+        operator: 'lte',
+        value: values.deliveryDate[1].format('YYYY-MM-DD'),
+      });
+    }
     if (values.orderDate) {
       next.push({
         field: 'orderDateFrom',
@@ -161,6 +181,7 @@ export function OrdersFilters({
       createdById: undefined,
       hasInstallment: undefined,
       orderDate: undefined,
+      deliveryDate: undefined,
       installmentPaymentDate: undefined,
     });
     onChange([]);
@@ -260,7 +281,37 @@ export function OrdersFilters({
             />
           </Form.Item>
           <Form.Item
-            className="installment-payment-date-filter"
+            label={
+              <span className="filter-label-with-tooltip">
+                Дата доставки
+                <Tooltip
+                  trigger={['hover', 'focus']}
+                  title="Показывает заказы, диапазон доставки которых пересекается с выбранным периодом, включая граничные даты."
+                >
+                  <button
+                    type="button"
+                    className="filter-label-tooltip-icon"
+                    aria-label="Описание фильтра даты доставки"
+                  >
+                    i
+                  </button>
+                </Tooltip>
+              </span>
+            }
+            name="deliveryDate"
+          >
+            <DatePicker.RangePicker
+              allowClear={{
+                clearIcon: (
+                  <span aria-label="Очистить фильтр даты доставки">×</span>
+                ),
+              }}
+              format="DD.MM.YYYY"
+              placeholder={['От', 'До']}
+              aria-label="Диапазон дат доставки"
+            />
+          </Form.Item>
+          <Form.Item
             label={
               <span className="filter-label-with-tooltip">
                 Дата предстоящего платежа

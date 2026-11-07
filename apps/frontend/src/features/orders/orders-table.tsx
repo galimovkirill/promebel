@@ -465,6 +465,24 @@ export const OrdersTable = memo(function OrdersTable({
           )}
         />
         <Table.Column<Order>
+          title={
+            <Tooltip title="Предполагаемая дата доставки">
+              <span>Дата доставки</span>
+            </Tooltip>
+          }
+          key="deliveryDateRange"
+          width={220}
+          render={(_, order) => (
+            <span className="order-delivery-range">
+              <span>{formatOrderDate(order.deliveryDateFrom)}</span>
+              <span>
+                {' — '}
+                {formatOrderDate(order.deliveryDateTo)}
+              </span>
+            </span>
+          )}
+        />
+        <Table.Column<Order>
           title="Дизайнер"
           dataIndex={['createdBy', 'name']}
           width={160}

@@ -220,3 +220,23 @@ POST без новых полей получает текущую московс
 ## Проверка
 
 `make verify` проверяет интерфейс без БД: все пять ролей, отсутствие удалённых полей, создание/редактирование, цены и суммы, уникальность, рассрочку, компактные действия, ошибки и заказчиков на desktop/mobile с языком браузера `en-US`. Проверки API и миграций во временных базах требуют явного согласования пользователя до запуска соответствующей команды Make. См. [workflow](workflow.md).
+
+Delivery date range (`deliveryDateFrom`, `deliveryDateTo`) belongs to the order.
+Both endpoints are required on creation and serialized as `YYYY-MM-DD` calendar
+dates without a timezone. The end may equal the start but cannot precede it.
+PATCH omission preserves the stored endpoint; NULL is rejected. The order tab
+places the required «Дата доставки» range beside «Стоимость доставки» in a
+two-column desktop grid, stacking on mobile. The table shows the formatted
+range after «К оплате». Existing orders receive order date +30 to +37 calendar
+days through migration `202611070001_order_delivery_range`; these are provisional
+backfill values, not a calculated delivery commitment. Existing generated
+contract documents are unchanged.
+
+The delivery-date filter accepts optional `deliveryDateFrom` and `deliveryDateTo`
+query parameters (`YYYY-MM-DD`). It matches inclusive overlap: the order's end
+must be on/after the filter start, and its start must be on/before the filter
+end. Either API boundary may be omitted; a reversed or invalid range is rejected.
+The Russian «Дата доставки» range control combines with other filters, counts
+as one active filter, and resets together with them. Filtering uses the existing
+columns in both standard and unpaid-installment queries; no schema, index or
+data changes are needed.

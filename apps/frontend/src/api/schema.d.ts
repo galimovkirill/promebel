@@ -1043,6 +1043,10 @@ export interface components {
             liftingCost: string;
             /** Format: date */
             orderDate: string;
+            /** Format: date */
+            deliveryDateFrom: string;
+            /** Format: date */
+            deliveryDateTo: string;
             productionDays: number;
             customer: components["schemas"]["CustomerDto"];
             showroom: components["schemas"]["OrderShowroomDto"];
@@ -1124,6 +1128,10 @@ export interface components {
              * @description Order date, defaults to the current calendar date in Europe/Moscow.
              */
             orderDate?: string;
+            /** Format: date */
+            deliveryDateFrom: string;
+            /** Format: date */
+            deliveryDateTo: string;
             /**
              * @description Production period in working days.
              * @default 25
@@ -1179,6 +1187,10 @@ export interface components {
             installmentPeriod?: number | null;
             /** @default [] */
             mattresses: components["schemas"]["MattressInputDto"][];
+            /** Format: date */
+            deliveryDateFrom?: string;
+            /** Format: date */
+            deliveryDateTo?: string;
             /** Format: uuid */
             customerId?: string;
             /** Format: uuid */
@@ -2218,6 +2230,10 @@ export interface operations {
                 hasInstallment?: boolean;
                 orderDateFrom?: string;
                 orderDateTo?: string;
+                /** @description Inclusive delivery-window overlap boundary. */
+                deliveryDateFrom?: string;
+                /** @description Inclusive delivery-window overlap boundary. */
+                deliveryDateTo?: string;
                 installmentPaymentDateFrom?: string;
                 installmentPaymentDateTo?: string;
             };

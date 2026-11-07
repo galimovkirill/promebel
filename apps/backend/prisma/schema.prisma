@@ -128,6 +128,8 @@ model Order {
   createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz
   updatedAt      DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   orderDate      DateTime          @default(dbgenerated("((CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Moscow'::text))::date")) @map("order_date") @db.Date
+  deliveryDateFrom DateTime @map("delivery_date_from") @db.Date
+  deliveryDateTo DateTime @map("delivery_date_to") @db.Date
   productionDays Int               @default(25) @map("production_days")
   createdById    BigInt            @map("created_by_id")
   createdBy      User              @relation("OrderCreator", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "orders_created_by_id_foreign")

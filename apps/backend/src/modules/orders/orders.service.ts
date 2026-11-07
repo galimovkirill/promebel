@@ -251,6 +251,16 @@ function installmentPaymentOrderConditions(query: ListOrdersDto) {
       Prisma.sql`order_row.order_date <= ${query.orderDateTo}::date`,
     );
   }
+  if (query.deliveryDateFrom) {
+    conditions.push(
+      Prisma.sql`order_row.delivery_date_to >= ${query.deliveryDateFrom}::date`,
+    );
+  }
+  if (query.deliveryDateTo) {
+    conditions.push(
+      Prisma.sql`order_row.delivery_date_from <= ${query.deliveryDateTo}::date`,
+    );
+  }
   conditions.push(Prisma.sql`
     EXISTS (
       SELECT 1
@@ -308,6 +318,15 @@ export class OrdersService {
       );
     }
     if (
+      query.deliveryDateFrom &&
+      query.deliveryDateTo &&
+      query.deliveryDateFrom > query.deliveryDateTo
+    ) {
+      throw new BadRequestException(
+        'Дата начала фильтра доставки не может быть позже даты окончания.',
+      );
+    }
+    if (
       query.installmentPaymentDateFrom &&
       query.installmentPaymentDateTo &&
       query.installmentPaymentDateFrom > query.installmentPaymentDateTo
@@ -346,6 +365,20 @@ export class OrdersService {
       ...(query.customerId ? { customerId: query.customerId } : {}),
       ...(query.showroomId ? { showroomId: query.showroomId } : {}),
       ...(query.createdById ? { createdById: BigInt(query.createdById) } : {}),
+      ...(query.deliveryDateFrom
+        ? {
+            deliveryDateTo: {
+              gte: new Date(`${query.deliveryDateFrom}T00:00:00.000Z`),
+            },
+          }
+        : {}),
+      ...(query.deliveryDateTo
+        ? {
+            deliveryDateFrom: {
+              lte: new Date(`${query.deliveryDateTo}T00:00:00.000Z`),
+            },
+          }
+        : {}),
       ...(query.orderDateFrom || query.orderDateTo
         ? {
             orderDate: {
@@ -1077,6 +1110,8 @@ export class OrdersService {
                 customerId: true,
                 showroomId: true,
                 orderDate: true,
+                deliveryDateFrom: true,
+                deliveryDateTo: true,
                 productionDays: true,
                 address: true,
                 contracts: {
@@ -1284,6 +1319,21 @@ export class OrdersService {
         const orderDate = input.orderDate
           ? new Date(`${input.orderDate}T00:00:00.000Z`)
           : (existing?.orderDate ?? currentMoscowDate());
+        const deliveryDateFrom = input.deliveryDateFrom
+          ? new Date(`${input.deliveryDateFrom}T00:00:00.000Z`)
+          : existing?.deliveryDateFrom;
+        const deliveryDateTo = input.deliveryDateTo
+          ? new Date(`${input.deliveryDateTo}T00:00:00.000Z`)
+          : existing?.deliveryDateTo;
+        if (
+          !deliveryDateFrom ||
+          !deliveryDateTo ||
+          deliveryDateTo < deliveryDateFrom
+        ) {
+          throw new BadRequestException(
+            'Укажите корректный диапазон даты доставки: «До» не раньше «От».',
+          );
+        }
         const productionDays =
           input.productionDays ?? existing?.productionDays ?? 25;
         const address =
@@ -1297,6 +1347,8 @@ export class OrdersService {
           customerId,
           showroomId,
           orderDate,
+          deliveryDateFrom,
+          deliveryDateTo,
           productionDays,
         };
         let orderId = id;

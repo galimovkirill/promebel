@@ -1,3 +1,4 @@
+import { fillOrderDeliveryRange } from './order-form';
 import {
   test,
   expect,
@@ -27,7 +28,7 @@ test('customer lookup, nested creation, validation and draft preservation', asyn
       exact: true,
     })
     .click();
-  await order.getByRole('tab', { name: 'Заказ', exact: true }).click();
+  await fillOrderDeliveryRange(order);
   await order.getByLabel('Номер договора', { exact: true }).fill('НШ2901');
   await order.getByLabel('Стоимость изделия', { exact: true }).fill('50000');
   await order.getByLabel('Стоимость доставки', { exact: true }).fill('500');

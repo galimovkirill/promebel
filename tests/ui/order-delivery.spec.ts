@@ -151,3 +151,220 @@ test('order delivery editing loads, clears, and preserves details when customer 
     elevator: null,
   });
 });
+
+test('order delivery date range is required, saved and loaded in the table and editor', async ({
+  page,
+  api,
+}, info) => {
+  api.allowMutations = true;
+  await page.goto('/orders');
+  await expect(
+    page.getByRole('columnheader', { name: 'Дата доставки', exact: true }),
+  ).toBeVisible();
+  const headers = await page.getByRole('columnheader').allTextContents();
+  expect(headers.indexOf('Дата доставки')).toBe(
+    headers.indexOf('К оплате') + 1,
+  );
+  await expect(
+    page.getByRole('cell', { name: '08.11.2026 — 15.11.2026', exact: true }),
+  ).toBeVisible();
+  const deliveryHeader = page.getByRole('columnheader', {
+    name: 'Дата доставки',
+    exact: true,
+  });
+  await deliveryHeader.evaluate((element) => {
+    const scroller = element.closest('.ant-table-content')!;
+    scroller.scrollLeft = (element as HTMLElement).offsetLeft - 40;
+  });
+  await page.locator('.table-card').screenshot({
+    path: info.outputPath('orders-delivery-range-table.png'),
+    animations: 'disabled',
+  });
+  await page
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Создать заказ',
+    exact: true,
+  });
+  await selectOrderAssignments(page, dialog);
+  await dialog.getByRole('tab', { name: 'Заказ', exact: true }).click();
+  await dialog.getByLabel('Номер договора', { exact: true }).fill('ДАТЫ-1');
+  for (const label of [
+    'Стоимость изделия',
+    'Стоимость доставки',
+    'Стоимость сборки',
+  ]) {
+    await dialog.getByLabel(label, { exact: true }).fill('0');
+  }
+  await dialog.locator('.ant-picker-range .ant-picker-clear').click();
+  await dialog
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  await expect(
+    dialog.getByText('Укажите диапазон даты доставки.', { exact: true }),
+  ).toBeVisible();
+  expect(api.mutations).toEqual([]);
+  await dialog.getByPlaceholder('От', { exact: true }).fill('29.02.2028');
+  await dialog.getByPlaceholder('До', { exact: true }).fill('03.03.2028');
+  await dialog.getByPlaceholder('До', { exact: true }).press('Enter');
+  const formHelp = dialog.getByRole('button', {
+    name: 'Подсказка о дате доставки',
+    exact: true,
+  });
+  const hint = page.getByRole('tooltip').filter({
+    hasText: 'Введите предполагаемую дату доставки',
+  });
+  await dialog.getByPlaceholder('От', { exact: true }).focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(formHelp).toBeFocused();
+  await expect(hint).toHaveText('Введите предполагаемую дату доставки');
+  const hintId = await hint.getAttribute('id');
+  if (!hintId) throw new Error('У подсказки даты доставки отсутствует id.');
+  await expect(formHelp).toHaveAttribute('aria-describedby', hintId);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
+  await expect(dialog).toBeVisible();
+  expect(api.mutations).toEqual([]);
+  await expect(dialog.getByPlaceholder('От', { exact: true })).toHaveValue(
+    '29.02.2028',
+  );
+  await expect(dialog.getByPlaceholder('До', { exact: true })).toHaveValue(
+    '03.03.2028',
+  );
+  await page.screenshot({
+    path: info.outputPath('order-delivery-hint-keyboard.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+  await dialog.getByPlaceholder('От', { exact: true }).focus();
+  await expect(hint).toBeHidden();
+  await formHelp.hover();
+  await expect(hint).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(hint).toBeHidden();
+  const formHelpAlignment = await formHelp.evaluate((element) => {
+    const control = element
+      .closest('.ant-form-item')!
+      .querySelector('.ant-form-item-control')!
+      .getBoundingClientRect();
+    const icon = element.getBoundingClientRect();
+    return Math.abs(control.right - icon.right);
+  });
+  expect(formHelpAlignment).toBeLessThanOrEqual(2);
+  await dialog.screenshot({
+    path: info.outputPath('order-delivery-range.png'),
+    animations: 'disabled',
+  });
+  await dialog
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  await expect(dialog).not.toBeVisible();
+  expect(api.mutations[0].body).toMatchObject({
+    deliveryDateFrom: '2028-02-29',
+    deliveryDateTo: '2028-03-03',
+  });
+  expect(api.mutations[0].body).not.toHaveProperty('deliveryDateRange');
+  await expect(
+    page.getByRole('cell', { name: '29.02.2028 — 03.03.2028', exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Редактировать заказ ДАТЫ-1', exact: true })
+    .click();
+  const edit = page.getByRole('dialog', {
+    name: 'Редактировать заказ',
+    exact: true,
+  });
+  await edit.getByRole('tab', { name: 'Заказ', exact: true }).click();
+  await expect(edit.getByPlaceholder('От', { exact: true })).toHaveValue(
+    '29.02.2028',
+  );
+  await expect(edit.getByPlaceholder('До', { exact: true })).toHaveValue(
+    '03.03.2028',
+  );
+});
+
+test('delivery date filter includes overlapping boundaries, survives reload and resets', async ({
+  page,
+  api,
+}, info) => {
+  api.orders = [
+    {
+      ...structuredClone(fixtureOrder),
+      number: 'ДОСТАВКА-А',
+      contractNumber: 'ДОСТАВКА-А',
+    },
+    {
+      ...structuredClone(fixtureOrder),
+      id: 'delivery-b',
+      number: 'ДОСТАВКА-Б',
+      contractNumber: 'ДОСТАВКА-Б',
+      deliveryDateFrom: '2026-11-15',
+      deliveryDateTo: '2026-11-20',
+    },
+    {
+      ...structuredClone(fixtureOrder),
+      id: 'delivery-c',
+      number: 'ДОСТАВКА-В',
+      contractNumber: 'ДОСТАВКА-В',
+      deliveryDateFrom: '2026-11-16',
+      deliveryDateTo: '2026-11-25',
+    },
+    {
+      ...structuredClone(fixtureOrder),
+      id: 'delivery-d',
+      number: 'ДОСТАВКА-Г',
+      contractNumber: 'ДОСТАВКА-Г',
+      deliveryDateFrom: '2026-11-01',
+      deliveryDateTo: '2026-11-14',
+    },
+  ];
+  await page.goto('/orders');
+  const filters = page.getByRole('region', { name: 'Фильтры' });
+  const dates = filters.getByLabel('Диапазон дат доставки');
+  await dates.first().fill('15.11.2026');
+  await dates.last().fill('15.11.2026');
+  await dates.last().press('Enter');
+  await filters.getByRole('button', { name: /Применить$/ }).click();
+  await expect(page.getByText('Заказов: 2', { exact: true })).toBeVisible();
+  await expect(filters.getByText('Выбрано: 1', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('cell', { name: 'ДОСТАВКА-А/Р', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('cell', { name: 'ДОСТАВКА-Б/Р', exact: true }),
+  ).toBeVisible();
+  expect(api.orderQueries.at(-1)).toContain('deliveryDateFrom=2026-11-15');
+  expect(api.orderQueries.at(-1)).toContain('deliveryDateTo=2026-11-15');
+  await page.reload();
+  await expect(dates.first()).toHaveValue('15.11.2026');
+  await expect(dates.last()).toHaveValue('15.11.2026');
+  await expect(page.getByText('Заказов: 2', { exact: true })).toBeVisible();
+  await filters.getByLabel('Базовый номер договора').fill('ДОСТАВКА-А');
+  await filters.getByRole('button', { name: /Применить$/ }).click();
+  await expect(page.getByText('Заказов: 1', { exact: true })).toBeVisible();
+  await expect(filters.getByText('Выбрано: 2', { exact: true })).toBeVisible();
+  for (const name of [
+    'Описание фильтра даты доставки',
+    'Описание фильтра даты предстоящего платежа',
+  ]) {
+    const alignment = await filters.getByLabel(name).evaluate((element) => {
+      const control = element
+        .closest('.ant-form-item')!
+        .querySelector('.ant-form-item-control')!
+        .getBoundingClientRect();
+      const icon = element.getBoundingClientRect();
+      return Math.abs(control.right - icon.right);
+    });
+    expect(alignment).toBeLessThanOrEqual(2);
+  }
+  await filters.screenshot({
+    path: info.outputPath('delivery-date-filter.png'),
+    animations: 'disabled',
+  });
+  await filters.getByRole('button', { name: 'Сбросить', exact: true }).click();
+  await expect(dates.first()).toHaveValue('');
+  await expect(dates.last()).toHaveValue('');
+  await expect(page.getByText('Заказов: 4', { exact: true })).toBeVisible();
+  expect(api.orderQueries.at(-1)).not.toContain('deliveryDate');
+});

@@ -28,7 +28,17 @@ Its Prisma ledger contained all 32 committed migrations through
 | `202610290001_installment_payment_schedule`         | Pending         | Adds first-payment dates, immutable schedule rows and auditable receipt/refund allocations. Existing installment plans remain unchanged and await explicit schedule generation.                                            |
 | `202611040001_remove_employee_roles`                | Pending         | Converts retired employee roles to `designer`, preserves users and historical references, and restricts roles to `admin`/`designer`. Must be applied on each target database.                                              |
 | `202611040002_blacklist_requests`                   | Pending         | Adds a separate approval queue, audit links and constraints; preserves all active blacklist entries without backfill.                                                                                                      |
-| `202611060001_required_order_assignments`           | Pending         | Makes customer and showroom links mandatory; fills only missing links with clearly named fallback records and retains existing order aggregates and files.                                                                 |
+| `202611060001_required_order_assignments`           | 7 November 2026 | Makes customer and showroom links mandatory; fills only missing links with clearly named fallback records and retains existing order aggregates and files.                                                                 |
+
+On 7 November 2026, the working Docker database `promebel` was backed up to
+`backups/promebel-20261107-130302.dump`, then `make db ACTION=deploy` applied
+`202611070001_order_delivery_range` together with the previously pending
+`202611060001_required_order_assignments`. All 64 orders received provisional
+delivery dates from order date +30 to +37 days; no invalid ranges or missing
+assignments remained, and no fallback customer/showroom records were created.
+Disposable `make verify SCOPE=db` passed migration/schema agreement, historical
+preservation and range-constraint tests. `make verify SCOPE=api` passed 56 API
+checks and two populated demo-reset/read-verification runs.
 
 Other committed migrations add customer email, lifting and prepayment settings,
 installment limits and calculations, UUID hardening, the order/contract

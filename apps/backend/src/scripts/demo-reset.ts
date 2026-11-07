@@ -352,6 +352,10 @@ async function resetDemoData(email: string, password: string) {
             floor: index % 12,
             elevator: ['none', 'passenger', 'freight'][index % 3],
             orderDate,
+            deliveryDateFrom: new Date(orderDate.getTime() + 30 * 86400000),
+            deliveryDateTo: new Date(
+              orderDate.getTime() + (30 + (index % 8)) * 86400000,
+            ),
             productionDays: 15 + (index % 31),
             createdAt,
             updatedAt: createdAt,

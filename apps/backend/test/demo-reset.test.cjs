@@ -76,6 +76,13 @@ test('reset demo data supports both roles and representative application reads',
       assert.ok(orders.body.data.length);
       assert.ok(
         orders.body.data.every(
+          (order) =>
+            /^\d{4}-\d{2}-\d{2}$/.test(order.deliveryDateFrom) &&
+            order.deliveryDateTo >= order.deliveryDateFrom,
+        ),
+      );
+      assert.ok(
+        orders.body.data.every(
           (order) => order.customer?.id && order.showroom?.id,
         ),
       );

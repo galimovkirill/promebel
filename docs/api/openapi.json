@@ -775,6 +775,26 @@
             }
           },
           {
+            "name": "deliveryDateFrom",
+            "required": false,
+            "in": "query",
+            "description": "Inclusive delivery-window overlap boundary.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "deliveryDateTo",
+            "required": false,
+            "in": "query",
+            "description": "Inclusive delivery-window overlap boundary.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
             "name": "installmentPaymentDateFrom",
             "required": false,
             "in": "query",
@@ -4787,6 +4807,14 @@
             "type": "string",
             "format": "date"
           },
+          "deliveryDateFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "deliveryDateTo": {
+            "type": "string",
+            "format": "date"
+          },
           "productionDays": {
             "type": "number",
             "minimum": 1,
@@ -4883,6 +4911,8 @@
           "elevator",
           "liftingCost",
           "orderDate",
+          "deliveryDateFrom",
+          "deliveryDateTo",
           "productionDays",
           "customer",
           "showroom",
@@ -5100,6 +5130,14 @@
             "format": "date",
             "description": "Order date, defaults to the current calendar date in Europe/Moscow."
           },
+          "deliveryDateFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "deliveryDateTo": {
+            "type": "string",
+            "format": "date"
+          },
           "productionDays": {
             "type": "number",
             "default": 25,
@@ -5164,6 +5202,8 @@
           }
         },
         "required": [
+          "deliveryDateFrom",
+          "deliveryDateTo",
           "customerId",
           "showroomId",
           "contractNumber",
@@ -5243,6 +5283,14 @@
             "items": {
               "$ref": "#/components/schemas/MattressInputDto"
             }
+          },
+          "deliveryDateFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "deliveryDateTo": {
+            "type": "string",
+            "format": "date"
           },
           "customerId": {
             "type": "string",

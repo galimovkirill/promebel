@@ -371,9 +371,12 @@ a {
 .order-form-full {
   grid-column: 1 / -1;
 }
+.order-delivery-range {
+  white-space: nowrap;
+}
 .order-cost-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 .order-payment-grid {
@@ -578,6 +581,7 @@ a {
   font-style: normal;
   line-height: 1;
   cursor: help;
+  flex-shrink: 0;
 }
 .filter-label-tooltip-icon:focus-visible {
   outline: 2px solid #174f46;
@@ -591,8 +595,15 @@ a {
   gap: 4px;
   white-space: nowrap;
 }
-.installment-payment-date-filter .ant-form-item-label > label {
+.ant-form-item-label > label {
   width: 100%;
+}
+.ant-form-item-vertical .ant-form-item-label > label::after {
+  display: none;
+}
+.ant-form-item .ant-form-item-label > label .ant-form-item-tooltip {
+  margin-inline-start: auto;
+  flex-shrink: 0;
 }
 .installment-payment-date-tooltip p {
   margin: 0;
@@ -715,6 +726,10 @@ a {
   }
 }
 @media (max-width: 720px) {
+  .order-delivery-range {
+    display: inline-flex;
+    flex-direction: column;
+  }
   .statistics-period {
     align-items: stretch;
     flex-direction: column;

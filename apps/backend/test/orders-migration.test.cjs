@@ -1276,3 +1276,54 @@ test('required order assignments backfill missing links and enforce NOT NULL', a
     await pool.end();
   }
 });
+
+test('delivery date migration backfills historical orders and enforces valid ranges', async () => {
+  const pool = new Pool({ connectionString: testUrl });
+  const client = await pool.connect();
+  const schema = `delivery_range_${randomBytes(6).toString('hex')}`;
+  try {
+    await client.query(`CREATE SCHEMA ${schema}`);
+    await client.query(`SET search_path TO ${schema}`);
+    await client.query(
+      'CREATE TABLE orders (id TEXT PRIMARY KEY, order_date DATE NOT NULL, address TEXT)',
+    );
+    await client.query(
+      "INSERT INTO orders VALUES ('historical', '2024-02-01', 'Сохранённый адрес')",
+    );
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202611070001_order_delivery_range/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    const {
+      rows: [order],
+    } = await client.query(
+      'SELECT id, address, delivery_date_from::text, delivery_date_to::text FROM orders',
+    );
+    assert.deepEqual(order, {
+      id: 'historical',
+      address: 'Сохранённый адрес',
+      delivery_date_from: '2024-03-02',
+      delivery_date_to: '2024-03-09',
+    });
+    await assert.rejects(
+      client.query("UPDATE orders SET delivery_date_to='2024-03-01'"),
+      (error) => error.code === '23514',
+    );
+    await assert.rejects(
+      client.query('UPDATE orders SET delivery_date_from=NULL'),
+      (error) => error.code === '23502',
+    );
+    await client.query('UPDATE orders SET delivery_date_to=delivery_date_from');
+  } finally {
+    await client.query('ROLLBACK');
+    await client.query('SET search_path TO public');
+    await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+    client.release();
+    await pool.end();
+  }
+});

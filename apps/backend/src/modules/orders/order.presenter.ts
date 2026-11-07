@@ -225,6 +225,8 @@ export function publicOrder(order: StoredOrder) {
     assemblyCost: assemblyCost.toFixed(2),
     liftingCost: liftingCost.toFixed(2),
     orderDate: order.orderDate.toISOString().slice(0, 10),
+    deliveryDateFrom: order.deliveryDateFrom.toISOString().slice(0, 10),
+    deliveryDateTo: order.deliveryDateTo.toISOString().slice(0, 10),
     productionDays: order.productionDays,
     servicesCost: deliveryCost.plus(assemblyCost).toFixed(2),
     hasInstallment: furniture?.paymentScheme === 'installment',

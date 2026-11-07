@@ -92,6 +92,8 @@ test('showroom reads are authenticated and management is admin-only', async () =
         contractNumber: `Салон-${suffix}`,
         productCost: '100000.00',
         prepayment: '100000.00',
+        deliveryDateFrom: '2026-11-08',
+        deliveryDateTo: '2026-11-15',
         deliveryCost: '1000.00',
         assemblyCost: '5000.00',
       })
@@ -126,6 +128,8 @@ test('showroom reads are authenticated and management is admin-only', async () =
         contractNumber: `Архив-${suffix}`,
         productCost: '100000.00',
         prepayment: '100000.00',
+        deliveryDateFrom: '2026-11-08',
+        deliveryDateTo: '2026-11-15',
         deliveryCost: '1000.00',
         assemblyCost: '5000.00',
       })
@@ -134,6 +138,8 @@ test('showroom reads are authenticated and management is admin-only', async () =
       contractNumber: order.body.number,
       productCost: '100000.00',
       prepayment: '100000.00',
+      deliveryDateFrom: '2026-11-08',
+      deliveryDateTo: '2026-11-15',
       deliveryCost: '1000.00',
       assemblyCost: '5000.00',
       version: 0,

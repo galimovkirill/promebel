@@ -135,6 +135,20 @@ export class CreateOrderDto {
   @IsDateString({ strict: true })
   orderDate?: string;
 
+  @ApiProperty({ type: String, format: 'date' })
+  @IsDefined()
+  @IsString()
+  @Matches(/^(?!0000)\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  deliveryDateFrom!: string;
+
+  @ApiProperty({ type: String, format: 'date' })
+  @IsDefined()
+  @IsString()
+  @Matches(/^(?!0000)\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  deliveryDateTo!: string;
+
   @ApiProperty({
     type: Number,
     required: false,
@@ -289,6 +303,28 @@ export class ListOrdersDto extends PickType(ListUsersDto, [
   @IsDateString({ strict: true })
   orderDateTo?: string;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    format: 'date',
+    description: 'Inclusive delivery-window overlap boundary.',
+  })
+  @IsOptional()
+  @Matches(/^(?!0000)\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  deliveryDateFrom?: string;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    format: 'date',
+    description: 'Inclusive delivery-window overlap boundary.',
+  })
+  @IsOptional()
+  @Matches(/^(?!0000)\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  deliveryDateTo?: string;
+
   @ApiProperty({ type: String, required: false, format: 'date' })
   @IsOptional()
   @Matches(/^(?!0000)\d{4}-\d{2}-\d{2}$/)
@@ -331,11 +367,27 @@ export class OrderFilterOptionsDto {
 }
 
 export class UpdateOrderDto extends OmitType(CreateOrderDto, [
+  'deliveryDateFrom',
+  'deliveryDateTo',
   'liftingCost',
   'productionDays',
   'customerId',
   'showroomId',
 ] as const) {
+  @ApiProperty({ type: String, format: 'date', required: false })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsString()
+  @Matches(/^(?!0000)\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  deliveryDateFrom?: string;
+
+  @ApiProperty({ type: String, format: 'date', required: false })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsString()
+  @Matches(/^(?!0000)\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  deliveryDateTo?: string;
+
   @ApiProperty({ type: String, format: 'uuid', required: false })
   @Transform(trim)
   @ValidateIf((_, value) => value !== undefined)
@@ -398,6 +450,8 @@ export class OrderDto {
   elevator!: (typeof ELEVATOR_TYPES)[number] | null;
   @ApiProperty({ type: String }) liftingCost!: string;
   @ApiProperty({ type: String, format: 'date' }) orderDate!: string;
+  @ApiProperty({ type: String, format: 'date' }) deliveryDateFrom!: string;
+  @ApiProperty({ type: String, format: 'date' }) deliveryDateTo!: string;
   @ApiProperty({ type: Number, minimum: 1, maximum: 365 })
   productionDays!: number;
   @ApiProperty({ type: CustomerDto })

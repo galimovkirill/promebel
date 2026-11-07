@@ -110,6 +110,8 @@ test('administrators manage blacklist entries and blocked customers cannot creat
         contractNumber: `ЧС-${suffix}-1`,
         productCost: '100000.00',
         prepayment: '100000.00',
+        deliveryDateFrom: '2026-11-08',
+        deliveryDateTo: '2026-11-15',
         deliveryCost: '1000.00',
         assemblyCost: '5000.00',
       })
@@ -149,6 +151,8 @@ test('administrators manage blacklist entries and blocked customers cannot creat
         contractNumber: `ЧС-${suffix}-blocked-link`,
         productCost: '100000.00',
         prepayment: '100000.00',
+        deliveryDateFrom: '2026-11-08',
+        deliveryDateTo: '2026-11-15',
         deliveryCost: '1000.00',
         assemblyCost: '5000.00',
       })
@@ -168,6 +172,8 @@ test('administrators manage blacklist entries and blocked customers cannot creat
         hasFurniture: true,
         productCost: firstOrder.body.productCost,
         prepayment: firstOrder.body.prepayment,
+        deliveryDateFrom: '2026-11-08',
+        deliveryDateTo: '2026-11-15',
         deliveryCost: firstOrder.body.deliveryCost,
         assemblyCost: firstOrder.body.assemblyCost,
         liftingCost: firstOrder.body.liftingCost,
@@ -184,6 +190,8 @@ test('administrators manage blacklist entries and blocked customers cannot creat
         contractNumber: `ЧС-${suffix}-other-customer`,
         productCost: '100000.00',
         prepayment: '100000.00',
+        deliveryDateFrom: '2026-11-08',
+        deliveryDateTo: '2026-11-15',
         deliveryCost: '1000.00',
         assemblyCost: '5000.00',
       })
@@ -198,6 +206,8 @@ test('administrators manage blacklist entries and blocked customers cannot creat
         hasFurniture: true,
         productCost: otherCustomerOrder.body.productCost,
         prepayment: otherCustomerOrder.body.prepayment,
+        deliveryDateFrom: '2026-11-08',
+        deliveryDateTo: '2026-11-15',
         deliveryCost: otherCustomerOrder.body.deliveryCost,
         assemblyCost: otherCustomerOrder.body.assemblyCost,
         liftingCost: otherCustomerOrder.body.liftingCost,
@@ -250,6 +260,8 @@ test('administrators manage blacklist entries and blocked customers cannot creat
         contractNumber: `ЧС-${suffix}-blocked-phone`,
         productCost: '100000.00',
         prepayment: '100000.00',
+        deliveryDateFrom: '2026-11-08',
+        deliveryDateTo: '2026-11-15',
         deliveryCost: '1000.00',
         assemblyCost: '5000.00',
       })
@@ -305,6 +317,8 @@ test('administrators manage blacklist entries and blocked customers cannot creat
         contractNumber: `ЧС-${suffix}-unblocked`,
         productCost: '100000.00',
         prepayment: '100000.00',
+        deliveryDateFrom: '2026-11-08',
+        deliveryDateTo: '2026-11-15',
         deliveryCost: '1000.00',
         assemblyCost: '5000.00',
       })
@@ -413,6 +427,8 @@ test('employees submit requests; admin approval alone activates blacklist entrie
         contractNumber: `ЗАЯВКА-${suffix}-${randomBytes(3).toString('hex')}`,
         productCost: '100000.00',
         prepayment: '100000.00',
+        deliveryDateFrom: '2026-11-08',
+        deliveryDateTo: '2026-11-15',
         deliveryCost: '1000.00',
         assemblyCost: '5000.00',
       }).expect(expected);
@@ -496,6 +512,8 @@ test('employees submit requests; admin approval alone activates blacklist entrie
       contractNumber: `ЗАЯВКА-${suffix}-phone`,
       productCost: '100000.00',
       prepayment: '100000.00',
+      deliveryDateFrom: '2026-11-08',
+      deliveryDateTo: '2026-11-15',
       deliveryCost: '1000.00',
       assemblyCost: '5000.00',
     }).expect(409);

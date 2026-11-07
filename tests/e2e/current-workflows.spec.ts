@@ -146,6 +146,8 @@ test('current order workflow and both supported employee roles', async ({
     productionDays: 25,
     productCost: '125000.50',
     prepayment: '62500.25',
+    deliveryDateFrom: '2026-11-08',
+    deliveryDateTo: '2026-11-15',
     deliveryCost: '1250.99',
     assemblyCost: '5000.25',
     liftingCost: '1250.00',

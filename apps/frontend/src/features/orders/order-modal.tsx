@@ -15,6 +15,7 @@ import {
   Select,
   Space,
   Tabs,
+  Tooltip,
   Typography,
 } from 'antd';
 import dayjs from 'dayjs';
@@ -45,8 +46,12 @@ import {
   rubleFormatter,
 } from './money';
 
-type OrderForm = Omit<CreateOrder, 'orderDate'> & {
+type OrderForm = Omit<
+  CreateOrder,
+  'orderDate' | 'deliveryDateFrom' | 'deliveryDateTo'
+> & {
   orderDate: Dayjs;
+  deliveryDateRange: [Dayjs, Dayjs];
   installmentSum?: string | null;
   installmentMonthlyPayment?: string | null;
 };
@@ -303,6 +308,10 @@ export function OrderModal({
       assemblyCost: editing.assemblyCost,
       liftingCost: editing.liftingCost,
       orderDate: dayjs(editing.orderDate),
+      deliveryDateRange: [
+        dayjs(editing.deliveryDateFrom),
+        dayjs(editing.deliveryDateTo),
+      ],
       productionDays: editing.productionDays,
       address: editing.address,
       floor: editing.floor,
@@ -340,8 +349,11 @@ export function OrderModal({
       return;
     }
     setError(undefined);
+    const { deliveryDateRange, ...fields } = values;
     const normalized = {
-      ...values,
+      ...fields,
+      deliveryDateFrom: deliveryDateRange[0].format('YYYY-MM-DD'),
+      deliveryDateTo: deliveryDateRange[1].format('YYYY-MM-DD'),
       address: values.address?.trim() || null,
       floor: values.floor ?? null,
       elevator: values.elevator ?? null,
@@ -783,6 +795,68 @@ export function OrderModal({
                       rules={moneyRules('стоимость доставки')}
                     >
                       <MoneyInput />
+                    </Form.Item>
+                    <Form.Item
+                      name="deliveryDateRange"
+                      label={
+                        <span className="filter-label-with-tooltip">
+                          Дата доставки
+                          <Tooltip
+                            trigger={['hover', 'focus']}
+                            title="Введите предполагаемую дату доставки"
+                          >
+                            <button
+                              type="button"
+                              className="filter-label-tooltip-icon"
+                              aria-label="Подсказка о дате доставки"
+                            >
+                              i
+                            </button>
+                          </Tooltip>
+                        </span>
+                      }
+                      rules={[
+                        {
+                          required: true,
+                          message: 'Укажите диапазон даты доставки.',
+                        },
+                      ]}
+                    >
+                      <DatePicker.RangePicker
+                        aria-label="Дата доставки"
+                        allowClear={{
+                          clearIcon: (
+                            <span aria-label="Очистить дату доставки">×</span>
+                          ),
+                        }}
+                        suffixIcon={
+                          <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <rect x="3" y="5" width="18" height="16" rx="2" />
+                            <path d="M7 3v4m10-4v4M3 10h18" />
+                          </svg>
+                        }
+                        separator={<span aria-hidden="true">→</span>}
+                        placeholder={['От', 'До']}
+                        format="DD.MM.YYYY"
+                        style={{ width: '100%' }}
+                        prevIcon={<span aria-label="Предыдущий месяц">‹</span>}
+                        nextIcon={<span aria-label="Следующий месяц">›</span>}
+                        superPrevIcon={
+                          <span aria-label="Предыдущий год">«</span>
+                        }
+                        superNextIcon={
+                          <span aria-label="Следующий год">»</span>
+                        }
+                      />
                     </Form.Item>
                     <Form.Item
                       name="assemblyCost"

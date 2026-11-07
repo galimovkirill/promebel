@@ -57,6 +57,14 @@ table lock; apply it during a coordinated backend restart, before serving the
 updated non-null response contract. Demo reset already assigns both links to
 every order, including service-only orders; its deletion order is unchanged.
 
+Migration `202611070001_order_delivery_range` adds required DATE columns
+`orders.delivery_date_from` and `orders.delivery_date_to` and checks that the
+end is not earlier than the start. Existing orders receive provisional dates
+from order date +30 to +37 calendar days; other data is retained. The migration
+updates all orders and takes a table lock, so coordinate application rollout.
+No defaults are installed: new orders must supply both dates. Demo reset seeds
+valid same-day and multi-day ranges; deletion order is unchanged.
+
 ## Standalone creation alternative
 
 Миграция `202610100003_order_date_lifting_customer_passport` добавляет дату оформления заказа (`DATE`, значение по умолчанию — текущая дата по Москве), отдельный подъём (`NUMERIC(12,2)`, 0 для старых заказов) и необязательные паспортные поля клиента (`VARCHAR(32)`/`VARCHAR(255)`, NULL у прежних клиентов). Историческая дата оформления берётся из `created_at` по Москве. См. [журнал миграций](../history/migrations.md).

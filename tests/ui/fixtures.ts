@@ -92,6 +92,8 @@ export const fixtureOrder: Order = {
   createdAt: '2026-10-09T00:00:00.000Z',
   updatedAt: '2026-10-09T00:00:00.000Z',
   orderDate: '2026-10-09',
+  deliveryDateFrom: '2026-11-08',
+  deliveryDateTo: '2026-11-15',
   productionDays: 25,
   liftingCost: '0.00',
   totalCost: '131251.74',
@@ -1470,6 +1472,8 @@ export const test = base.extend<{ api: MockCrm }>({
               const showroomId = searchParams.get('showroomId');
               const createdById = searchParams.get('createdById');
               const hasInstallment = searchParams.get('hasInstallment');
+              const deliveryDateFrom = searchParams.get('deliveryDateFrom');
+              const deliveryDateTo = searchParams.get('deliveryDateTo');
               const orderDateFrom = searchParams.get('orderDateFrom');
               const orderDateTo = searchParams.get('orderDateTo');
               const installmentPaymentDateFrom = searchParams.get(
@@ -1504,6 +1508,10 @@ export const test = base.extend<{ api: MockCrm }>({
                   (!createdById || order.createdBy.id === createdById) &&
                   (hasInstallment === null ||
                     order.hasInstallment === (hasInstallment === 'true')) &&
+                  (!deliveryDateFrom ||
+                    order.deliveryDateTo >= deliveryDateFrom) &&
+                  (!deliveryDateTo ||
+                    order.deliveryDateFrom <= deliveryDateTo) &&
                   (!orderDateFrom || order.orderDate >= orderDateFrom) &&
                   (!orderDateTo || order.orderDate <= orderDateTo) &&
                   matchesInstallmentPaymentDate

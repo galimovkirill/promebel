@@ -88,6 +88,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
     contractNumber: `Договор-${suffix}`,
     productCost: '125000.50',
     prepayment: '62500.25',
+    deliveryDateFrom: '2026-11-08',
+    deliveryDateTo: '2026-11-15',
     deliveryCost: '1250.99',
     assemblyCost: '5000.25',
   };
@@ -226,6 +228,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
             contractNumber: `${input.contractNumber}-${role}`,
             productCost: '0',
             prepayment: '0',
+            deliveryDateFrom: '2026-11-08',
+            deliveryDateTo: '2026-11-15',
             deliveryCost: '0',
             assemblyCost: '0',
           }).expect(201);
@@ -600,6 +604,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
           hasFurniture: false,
           productCost: undefined,
           prepayment: undefined,
+          deliveryDateFrom: '2026-11-08',
+          deliveryDateTo: '2026-11-15',
           deliveryCost: '0',
           assemblyCost: '0',
           mattresses: [
@@ -628,6 +634,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
       async () => {
         const historical = await prisma.order.create({
           data: {
+            deliveryDateFrom: new Date('2026-11-08T00:00:00Z'),
+            deliveryDateTo: new Date('2026-11-15T00:00:00Z'),
             id: randomUUID(),
             createdById: users.admin.id,
             showroomId: assignments.showroomId,
@@ -721,6 +729,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
         await update('admin', created.body.id, {
           ...input,
           contractNumber: created.body.number,
+          deliveryDateFrom: '2026-11-08',
+          deliveryDateTo: '2026-11-15',
           deliveryCost: '0',
           assemblyCost: '0',
           mattresses: [
@@ -920,6 +930,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
           await create('admin', { ...input, ...changes }).expect(400);
         await create('admin', {
           productCost: '0',
+          deliveryDateFrom: '2026-11-08',
+          deliveryDateTo: '2026-11-15',
           deliveryCost: '0',
           assemblyCost: '0',
         }).expect(400);
@@ -1041,6 +1053,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
           );
           const historical = await prisma.order.create({
             data: {
+              deliveryDateFrom: new Date('2026-11-08T00:00:00Z'),
+              deliveryDateTo: new Date('2026-11-15T00:00:00Z'),
               id: randomUUID(),
               createdById: users.admin.id,
               showroomId: assignments.showroomId,
@@ -1063,6 +1077,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
             contractNumber: historical.contracts[0].number,
             productCost: '100',
             prepayment: '0',
+            deliveryDateFrom: '2026-11-08',
+            deliveryDateTo: '2026-11-15',
             deliveryCost: '1',
             assemblyCost: '0',
             hasInstallment: false,
@@ -1072,6 +1088,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
             contractNumber: historical.contracts[0].number,
             productCost: '100',
             prepayment: '1',
+            deliveryDateFrom: '2026-11-08',
+            deliveryDateTo: '2026-11-15',
             deliveryCost: '1',
             assemblyCost: '0',
             hasInstallment: false,
@@ -1284,6 +1302,26 @@ test('employees manage orders; only administrators may delete', async (t) => {
             (order) => order.id === response.body.id,
           ),
         );
+        for (const [date, matches] of [
+          ['2026-11-15', true],
+          ['2026-11-16', false],
+        ]) {
+          const deliveryAndPayment = await agents.designer
+            .get('/api/v1/orders')
+            .query({
+              number: response.body.contractNumber,
+              installmentPaymentDateFrom: '2028-03-31',
+              installmentPaymentDateTo: '2028-03-31',
+              deliveryDateFrom: date,
+              deliveryDateTo: date,
+            })
+            .expect(200);
+          assert.equal(deliveryAndPayment.body.total, matches ? 1 : 0);
+          assert.deepEqual(
+            deliveryAndPayment.body.data.map((order) => order.id),
+            matches ? [response.body.id] : [],
+          );
+        }
         const partiallyPaidPaymentDate = await agents.designer
           .get('/api/v1/orders?pageSize=100')
           .query({
@@ -1398,6 +1436,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
       async () => {
         const legacy = await prisma.order.create({
           data: {
+            deliveryDateFrom: new Date('2026-11-08T00:00:00Z'),
+            deliveryDateTo: new Date('2026-11-15T00:00:00Z'),
             id: randomUUID(),
             orderDate: new Date('2026-01-31T00:00:00.000Z'),
             createdById: users.admin.id,
@@ -1510,6 +1550,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
       async () => {
         const legacy = await prisma.order.create({
           data: {
+            deliveryDateFrom: new Date('2026-11-08T00:00:00Z'),
+            deliveryDateTo: new Date('2026-11-15T00:00:00Z'),
             id: randomUUID(),
             orderDate: new Date('2026-01-31T00:00:00.000Z'),
             createdById: users.admin.id,
@@ -1604,6 +1646,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
             contractNumber: `Правка-${suffix}-${index}`,
             hasInstallment: index === 0,
             installmentPeriod: index === 0 ? 2 : null,
+            deliveryDateFrom: '2026-11-08',
+            deliveryDateTo: '2026-11-15',
             deliveryCost: '0.10',
             assemblyCost: '0.20',
             version: current.version,
@@ -1719,6 +1763,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
         try {
           const legacy = await prisma.order.create({
             data: {
+              deliveryDateFrom: new Date('2026-11-08T00:00:00Z'),
+              deliveryDateTo: new Date('2026-11-15T00:00:00Z'),
               id: randomUUID(),
               createdById: users.admin.id,
               showroomId: assignments.showroomId,
@@ -2161,6 +2207,107 @@ test('employees manage orders; only administrators may delete', async (t) => {
             .patch(`/api/v1/customers/${customer.body.id}`)
             .set('X-CSRF-Token', agents.designer.token)
             .send({ ...basic, version: 1, ...details })
+            .expect(400);
+        }
+      },
+    );
+    await t.test(
+      'delivery range is required, date-only, ordered and preserved on PATCH',
+      async () => {
+        for (const invalid of [
+          { deliveryDateFrom: undefined },
+          { deliveryDateTo: undefined },
+          { deliveryDateFrom: null },
+          { deliveryDateTo: '2026-02-30' },
+          { deliveryDateFrom: '2026-11-08T00:00:00Z' },
+          { deliveryDateFrom: '2026-11-16' },
+        ]) {
+          await create('designer', { ...input, ...invalid }).expect(400);
+        }
+        const created = await create('designer', {
+          ...input,
+          contractNumber: `Диапазон-${suffix}`,
+          deliveryDateFrom: '2028-02-29',
+          deliveryDateTo: '2028-02-29',
+        }).expect(201);
+        ids.push(created.body.id);
+        assert.equal(created.body.deliveryDateFrom, '2028-02-29');
+        assert.equal(created.body.deliveryDateTo, '2028-02-29');
+        const stored = await prisma.order.findUniqueOrThrow({
+          where: { id: created.body.id },
+        });
+        assert.equal(
+          stored.deliveryDateFrom.toISOString(),
+          '2028-02-29T00:00:00.000Z',
+        );
+        const withoutRange = { ...input };
+        delete withoutRange.deliveryDateFrom;
+        delete withoutRange.deliveryDateTo;
+        const preserved = await update('designer', created.body.id, {
+          ...withoutRange,
+          contractNumber: created.body.contractNumber,
+          version: 0,
+        }).expect(200);
+        assert.equal(preserved.body.deliveryDateFrom, '2028-02-29');
+        assert.equal(preserved.body.deliveryDateTo, '2028-02-29');
+        await update('designer', created.body.id, {
+          ...withoutRange,
+          contractNumber: created.body.contractNumber,
+          version: 1,
+          deliveryDateTo: '2028-02-28',
+        }).expect(400);
+        const edited = await update('admin', created.body.id, {
+          ...withoutRange,
+          contractNumber: created.body.contractNumber,
+          version: 1,
+          deliveryDateTo: '2028-03-03',
+        }).expect(200);
+        assert.equal(edited.body.deliveryDateFrom, '2028-02-29');
+        assert.equal(edited.body.deliveryDateTo, '2028-03-03');
+        for (const [range, matches] of [
+          [
+            { deliveryDateFrom: '2028-03-03', deliveryDateTo: '2028-03-03' },
+            true,
+          ],
+          [
+            { deliveryDateFrom: '2028-02-29', deliveryDateTo: '2028-02-29' },
+            true,
+          ],
+          [
+            { deliveryDateFrom: '2028-03-01', deliveryDateTo: '2028-03-02' },
+            true,
+          ],
+          [
+            { deliveryDateFrom: '2028-02-01', deliveryDateTo: '2028-03-20' },
+            true,
+          ],
+          [{ deliveryDateFrom: '2028-03-04' }, false],
+          [{ deliveryDateTo: '2028-02-28' }, false],
+          [{ deliveryDateTo: '2028-02-29' }, true],
+          [{ deliveryDateFrom: '2028-03-03' }, true],
+        ]) {
+          const filtered = await agents.designer
+            .get('/api/v1/orders')
+            .query({
+              number: created.body.contractNumber,
+              ...range,
+              pageSize: 1,
+            })
+            .expect(200);
+          assert.equal(filtered.body.total, matches ? 1 : 0);
+          assert.deepEqual(
+            filtered.body.data.map((order) => order.id),
+            matches ? [created.body.id] : [],
+          );
+        }
+        for (const invalid of [
+          { deliveryDateFrom: '2028-03-04', deliveryDateTo: '2028-03-03' },
+          { deliveryDateFrom: '2028-02-30' },
+          { deliveryDateTo: '2028-03-03T00:00:00Z' },
+        ]) {
+          await agents.designer
+            .get('/api/v1/orders')
+            .query(invalid)
             .expect(400);
         }
       },
