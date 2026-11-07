@@ -148,29 +148,16 @@ export class CreateOrderDto {
   @Max(365)
   productionDays = 25;
 
-  @ApiProperty({
-    type: String,
-    required: false,
-    nullable: true,
-    maxLength: 255,
-  })
+  @ApiProperty({ type: String, format: 'uuid' })
   @Transform(trim)
-  @IsOptional()
-  @IsString()
+  @IsDefined()
   @IsUUID('4')
-  @MinLength(1)
-  @MaxLength(255)
-  customerId?: string | null;
+  customerId!: string;
 
-  @ApiProperty({
-    type: String,
-    format: 'uuid',
-    required: false,
-    nullable: true,
-  })
-  @IsOptional()
+  @ApiProperty({ type: String, format: 'uuid' })
+  @IsDefined()
   @IsUUID('4')
-  showroomId?: string | null;
+  showroomId!: string;
 
   @ApiProperty({ type: String, maxLength: 255 })
   @Transform(trim)
@@ -346,7 +333,20 @@ export class OrderFilterOptionsDto {
 export class UpdateOrderDto extends OmitType(CreateOrderDto, [
   'liftingCost',
   'productionDays',
+  'customerId',
+  'showroomId',
 ] as const) {
+  @ApiProperty({ type: String, format: 'uuid', required: false })
+  @Transform(trim)
+  @ValidateIf((_, value) => value !== undefined)
+  @IsUUID('4')
+  customerId?: string;
+
+  @ApiProperty({ type: String, format: 'uuid', required: false })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsUUID('4')
+  showroomId?: string;
+
   @ApiProperty({
     type: String,
     required: false,
@@ -400,10 +400,10 @@ export class OrderDto {
   @ApiProperty({ type: String, format: 'date' }) orderDate!: string;
   @ApiProperty({ type: Number, minimum: 1, maximum: 365 })
   productionDays!: number;
-  @ApiProperty({ type: CustomerDto, nullable: true })
-  customer!: CustomerDto | null;
-  @ApiProperty({ type: OrderShowroomDto, nullable: true })
-  showroom!: OrderShowroomDto | null;
+  @ApiProperty({ type: CustomerDto })
+  customer!: CustomerDto;
+  @ApiProperty({ type: OrderShowroomDto })
+  showroom!: OrderShowroomDto;
   @ApiProperty({ type: OrderCreatorDto }) createdBy!: OrderCreatorDto;
   @ApiProperty({ type: String }) id!: string;
   @ApiProperty({

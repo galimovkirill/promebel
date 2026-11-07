@@ -1,3 +1,4 @@
+import { selectOrderAssignments } from './order-form';
 import { test, expect, fixtureCustomer, fixtureOrder } from './fixtures';
 import type { Locator } from '@playwright/test';
 import type { ContractPayment, Role } from '../../apps/frontend/src/api/types';
@@ -22,6 +23,98 @@ const activePrepayment = (
   recordedById: fixtureOrder.createdBy.id,
   recordedBy: fixtureOrder.createdBy,
   createdAt: '2026-10-10T10:30:00.000Z',
+});
+
+test('orders require showroom and customer selections on creation and editing', async ({
+  page,
+  api,
+}, info) => {
+  api.allowMutations = true;
+  await page.goto('/orders');
+  await page
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  const create = page.getByRole('dialog', {
+    name: 'Создать заказ',
+    exact: true,
+  });
+  await selectOrderTab(create);
+  await create
+    .getByRole('checkbox', { name: 'Добавить договор на изделие', exact: true })
+    .uncheck();
+  await create
+    .getByLabel('Номер договора', { exact: true })
+    .fill('ОБЯЗАТЕЛЬНЫЕ-1');
+  await create.getByLabel('Стоимость доставки', { exact: true }).fill('0');
+  await create.getByLabel('Стоимость сборки', { exact: true }).fill('0');
+  await create.getByLabel('Стоимость подъёма', { exact: true }).fill('0');
+  await create
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  await expect(
+    create.getByRole('tab', { name: 'Клиент', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await expect(
+    create.getByText('Выберите салон', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    create
+      .locator('#customerId_help')
+      .getByText('Выберите покупателя', { exact: true }),
+  ).toBeVisible();
+  for (const label of ['Салон', 'Покупатель']) {
+    await expect(
+      create.getByRole('combobox', { name: label, exact: true }),
+    ).toHaveAttribute('aria-required', 'true');
+    await expect(
+      create.getByRole('combobox', { name: label, exact: true }),
+    ).toHaveAttribute('aria-invalid', 'true');
+  }
+  expect(api.mutations).toEqual([]);
+  await create.screenshot({
+    path: info.outputPath('required-order-selections.png'),
+    animations: 'disabled',
+  });
+  await selectOrderAssignments(page, create);
+  await create
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  await expect(create).not.toBeVisible();
+  expect(api.mutations[0].body).toMatchObject({
+    customerId: fixtureCustomer.id,
+    showroomId: fixtureOrder.showroom.id,
+  });
+  await page
+    .getByRole('button', {
+      name: 'Редактировать заказ ОБЯЗАТЕЛЬНЫЕ-1',
+      exact: true,
+    })
+    .click();
+  const edit = page.getByRole('dialog', {
+    name: 'Редактировать заказ',
+    exact: true,
+  });
+  for (const [clear, message] of [
+    ['Очистить салон', 'Выберите салон'],
+    ['Снять выбор покупателя', 'Выберите покупателя'],
+  ]) {
+    await edit.getByLabel(clear, { exact: true }).click();
+    await edit
+      .getByRole('button', { name: 'Сохранить изменения', exact: true })
+      .click();
+    await expect(
+      edit
+        .locator('.ant-form-item-explain-error')
+        .getByText(message, { exact: true }),
+    ).toBeVisible();
+    expect(api.mutations).toHaveLength(1);
+    await selectOrderAssignments(page, edit);
+  }
+  await edit
+    .getByRole('button', { name: 'Сохранить изменения', exact: true })
+    .click();
+  await expect(edit).not.toBeVisible();
+  expect(api.mutations).toHaveLength(2);
 });
 
 test('orders page marks installment order numbers and loads data once', async ({
@@ -1511,6 +1604,7 @@ test('prepayment uses the configured rate and remaining payment is read-only', a
     name: 'Создать заказ',
     exact: true,
   });
+  await selectOrderAssignments(page, dialog);
   await selectOrderTab(dialog);
   await expect(
     dialog.getByRole('tab', { name: 'Рассрочка', exact: true }),
@@ -1602,6 +1696,7 @@ for (const role of ['admin', 'designer'] satisfies Role[]) {
       name: 'Создать заказ',
       exact: true,
     });
+    await selectOrderAssignments(page, dialog);
     await selectOrderTab(dialog);
     const product = dialog.getByLabel('Стоимость изделия', { exact: true });
     const assembly = dialog.getByLabel('Стоимость сборки', { exact: true });
@@ -1681,6 +1776,8 @@ for (const role of ['admin', 'designer'] satisfies Role[]) {
     await product.fill('2000');
     await expect(assembly).toHaveValue('175');
     await expect(lifting).toHaveValue('20');
+    await selectOrderAssignments(page, dialog);
+    await selectOrderTab(dialog);
     await dialog.getByLabel('Номер договора', { exact: true }).fill('СБ2');
     await dialog.getByLabel('Стоимость доставки', { exact: true }).fill('0');
     await submit.click();
@@ -2183,6 +2280,25 @@ test('delete error permits retry and creation opens a fresh form afterwards', as
     .getByRole('button', { name: 'Создать заказ', exact: true })
     .click();
   await expect(
+    create.getByRole('tab', { name: 'Клиент', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await expect(
+    create.getByText('Выберите салон', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    create
+      .locator('#customerId_help')
+      .getByText('Выберите покупателя', { exact: true }),
+  ).toBeVisible();
+  await create.screenshot({
+    path: info.outputPath('order-required-assignments.png'),
+    animations: 'disabled',
+  });
+  await selectOrderAssignments(page, create);
+  await create
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  await expect(
     create.getByRole('tab', { name: 'Заказ', exact: true }),
   ).toHaveAttribute('aria-selected', 'true');
   await expect(
@@ -2200,7 +2316,9 @@ test('delete error permits retry and creation opens a fresh form afterwards', as
     'Дизайнер',
     'Дата и время установки',
   ]) {
-    await expect(create.getByLabel(label, { exact: true })).toHaveCount(0);
+    await expect(
+      create.getByRole('combobox', { name: label, exact: true }),
+    ).toHaveCount(0);
   }
   await create.getByLabel('Номер договора', { exact: true }).fill('НШ2803');
   await create
@@ -2285,6 +2403,7 @@ test('order date and production days remain editable and lifting is separate fro
     .getByRole('button', { name: 'Создать заказ', exact: true })
     .click();
   const form = page.getByRole('dialog', { name: 'Создать заказ', exact: true });
+  await selectOrderAssignments(page, form);
   await selectOrderTab(form);
   const date = form.getByLabel('Дата оформления', { exact: true });
   const productionDays = form.getByLabel('Срок изготовления, рабочих дней', {

@@ -72,7 +72,13 @@ test('reset demo data supports both roles and representative application reads',
         role,
       );
       await agent.get('/api/v1/health').expect(200);
-      await agent.get('/api/v1/orders').expect(200);
+      const orders = await agent.get('/api/v1/orders').expect(200);
+      assert.ok(orders.body.data.length);
+      assert.ok(
+        orders.body.data.every(
+          (order) => order.customer?.id && order.showroom?.id,
+        ),
+      );
       await agent.get('/api/v1/customers').expect(200);
       await agent.get('/api/v1/showrooms').expect(200);
       await agent.get('/api/v1/blacklist').expect(200);

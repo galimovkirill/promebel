@@ -203,7 +203,7 @@ export function publicOrder(order: StoredOrder) {
   return {
     id: order.id,
     number,
-    customer: order.customer ? publicCustomer(order.customer) : null,
+    customer: publicCustomer(order.customer),
     showroom: order.showroom,
     createdBy: {
       id: order.createdBy.id.toString(),

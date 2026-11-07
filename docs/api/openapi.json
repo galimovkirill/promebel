@@ -4793,22 +4793,10 @@
             "maximum": 365
           },
           "customer": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CustomerDto"
-              }
-            ]
+            "$ref": "#/components/schemas/CustomerDto"
           },
           "showroom": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/OrderShowroomDto"
-              }
-            ]
+            "$ref": "#/components/schemas/OrderShowroomDto"
           },
           "createdBy": {
             "$ref": "#/components/schemas/OrderCreatorDto"
@@ -5121,13 +5109,11 @@
           },
           "customerId": {
             "type": "string",
-            "nullable": true,
-            "maxLength": 255
+            "format": "uuid"
           },
           "showroomId": {
             "type": "string",
-            "format": "uuid",
-            "nullable": true
+            "format": "uuid"
           },
           "contractNumber": {
             "type": "string",
@@ -5178,6 +5164,8 @@
           }
         },
         "required": [
+          "customerId",
+          "showroomId",
           "contractNumber",
           "deliveryCost",
           "assemblyCost"
@@ -5214,16 +5202,6 @@
             "type": "string",
             "format": "date",
             "description": "Order date, defaults to the current calendar date in Europe/Moscow."
-          },
-          "customerId": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 255
-          },
-          "showroomId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
           },
           "contractNumber": {
             "type": "string",
@@ -5265,6 +5243,14 @@
             "items": {
               "$ref": "#/components/schemas/MattressInputDto"
             }
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "showroomId": {
+            "type": "string",
+            "format": "uuid"
           },
           "liftingCost": {
             "type": "string",

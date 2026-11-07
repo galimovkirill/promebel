@@ -1402,7 +1402,7 @@ test('company CSV downloads enforce admin access, ignore pagination and reject p
             options,
             total: oversized ? 10001 : 3,
             totalAmount: '600.00',
-            data: rows.map((r, i) => ({
+            data: rows.map((r) => ({
               id: r.id,
               name: r.number,
               type: 'individual',

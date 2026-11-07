@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { randomBytes } = require('node:crypto');
 const { test } = require('node:test');
-const { readFileSync } = require('node:fs');
+const { readFileSync, readdirSync } = require('node:fs');
 const { resolve } = require('node:path');
 const { Pool } = require('pg');
 require('../../../scripts/lib/database-approval.mjs').requireDatabaseApproval(
@@ -1134,6 +1134,144 @@ test('order migration preserves historical data', async () => {
     await client.query('ROLLBACK');
     await client.query('SET search_path TO public');
     await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+    client.release();
+    await pool.end();
+  }
+});
+
+test('required order assignments backfill missing links and enforce NOT NULL', async () => {
+  const pool = new Pool({ connectionString: testUrl });
+  const client = await pool.connect();
+  const migrations = resolve(__dirname, '../prisma/migrations');
+  const migrationName = '202611060001_required_order_assignments';
+  try {
+    for (const populated of [false, true]) {
+      const schema = `required_assignments_${randomBytes(6).toString('hex')}`;
+      try {
+        await client.query(`CREATE SCHEMA ${schema}`);
+        await client.query(`SET search_path TO ${schema}`);
+        for (const name of readdirSync(migrations)
+          .filter((name) => /^\d/.test(name) && name < migrationName)
+          .sort()) {
+          await client.query(
+            readFileSync(resolve(migrations, name, 'migration.sql'), 'utf8'),
+          );
+        }
+        const customerId = '11111111-1111-4111-8111-111111111111';
+        const showroomId = '22222222-2222-4222-8222-222222222222';
+        let before = [];
+        if (populated) {
+          const creator = (
+            await client.query(`INSERT INTO users (first_name, last_name, email, password_hash, role)
+            VALUES ('Тест', 'Миграция', 'required@migration.test', 'hash', 'admin') RETURNING id`)
+          ).rows[0];
+          await client.query(
+            `INSERT INTO customers (id, customer_first_name, customer_last_name, phone_number)
+            VALUES ($1, 'Имя', 'Фамилия', '+79990000000')`,
+            [customerId],
+          );
+          await client.query(
+            `INSERT INTO showrooms (id, code, name) VALUES ($1, 'EXISTING', 'Существующий салон')`,
+            [showroomId],
+          );
+          for (const [customer, showroom] of [
+            [null, null],
+            [customerId, null],
+            [null, showroomId],
+            [customerId, showroomId],
+          ]) {
+            await client.query(
+              `INSERT INTO orders (id, created_by_id, customer_id, showroom_id)
+              VALUES (gen_random_uuid(), $1, $2, $3)`,
+              [creator.id, customer, showroom],
+            );
+          }
+          before = (await client.query('SELECT * FROM orders ORDER BY id'))
+            .rows;
+        }
+        await client.query(
+          readFileSync(
+            resolve(migrations, migrationName, 'migration.sql'),
+            'utf8',
+          ),
+        );
+        const after = (await client.query('SELECT * FROM orders ORDER BY id'))
+          .rows;
+        assert.equal(after.length, before.length);
+        assert.equal(
+          (await client.query('SELECT count(*)::int AS count FROM customers'))
+            .rows[0].count,
+          populated ? 2 : 0,
+        );
+        assert.equal(
+          (await client.query('SELECT count(*)::int AS count FROM showrooms'))
+            .rows[0].count,
+          populated ? 2 : 0,
+        );
+        for (const [index, order] of after.entries()) {
+          assert.ok(order.customer_id);
+          assert.ok(order.showroom_id);
+          assert.deepEqual(order, {
+            ...before[index],
+            customer_id: before[index].customer_id ?? order.customer_id,
+            showroom_id: before[index].showroom_id ?? order.showroom_id,
+          });
+          for (const column of ['customer_id', 'showroom_id']) {
+            await assert.rejects(
+              client.query(`UPDATE orders SET ${column}=NULL WHERE id=$1`, [
+                order.id,
+              ]),
+              (error) => error.code === '23502',
+            );
+          }
+        }
+        if (populated) {
+          const fallback = (
+            await client.query('SELECT * FROM showrooms WHERE id<>$1', [
+              showroomId,
+            ])
+          ).rows[0];
+          assert.equal(fallback.name, 'Салон до миграции');
+          assert.equal(fallback.is_active, true);
+          assert.match(fallback.code, /^MIG-[A-F0-9]{28}$/);
+          assert.ok(
+            after.every(
+              (order) =>
+                order.showroom_id ===
+                (before.find((row) => row.id === order.id).showroom_id ??
+                  fallback.id),
+            ),
+          );
+          const customer = (
+            await client.query('SELECT * FROM customers WHERE id<>$1', [
+              customerId,
+            ])
+          ).rows[0];
+          assert.equal(customer.customer_last_name, 'Покупатель до миграции');
+          assert.ok(
+            after.every(
+              (order) =>
+                order.customer_id ===
+                (before.find((row) => row.id === order.id).customer_id ??
+                  customer.id),
+            ),
+          );
+          await assert.rejects(
+            client.query('DELETE FROM customers WHERE id=$1', [customerId]),
+            (error) => error.code === '23503',
+          );
+          await assert.rejects(
+            client.query('DELETE FROM showrooms WHERE id=$1', [showroomId]),
+            (error) => error.code === '23503',
+          );
+        }
+      } finally {
+        await client.query('ROLLBACK');
+        await client.query('SET search_path TO public');
+        await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+      }
+    }
+  } finally {
     client.release();
     await pool.end();
   }

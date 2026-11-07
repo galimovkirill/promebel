@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Button, Divider, Select, Spin } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type AriaAttributes } from 'react';
 import { api } from '../../api/client';
 import type { Customer, CustomerList } from '../../api/types';
 import { CustomerFormModal } from '../customers/customer-form-modal';
@@ -16,6 +16,7 @@ export function CustomerSelect({
   onCustomerChange,
   allowedTypes,
   allowCreate = true,
+  ...accessibilityProps
 }: {
   id?: string;
   enabled: boolean;
@@ -25,7 +26,10 @@ export function CustomerSelect({
   onCustomerChange?: (customer?: Customer) => void;
   allowedTypes?: Customer['type'][];
   allowCreate?: boolean;
-}) {
+} & Pick<
+  AriaAttributes,
+  'aria-required' | 'aria-invalid' | 'aria-describedby'
+>) {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -56,6 +60,7 @@ export function CustomerSelect({
   return (
     <>
       <Select
+        {...accessibilityProps}
         id={id}
         aria-label="Покупатель"
         value={value ?? undefined}

@@ -49,6 +49,7 @@ export function csvCell(cell: Cell) {
   // Only tightly validated numbers bypass formula escaping. Quotes alone are insufficient.
   if (
     cell.kind === 'text' &&
+    // eslint-disable-next-line no-control-regex -- Control characters can precede spreadsheet formulas.
     (/^[\s\u0000-\u001f]*[=+\-@]/u.test(value) || /^[\t\r\n]/.test(value))
   )
     value = `'${value}`;

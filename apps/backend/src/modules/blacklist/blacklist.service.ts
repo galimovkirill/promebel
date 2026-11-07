@@ -199,7 +199,7 @@ export class BlacklistService {
       throw new BadRequestException('An order requires a customer.');
     const order = input.orderId
       ? await tx.order.findFirst({
-          where: { id: input.orderId, customerId: input.customerId },
+          where: { id: input.orderId, customerId: input.customerId! },
           select: {
             address: true,
             contracts: { select: { kind: true, number: true } },

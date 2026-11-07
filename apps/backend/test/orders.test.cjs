@@ -1,3 +1,7 @@
+const {
+  createOrderAssignments,
+  deleteOrderAssignments,
+} = require('./helpers/order-assignments.cjs');
 const assert = require('node:assert/strict');
 const { randomBytes, randomUUID } = require('node:crypto');
 const {
@@ -67,6 +71,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
   const prisma = app.get(PrismaService);
   const server = app.getHttpServer();
   const suffix = randomBytes(6).toString('hex');
+  let assignments;
   const password = 'Orders-test-password-42';
   const agents = {};
   const users = {};
@@ -87,6 +92,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
     assemblyCost: '5000.25',
   };
   try {
+    assignments = await createOrderAssignments(prisma, suffix);
+    Object.assign(input, assignments);
     for (const role of roles) {
       users[role] = await prisma.user.create({
         data: {
@@ -184,7 +191,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
             },
           },
         });
-        assert.equal(stored.customerId, null);
+        assert.equal(stored.customerId, assignments.customerId);
+        assert.equal(stored.showroomId, assignments.showroomId);
         assert.equal(stored.createdById, users.admin.id);
         for (const field of [
           'status',
@@ -622,6 +630,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
           data: {
             id: randomUUID(),
             createdById: users.admin.id,
+            showroomId: assignments.showroomId,
+            customerId: assignments.customerId,
             contracts: {
               create: {
                 id: randomUUID(),
@@ -1033,6 +1043,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
             data: {
               id: randomUUID(),
               createdById: users.admin.id,
+              showroomId: assignments.showroomId,
+              customerId: assignments.customerId,
               contracts: {
                 create: {
                   id: randomUUID(),
@@ -1389,6 +1401,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
             id: randomUUID(),
             orderDate: new Date('2026-01-31T00:00:00.000Z'),
             createdById: users.admin.id,
+            showroomId: assignments.showroomId,
+            customerId: assignments.customerId,
             contracts: {
               create: {
                 id: randomUUID(),
@@ -1499,6 +1513,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
             id: randomUUID(),
             orderDate: new Date('2026-01-31T00:00:00.000Z'),
             createdById: users.admin.id,
+            showroomId: assignments.showroomId,
+            customerId: assignments.customerId,
             contracts: {
               create: {
                 id: randomUUID(),
@@ -1705,6 +1721,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
             data: {
               id: randomUUID(),
               createdById: users.admin.id,
+              showroomId: assignments.showroomId,
               customerId: customer.id,
               contracts: {
                 create: {
@@ -1723,6 +1740,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
           const response = await update('designer', legacy.id, {
             ...input,
             contractNumber: legacy.contracts[0].number,
+            customerId: undefined,
+            showroomId: undefined,
             productCost: '100',
             prepayment: '0',
             version: 0,
@@ -2039,9 +2058,9 @@ test('employees manage orders; only administrators may delete', async (t) => {
             ...input,
             contractNumber: linked.body.contractNumber,
             version: 0,
-            customerId: null,
+            customerId: customer.body.id,
           }).expect(200);
-          assert.equal(preserved.body.customer, null);
+          assert.equal(preserved.body.customer.id, customer.body.id);
           for (const [key, value] of Object.entries(details))
             assert.equal(preserved.body[key], value);
           const cleared = await update('designer', linked.body.id, {
@@ -2371,7 +2390,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
       },
     );
     await t.test(
-      'orders persist customer links; omitted links are preserved and explicit null clears them',
+      'orders require customer links; omitted links are preserved and explicit null is rejected',
       async () => {
         const created = await create('designer', {
           ...input,
@@ -2390,6 +2409,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
           contractNumber: created.body.contractNumber,
           version: 0,
         };
+        delete data.customerId;
+        delete data.showroomId;
         const preserved = await update(
           'designer',
           created.body.id,
@@ -2402,12 +2423,11 @@ test('employees manage orders; only administrators may delete', async (t) => {
           customerId: customerIds[1],
         }).expect(200);
         assert.equal(reassigned.body.customer.id, customerIds[1]);
-        const cleared = await update('admin', created.body.id, {
+        await update('admin', created.body.id, {
           ...data,
           version: 2,
           customerId: null,
-        }).expect(200);
-        assert.equal(cleared.body.customer, null);
+        }).expect(400);
         await create('designer', {
           ...input,
           contractNumber: `Нет-заказчика-${suffix}`,
@@ -2421,8 +2441,52 @@ test('employees manage orders; only administrators may delete', async (t) => {
         await create('admin', { ...input, customerId: '' }).expect(400);
         assert.deepEqual(
           (await agents.admin.get(`/api/v1/orders/${created.body.id}`)).body,
-          cleared.body,
+          reassigned.body,
         );
+      },
+    );
+    await t.test(
+      'customer and showroom assignments are required and cannot be cleared',
+      async () => {
+        const created = await create('admin', {
+          ...input,
+          contractNumber: `Обязательные-${suffix}`,
+        }).expect(201);
+        ids.push(created.body.id);
+        for (const field of ['customerId', 'showroomId']) {
+          for (const value of [
+            undefined,
+            null,
+            '',
+            'not-a-uuid',
+            randomUUID(),
+          ]) {
+            const invalid = { ...input, [field]: value };
+            await create('designer', invalid).expect(400);
+            if (value !== undefined) {
+              await update('designer', created.body.id, {
+                ...invalid,
+                contractNumber: created.body.number,
+                version: 0,
+              }).expect(400);
+            }
+          }
+        }
+        const omitted = {
+          ...input,
+          contractNumber: created.body.number,
+          version: 0,
+        };
+        delete omitted.customerId;
+        delete omitted.showroomId;
+        const preserved = await update(
+          'designer',
+          created.body.id,
+          omitted,
+        ).expect(200);
+        assert.equal(preserved.body.customer.id, assignments.customerId);
+        assert.equal(preserved.body.showroom.id, assignments.showroomId);
+        assert.equal(preserved.body.version, 1);
       },
     );
     await t.test(
@@ -2451,6 +2515,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
     await prisma.user.deleteMany({
       where: { email: { endsWith: `${suffix}@orders.test` } },
     });
+    await deleteOrderAssignments(prisma, assignments);
     await app.close();
     rmSync(documentStorage, { recursive: true, force: true });
   }

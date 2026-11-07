@@ -1,4 +1,10 @@
-import { test, expect, fixtureCustomer, fixtureOrder } from './fixtures';
+import {
+  test,
+  expect,
+  fixtureCustomer,
+  fixtureOrder,
+  fixtureShowroom,
+} from './fixtures';
 
 test('customer lookup, nested creation, validation and draft preservation', async ({
   page,
@@ -14,6 +20,13 @@ test('customer lookup, nested creation, validation and draft preservation', asyn
     name: 'Создать заказ',
     exact: true,
   });
+  await order.getByRole('combobox', { name: 'Салон', exact: true }).click();
+  await page
+    .locator('.ant-select-dropdown:visible')
+    .getByText(`${fixtureShowroom.name} (${fixtureShowroom.code})`, {
+      exact: true,
+    })
+    .click();
   await order.getByRole('tab', { name: 'Заказ', exact: true }).click();
   await order.getByLabel('Номер договора', { exact: true }).fill('НШ2901');
   await order.getByLabel('Стоимость изделия', { exact: true }).fill('50000');

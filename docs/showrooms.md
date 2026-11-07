@@ -7,8 +7,11 @@ are registered. Its technical fields are `id`, `code`, `name`, `address`,
 Optional showroom phones accept only Russian numbers, are stored in canonical
 E.164 form as `+7XXXXXXXXXX`, and are displayed as `+7 (XXX) XXX-XX-XX`.
 
-Orders reference one optional showroom through `orders.showroom_id`. Existing
-orders remain `NULL`. A new or changed assignment must reference an active
+Orders require one showroom through the non-null `orders.showroom_id`.
+Creation requires `showroomId`; omission on PATCH preserves the assignment,
+and explicit NULL or blank values are rejected. Migration
+`202611060001_required_order_assignments` fills missing historical assignments
+with the clearly named «Салон до миграции» record. A new or changed assignment must reference an active
 showroom. Archiving a showroom does not rewrite historical orders, and the
 foreign key restricts physical deletion while orders reference it.
 

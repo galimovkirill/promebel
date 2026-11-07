@@ -1,3 +1,7 @@
+const {
+  createOrderAssignments,
+  deleteOrderAssignments,
+} = require('./helpers/order-assignments.cjs');
 const assert = require('node:assert/strict');
 const { randomBytes, randomUUID } = require('node:crypto');
 const { test } = require('node:test');
@@ -24,12 +28,14 @@ test('administrators manage blacklist entries and blocked customers cannot creat
   const prisma = app.get(PrismaService);
   const server = app.getHttpServer();
   const suffix = randomBytes(6).toString('hex');
+  let assignments;
   const password = 'Blacklist-test-password-42';
   const userIds = [];
   const customerIds = [];
   const orderIds = [];
   const blacklistIds = [];
   try {
+    assignments = await createOrderAssignments(prisma, suffix);
     const agents = {};
     for (const role of ['admin', 'designer']) {
       const user = await prisma.user.create({
@@ -98,6 +104,7 @@ test('administrators manage blacklist entries and blocked customers cannot creat
       .post('/api/v1/orders')
       .set('X-CSRF-Token', agents.admin.token)
       .send({
+        ...assignments,
         customerId: linkedCustomer.id,
         address: 'Москва, ул. Тестовая, д. 1',
         contractNumber: `ЧС-${suffix}-1`,
@@ -137,6 +144,7 @@ test('administrators manage blacklist entries and blocked customers cannot creat
       .post('/api/v1/orders')
       .set('X-CSRF-Token', agents.admin.token)
       .send({
+        ...assignments,
         customerId: linkedCustomer.id,
         contractNumber: `ЧС-${suffix}-blocked-link`,
         productCost: '100000.00',
@@ -168,31 +176,32 @@ test('administrators manage blacklist entries and blocked customers cannot creat
       .expect(200);
     assert.equal(existingOrderEdit.body.address, 'Москва, ул. Тестовая, д. 2');
 
-    const unassignedOrder = await agents.admin
+    const otherCustomerOrder = await agents.admin
       .post('/api/v1/orders')
       .set('X-CSRF-Token', agents.admin.token)
       .send({
-        contractNumber: `ЧС-${suffix}-unassigned`,
+        ...assignments,
+        contractNumber: `ЧС-${suffix}-other-customer`,
         productCost: '100000.00',
         prepayment: '100000.00',
         deliveryCost: '1000.00',
         assemblyCost: '5000.00',
       })
       .expect(201);
-    orderIds.push(unassignedOrder.body.id);
+    orderIds.push(otherCustomerOrder.body.id);
     await agents.admin
-      .patch(`/api/v1/orders/${unassignedOrder.body.id}`)
+      .patch(`/api/v1/orders/${otherCustomerOrder.body.id}`)
       .set('X-CSRF-Token', agents.admin.token)
       .send({
         customerId: linkedCustomer.id,
-        contractNumber: unassignedOrder.body.number,
+        contractNumber: otherCustomerOrder.body.number,
         hasFurniture: true,
-        productCost: unassignedOrder.body.productCost,
-        prepayment: unassignedOrder.body.prepayment,
-        deliveryCost: unassignedOrder.body.deliveryCost,
-        assemblyCost: unassignedOrder.body.assemblyCost,
-        liftingCost: unassignedOrder.body.liftingCost,
-        version: unassignedOrder.body.version,
+        productCost: otherCustomerOrder.body.productCost,
+        prepayment: otherCustomerOrder.body.prepayment,
+        deliveryCost: otherCustomerOrder.body.deliveryCost,
+        assemblyCost: otherCustomerOrder.body.assemblyCost,
+        liftingCost: otherCustomerOrder.body.liftingCost,
+        version: otherCustomerOrder.body.version,
       })
       .expect(409);
 
@@ -236,6 +245,7 @@ test('administrators manage blacklist entries and blocked customers cannot creat
       .post('/api/v1/orders')
       .set('X-CSRF-Token', agents.admin.token)
       .send({
+        ...assignments,
         customerId: phoneCustomer.id,
         contractNumber: `ЧС-${suffix}-blocked-phone`,
         productCost: '100000.00',
@@ -290,6 +300,7 @@ test('administrators manage blacklist entries and blocked customers cannot creat
       .post('/api/v1/orders')
       .set('X-CSRF-Token', agents.admin.token)
       .send({
+        ...assignments,
         customerId: phoneCustomer.id,
         contractNumber: `ЧС-${suffix}-unblocked`,
         productCost: '100000.00',
@@ -313,6 +324,7 @@ test('administrators manage blacklist entries and blocked customers cannot creat
       await prisma.customer.deleteMany({ where: { id: { in: customerIds } } });
     if (userIds.length)
       await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+    await deleteOrderAssignments(prisma, assignments);
     await app.close();
   }
 });
@@ -323,11 +335,13 @@ test('employees submit requests; admin approval alone activates blacklist entrie
   const prisma = app.get(PrismaService);
   const server = app.getHttpServer();
   const suffix = randomBytes(6).toString('hex');
+  let assignments;
   const users = [];
   const customerId = randomUUID();
   const agents = [];
   const base = '/api/v1/blacklist/requests';
   try {
+    assignments = await createOrderAssignments(prisma, suffix);
     for (const [index, role] of [
       'admin',
       'admin',
@@ -394,6 +408,7 @@ test('employees submit requests; admin approval alone activates blacklist entrie
     );
     const createOrder = (expected) =>
       post(designer, '/api/v1/orders', {
+        ...assignments,
         customerId,
         contractNumber: `ЗАЯВКА-${suffix}-${randomBytes(3).toString('hex')}`,
         productCost: '100000.00',
@@ -476,6 +491,7 @@ test('employees submit requests; admin approval alone activates blacklist entrie
       },
     });
     await post(designer, '/api/v1/orders', {
+      ...assignments,
       customerId: matchingPhone.id,
       contractNumber: `ЗАЯВКА-${suffix}-phone`,
       productCost: '100000.00',
@@ -540,6 +556,7 @@ test('employees submit requests; admin approval alone activates blacklist entrie
     await prisma.order.deleteMany({ where: { customerId } });
     await prisma.customer.deleteMany({ where: { id: customerId } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+    await deleteOrderAssignments(prisma, assignments);
     await app.close();
   }
 });

@@ -1,3 +1,7 @@
+const {
+  createOrderAssignments,
+  deleteOrderAssignments,
+} = require('./helpers/order-assignments.cjs');
 const assert = require('node:assert/strict');
 const { randomBytes } = require('node:crypto');
 const { existsSync, mkdtempSync, rmSync } = require('node:fs');
@@ -29,11 +33,13 @@ test('authenticated employees upload, list, rename and download order attachment
   const prisma = app.get(PrismaService);
   const server = app.getHttpServer();
   const suffix = randomBytes(6).toString('hex');
+  let assignments;
   const password = 'Attachments-test-password-42';
   const agents = {};
   const users = {};
   let orderId;
   try {
+    assignments = await createOrderAssignments(prisma, suffix);
     for (const role of ['admin', 'designer']) {
       users[role] = await prisma.user.create({
         data: {
@@ -58,6 +64,7 @@ test('authenticated employees upload, list, rename and download order attachment
       .post('/api/v1/orders')
       .set('X-CSRF-Token', agents.admin.token)
       .send({
+        ...assignments,
         contractNumber: `Файлы-${suffix}`,
         productCost: '100000.00',
         prepayment: '50000.00',
@@ -134,6 +141,7 @@ test('authenticated employees upload, list, rename and download order attachment
     await prisma.user.deleteMany({
       where: { email: { endsWith: `${suffix}@attachments.test` } },
     });
+    await deleteOrderAssignments(prisma, assignments);
     await app.close();
     rmSync(attachmentStorage, { recursive: true, force: true });
   }

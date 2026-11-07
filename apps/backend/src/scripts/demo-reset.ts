@@ -356,6 +356,7 @@ async function resetDemoData(email: string, password: string) {
             createdAt,
             updatedAt: createdAt,
             createdById: creator.id,
+            // Every order requires both assignments, including service-only orders.
             customerId: customer.id,
             showroomId: showroom.id,
           });

@@ -1044,8 +1044,8 @@ export interface components {
             /** Format: date */
             orderDate: string;
             productionDays: number;
-            customer: components["schemas"]["CustomerDto"] | null;
-            showroom: components["schemas"]["OrderShowroomDto"] | null;
+            customer: components["schemas"]["CustomerDto"];
+            showroom: components["schemas"]["OrderShowroomDto"];
             createdBy: components["schemas"]["OrderCreatorDto"];
             id: string;
             /** @description Base number derived from the order contracts */
@@ -1129,9 +1129,10 @@ export interface components {
              * @default 25
              */
             productionDays: number;
-            customerId?: string | null;
             /** Format: uuid */
-            showroomId?: string | null;
+            customerId: string;
+            /** Format: uuid */
+            showroomId: string;
             contractNumber: string;
             /** @example 125000.50 */
             productCost?: string;
@@ -1164,9 +1165,6 @@ export interface components {
              * @description Order date, defaults to the current calendar date in Europe/Moscow.
              */
             orderDate?: string;
-            customerId?: string | null;
-            /** Format: uuid */
-            showroomId?: string | null;
             contractNumber: string;
             /** @example 125000.50 */
             productCost?: string;
@@ -1181,6 +1179,10 @@ export interface components {
             installmentPeriod?: number | null;
             /** @default [] */
             mattresses: components["schemas"]["MattressInputDto"][];
+            /** Format: uuid */
+            customerId?: string;
+            /** Format: uuid */
+            showroomId?: string;
             liftingCost?: string;
             /** @description Production period in working days. */
             productionDays?: number;

@@ -1109,6 +1109,9 @@ export class OrdersService {
           input.customerId !== undefined
             ? input.customerId
             : existing?.customerId;
+        if (!customerId) {
+          throw new BadRequestException('Invalid customer assignment.');
+        }
         const customer = customerId
           ? await tx.customer.findUnique({
               where: { id: customerId },
@@ -1138,6 +1141,9 @@ export class OrdersService {
           input.showroomId !== undefined
             ? input.showroomId
             : existing?.showroomId;
+        if (!showroomId) {
+          throw new BadRequestException('Invalid showroom assignment.');
+        }
         const showroomChanged = showroomId !== existing?.showroomId;
         if (showroomId && (!id || showroomChanged)) {
           const showroom = await tx.showroom.findFirst({
@@ -1288,8 +1294,8 @@ export class OrdersService {
           ...(input.address !== undefined ? { address } : {}),
           ...(input.floor !== undefined ? { floor: input.floor } : {}),
           ...(input.elevator !== undefined ? { elevator: input.elevator } : {}),
-          ...(input.customerId !== undefined ? { customerId } : {}),
-          ...(input.showroomId !== undefined ? { showroomId } : {}),
+          customerId,
+          showroomId,
           orderDate,
           productionDays,
         };

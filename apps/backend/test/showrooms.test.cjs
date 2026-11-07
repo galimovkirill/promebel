@@ -1,3 +1,7 @@
+const {
+  createOrderAssignments,
+  deleteOrderAssignments,
+} = require('./helpers/order-assignments.cjs');
 const assert = require('node:assert/strict');
 const { randomBytes } = require('node:crypto');
 const { test } = require('node:test');
@@ -24,11 +28,13 @@ test('showroom reads are authenticated and management is admin-only', async () =
   const prisma = app.get(PrismaService);
   const server = app.getHttpServer();
   const suffix = randomBytes(6).toString('hex');
+  let assignments;
   const password = 'Showrooms-test-password-42';
   const users = [];
   let showroomId;
   let orderId;
   try {
+    assignments = await createOrderAssignments(prisma, suffix);
     const agents = {};
     for (const role of ['admin', 'designer']) {
       const user = await prisma.user.create({
@@ -81,6 +87,7 @@ test('showroom reads are authenticated and management is admin-only', async () =
       .post('/api/v1/orders')
       .set('X-CSRF-Token', agents.admin.token)
       .send({
+        customerId: assignments.customerId,
         showroomId,
         contractNumber: `Салон-${suffix}`,
         productCost: '100000.00',
@@ -114,6 +121,7 @@ test('showroom reads are authenticated and management is admin-only', async () =
       .post('/api/v1/orders')
       .set('X-CSRF-Token', agents.admin.token)
       .send({
+        customerId: assignments.customerId,
         showroomId,
         contractNumber: `Архив-${suffix}`,
         productCost: '100000.00',
@@ -122,11 +130,44 @@ test('showroom reads are authenticated and management is admin-only', async () =
         assemblyCost: '5000.00',
       })
       .expect(400);
+    const edit = {
+      contractNumber: order.body.number,
+      productCost: '100000.00',
+      prepayment: '100000.00',
+      deliveryCost: '1000.00',
+      assemblyCost: '5000.00',
+      version: 0,
+    };
+    const retained = await agents.designer
+      .patch(`/api/v1/orders/${orderId}`)
+      .set('X-CSRF-Token', agents.designer.token)
+      .send(edit)
+      .expect(200);
+    assert.equal(retained.body.showroom.id, showroomId);
+    assert.equal(retained.body.showroom.isActive, false);
+    const unchanged = await agents.designer
+      .patch(`/api/v1/orders/${orderId}`)
+      .set('X-CSRF-Token', agents.designer.token)
+      .send({ ...edit, showroomId, version: 1 })
+      .expect(200);
+    assert.equal(unchanged.body.showroom.id, showroomId);
+    const reassigned = await agents.designer
+      .patch(`/api/v1/orders/${orderId}`)
+      .set('X-CSRF-Token', agents.designer.token)
+      .send({ ...edit, showroomId: assignments.showroomId, version: 2 })
+      .expect(200);
+    assert.equal(reassigned.body.showroom.id, assignments.showroomId);
+    await agents.designer
+      .patch(`/api/v1/orders/${orderId}`)
+      .set('X-CSRF-Token', agents.designer.token)
+      .send({ ...edit, showroomId, version: 3 })
+      .expect(400);
   } finally {
     if (orderId) await prisma.order.delete({ where: { id: orderId } });
     if (showroomId) await prisma.showroom.delete({ where: { id: showroomId } });
     if (users.length)
       await prisma.user.deleteMany({ where: { id: { in: users } } });
+    await deleteOrderAssignments(prisma, assignments);
     await app.close();
   }
 });

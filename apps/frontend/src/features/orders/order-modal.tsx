@@ -295,8 +295,8 @@ export function OrderModal({
       installmentPeriod: editing.installmentPeriod,
       installmentSum: editing.installmentSum,
       installmentMonthlyPayment: editing.installmentMonthlyPayment,
-      customerId: editing.customer?.id ?? null,
-      showroomId: editing.showroom?.id ?? null,
+      customerId: editing.customer.id,
+      showroomId: editing.showroom.id,
       productCost: editing.productCost,
       prepayment: editing.prepayment,
       deliveryCost: editing.deliveryCost,
@@ -342,8 +342,6 @@ export function OrderModal({
     setError(undefined);
     const normalized = {
       ...values,
-      customerId: values.customerId ?? null,
-      showroomId: values.showroomId ?? null,
       address: values.address?.trim() || null,
       floor: values.floor ?? null,
       elevator: values.elevator ?? null,
@@ -493,7 +491,7 @@ export function OrderModal({
           type="warning"
           showIcon
           role="alert"
-          message="Не удалось загрузить салоны. Можно сохранить заказ без салона или повторить загрузку."
+          message="Не удалось загрузить салоны. Повторите загрузку, чтобы выбрать обязательный салон."
           action={
             <Button onClick={() => void showrooms.refetch()}>Повторить</Button>
           }
@@ -543,11 +541,13 @@ export function OrderModal({
                   <Form.Item
                     name="showroomId"
                     label="Салон"
+                    rules={[{ required: true, message: 'Выберите салон' }]}
                     className="order-form-full"
                   >
                     <Select
                       showSearch
                       loading={showrooms.isLoading}
+                      aria-label="Салон"
                       placeholder="Выберите салон оформления"
                       optionFilterProp="label"
                       allowClear={{
@@ -568,6 +568,7 @@ export function OrderModal({
                   <Form.Item
                     name="customerId"
                     label="Покупатель"
+                    rules={[{ required: true, message: 'Выберите покупателя' }]}
                     className="order-form-full"
                   >
                     <CustomerSelect

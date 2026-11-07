@@ -1,3 +1,4 @@
+import { selectOrderAssignments } from './order-form';
 import { test, expect, fixtureOrder } from './fixtures';
 
 for (const scenario of [
@@ -19,6 +20,7 @@ for (const scenario of [
       name: 'Создать заказ',
       exact: true,
     });
+    await selectOrderAssignments(page, order);
     await order.getByRole('tab', { name: 'Заказ', exact: true }).click();
     await order
       .getByLabel('Номер договора', { exact: true })
@@ -118,12 +120,22 @@ test('order delivery editing loads, clears, and preserves details when customer 
   await order
     .getByRole('button', { name: 'Сохранить изменения', exact: true })
     .click();
+  await expect(
+    order
+      .locator('#customerId_help')
+      .getByText('Выберите покупателя', { exact: true }),
+  ).toBeVisible();
+  expect(api.mutations).toEqual([]);
+  await selectOrderAssignments(page, order);
+  await order
+    .getByRole('button', { name: 'Сохранить изменения', exact: true })
+    .click();
   await expect(order).not.toBeVisible();
   expect(api.orders[0]).toMatchObject({
     address: 'Москва',
     floor: 0,
     elevator: 'freight',
-    customer: null,
+    customer: fixtureOrder.customer,
   });
   await edit.click();
   await order.getByLabel('Адрес', { exact: true }).fill('');

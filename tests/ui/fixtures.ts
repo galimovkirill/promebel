@@ -2171,6 +2171,24 @@ export const test = base.extend<{ api: MockCrm }>({
               api.orders = [];
               return route.fulfill({ status: 204 });
             }
+            const existing = method === 'PATCH' ? api.orders[0] : undefined;
+            const customer =
+              body.customerId === undefined
+                ? existing?.customer
+                : api.customers.find(
+                    (candidate) => candidate.id === body.customerId,
+                  );
+            const showroom =
+              body.showroomId === undefined
+                ? existing?.showroom
+                : api.showrooms.find(
+                    (candidate) => candidate.id === body.showroomId,
+                  );
+            if (!customer || !showroom) {
+              throw new Error(
+                'Order fixtures require a valid customer and showroom.',
+              );
+            }
             // Fixtures simulate presentation responses; backend validation belongs to API tests.
             const result: Order = {
               ...fixtureOrder,
@@ -2178,14 +2196,8 @@ export const test = base.extend<{ api: MockCrm }>({
               address: body.address?.trim() || null,
               floor: body.floor ?? null,
               elevator: body.elevator ?? null,
-              customer:
-                api.customers.find(
-                  (customer) => customer.id === body.customerId,
-                ) ?? null,
-              showroom:
-                api.showrooms.find(
-                  (showroom) => showroom.id === body.showroomId,
-                ) ?? null,
+              customer,
+              showroom,
               contractNumber:
                 String(body.contractNumber).replace(/(?:\/Р)+$/u, '') +
                 (body.hasInstallment ? '/Р' : ''),
