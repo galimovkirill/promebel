@@ -36,7 +36,7 @@ export function AppLayout() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [adminMenuOpen, setAdminMenuOpen] = useState(false);
   const shortName = user ? userShortName(user) : '';
-  const adminSectionActive = ['/users', '/app-settings'].includes(
+  const adminSectionActive = ['/analytics', '/users', '/app-settings'].includes(
     location.pathname,
   );
 
@@ -77,17 +77,19 @@ export function AppLayout() {
               </NavLink>
             )}
             {canAdminister(user?.role) && (
-              <NavLink className="nav-link" to="/analytics">
-                Аналитика
-              </NavLink>
-            )}
-            {canAdminister(user?.role) && (
               <Popover
                 content={
                   <nav
                     className="admin-menu-popover"
                     aria-label="Разделы управления"
                   >
+                    <NavLink
+                      className="admin-menu-link"
+                      to="/analytics"
+                      onClick={() => setAdminMenuOpen(false)}
+                    >
+                      Аналитика
+                    </NavLink>
                     <NavLink
                       className="admin-menu-link"
                       to="/users"

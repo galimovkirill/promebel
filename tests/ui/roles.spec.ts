@@ -12,11 +12,15 @@ test('admin sections are grouped in the management menu', async ({
     name: 'Открыть разделы управления',
   });
   await expect(trigger).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Аналитика', exact: true }),
+  ).not.toBeVisible();
   await trigger.click();
 
   const menu = page.getByRole('navigation', { name: 'Разделы управления' });
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('link')).toHaveText([
+    'Аналитика',
     'Сотрудники',
     'Настройки фабрики',
   ]);
@@ -25,6 +29,11 @@ test('admin sections are grouped in the management menu', async ({
     animations: 'disabled',
   });
 
+  await menu.getByRole('link', { name: 'Аналитика', exact: true }).click();
+  await expect(page).toHaveURL(/\/analytics$/);
+  await expect(trigger).toHaveClass(/active/);
+  await expect(menu).not.toBeVisible();
+  await trigger.click();
   await menu.getByRole('link', { name: 'Сотрудники', exact: true }).click();
   await expect(page).toHaveURL(/\/users$/);
   await expect(trigger).toHaveClass(/active/);

@@ -15,8 +15,8 @@ test('company analytics foundation preserves filters and explains data coverage'
     page.getByRole('heading', { name: 'Аналитика', exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole('link', { name: 'Аналитика', exact: true }),
-  ).toBeVisible();
+    page.getByRole('button', { name: 'Открыть разделы управления' }),
+  ).toHaveClass(/active/);
   await expect(page.getByText('Полнота данных', { exact: true })).toBeVisible();
   await expect(page.locator('.analytics-scope .ant-tag')).toHaveCount(0);
   await expect(page.locator('.analytics-heading')).not.toContainText(
