@@ -439,7 +439,6 @@ export class OrderShowroomDto {
   @ApiProperty({ type: String, format: 'uuid' }) id!: string;
   @ApiProperty({ type: String }) code!: string;
   @ApiProperty({ type: String }) name!: string;
-  @ApiProperty({ type: String, nullable: true }) address!: string | null;
   @ApiProperty({ type: Boolean }) isActive!: boolean;
 }
 
@@ -472,21 +471,12 @@ export class OrderDto {
   @ApiProperty({ type: String }) prepayment!: string;
   @ApiProperty({ type: String }) deliveryCost!: string;
   @ApiProperty({ type: String }) assemblyCost!: string;
-  @ApiProperty({
-    type: String,
-    description: 'Computed deliveryCost + assemblyCost; not stored',
-  })
-  servicesCost!: string;
   @ApiProperty({ type: Boolean }) hasInstallment!: boolean;
   @ApiProperty({ type: Number, nullable: true }) installmentPeriod!:
     number | null;
   @ApiProperty({ type: String, nullable: true }) installmentSum!: string | null;
   @ApiProperty({ type: String, nullable: true }) installmentMonthlyPayment!:
     string | null;
-  @ApiProperty({ type: String, format: 'date', nullable: true })
-  installmentFirstPaymentDate!: string | null;
-  @ApiProperty({ type: String, format: 'date-time' }) createdAt!: string;
-  @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: string;
   @ApiProperty({ type: String }) totalCost!: string;
   @ApiProperty({ type: String }) paidAmount!: string;
   @ApiProperty({ type: String }) balance!: string;
@@ -502,20 +492,7 @@ export class MattressDetailsDto {
   @ApiProperty({ type: String }) unitPrice!: string;
 }
 
-export class ServiceLineDto {
-  @ApiProperty({ type: String }) id!: string;
-  @ApiProperty({ enum: ['delivery', 'assembly', 'lifting', 'other'] })
-  kind!: 'delivery' | 'assembly' | 'lifting' | 'other';
-  @ApiProperty({ type: String, nullable: true }) description!: string | null;
-  @ApiProperty({ type: Number }) quantity!: number;
-  @ApiProperty({ type: String }) unitPrice!: string;
-  @ApiProperty({ type: String }) lineTotal!: string;
-}
-
 export class InstallmentPlanDto {
-  @ApiProperty({ type: Number }) period!: number;
-  @ApiProperty({ type: String }) financedAmount!: string;
-  @ApiProperty({ type: String }) monthlyPayment!: string;
   @ApiProperty({ type: Boolean }) isLocked!: boolean;
   @ApiProperty({ type: String, format: 'date', nullable: true })
   firstPaymentDate!: string | null;
@@ -540,18 +517,13 @@ export class InstallmentScheduleItemDto {
 
 export class LatestContractDocumentDto {
   @ApiProperty({ type: String, format: 'uuid' }) id!: string;
-  @ApiProperty({ type: Number }) revision!: number;
-  @ApiProperty({ type: String }) templateVersion!: string;
-  @ApiProperty({ type: String, format: 'date-time' }) generatedAt!: string;
 }
 
 export class ContractDto {
   @ApiProperty({ type: String }) id!: string;
   @ApiProperty({ enum: ['furniture', 'mattress', 'services'] })
   kind!: 'furniture' | 'mattress' | 'services';
-  @ApiProperty({ type: Number }) sequence!: number;
   @ApiProperty({ type: String }) number!: string;
-  @ApiProperty({ type: String, format: 'date' }) contractDate!: string;
   @ApiProperty({ type: String }) totalAmount!: string;
   @ApiProperty({ type: String }) requiredPrepayment!: string;
   @ApiProperty({ enum: ['regular', 'installment'] })
@@ -565,10 +537,8 @@ export class ContractDto {
   @ApiProperty({ type: LatestContractDocumentDto, nullable: true })
   latestMandatoryDocument!: LatestContractDocumentDto | null;
   @ApiProperty({ type: String }) paidAmount!: string;
-  @ApiProperty({ type: String }) balance!: string;
   @ApiProperty({ type: MattressDetailsDto, nullable: true })
   mattressDetails!: MattressDetailsDto | null;
-  @ApiProperty({ type: [ServiceLineDto] }) serviceLines!: ServiceLineDto[];
   @ApiProperty({ type: InstallmentPlanDto, nullable: true })
   installmentPlan!: InstallmentPlanDto | null;
 }

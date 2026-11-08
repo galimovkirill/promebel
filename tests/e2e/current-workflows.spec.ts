@@ -79,7 +79,7 @@ async function assertOrderPermissions(
   if (role === 'admin') {
     await page.goto('/users');
     await expect(
-      page.getByRole('heading', { name: 'Пользователи', exact: true }),
+      page.getByRole('heading', { name: 'Сотрудники', exact: true }),
     ).toBeVisible();
   } else {
     await page.goto('/users');

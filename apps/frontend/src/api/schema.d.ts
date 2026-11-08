@@ -260,22 +260,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/orders/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["OrdersController_get"];
-        put?: never;
-        post?: never;
-        delete: operations["OrdersController_delete"];
-        options?: never;
-        head?: never;
-        patch: operations["OrdersController_update"];
-        trace?: never;
-    };
     "/api/v1/orders/{id}/installment-schedule": {
         parameters: {
             query?: never;
@@ -290,6 +274,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["OrdersController_delete"];
+        options?: never;
+        head?: never;
+        patch: operations["OrdersController_update"];
         trace?: never;
     };
     "/api/v1/orders/{orderId}/attachments": {
@@ -756,22 +756,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/statistics/company/foundation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["StatisticsController_companyFoundation"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/statistics/me": {
         parameters: {
             query?: never;
@@ -921,24 +905,11 @@ export interface components {
             directorName?: string | null;
             version: number;
         };
-        ContractDocumentDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            contractId: string;
-            /** @enum {string} */
-            kind: "main" | "mandatory";
-            revision: number;
-            templateVersion: string;
-            /** Format: date-time */
-            generatedAt: string;
-        };
         OrderShowroomDto: {
             /** Format: uuid */
             id: string;
             code: string;
             name: string;
-            address: string | null;
             isActive: boolean;
         };
         OrderCreatorDto: {
@@ -950,10 +921,6 @@ export interface components {
         LatestContractDocumentDto: {
             /** Format: uuid */
             id: string;
-            revision: number;
-            templateVersion: string;
-            /** Format: date-time */
-            generatedAt: string;
         };
         MattressDetailsDto: {
             series: string;
@@ -962,15 +929,6 @@ export interface components {
             cover: string;
             quantity: number;
             unitPrice: string;
-        };
-        ServiceLineDto: {
-            id: string;
-            /** @enum {string} */
-            kind: "delivery" | "assembly" | "lifting" | "other";
-            description: string | null;
-            quantity: number;
-            unitPrice: string;
-            lineTotal: string;
         };
         InstallmentScheduleItemDto: {
             /** Format: uuid */
@@ -987,9 +945,6 @@ export interface components {
             status: "upcoming" | "partial" | "due_today" | "overdue" | "paid";
         };
         InstallmentPlanDto: {
-            period: number;
-            financedAmount: string;
-            monthlyPayment: string;
             isLocked: boolean;
             /** Format: date */
             firstPaymentDate: string | null;
@@ -999,10 +954,7 @@ export interface components {
             id: string;
             /** @enum {string} */
             kind: "furniture" | "mattress" | "services";
-            sequence: number;
             number: string;
-            /** Format: date */
-            contractDate: string;
             totalAmount: string;
             requiredPrepayment: string;
             /** @enum {string} */
@@ -1014,9 +966,7 @@ export interface components {
             latestDocument: components["schemas"]["LatestContractDocumentDto"] | null;
             latestMandatoryDocument: components["schemas"]["LatestContractDocumentDto"] | null;
             paidAmount: string;
-            balance: string;
             mattressDetails: components["schemas"]["MattressDetailsDto"] | null;
-            serviceLines: components["schemas"]["ServiceLineDto"][];
             installmentPlan: components["schemas"]["InstallmentPlanDto"] | null;
         };
         OrderDto: {
@@ -1045,18 +995,10 @@ export interface components {
             prepayment: string;
             deliveryCost: string;
             assemblyCost: string;
-            /** @description Computed deliveryCost + assemblyCost; not stored */
-            servicesCost: string;
             hasInstallment: boolean;
             installmentPeriod: number | null;
             installmentSum: string | null;
             installmentMonthlyPayment: string | null;
-            /** Format: date */
-            installmentFirstPaymentDate: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
             totalCost: string;
             paidAmount: string;
             balance: string;
@@ -1450,22 +1392,6 @@ export interface components {
             showrooms: components["schemas"]["AnalyticsShowroomOptionDto"][];
             creators: components["schemas"]["AnalyticsCreatorOptionDto"][];
         };
-        AnalyticsCoverageDto: {
-            /** Format: date */
-            firstOrderDate: string | null;
-            /** Format: date */
-            lastOrderDate: string | null;
-            orderCount: number;
-            withoutShowroom: number;
-            withoutCustomer: number;
-            installmentPlanCount: number;
-            withoutSchedule: number;
-            serviceMismatchCount: number;
-            mattressMissingDetailsCount: number;
-            zeroValueContractCount: number;
-            paymentCount: number;
-            withoutPaymentMethod: number;
-        };
         CompanyBuyerSummaryDto: {
             orderCount: number;
             salesAmount: string;
@@ -1512,12 +1438,8 @@ export interface components {
             averageUnitAmount: string | null;
         };
         CompanyCompositionDto: {
-            /** Format: date-time */
-            generatedAt: string;
-            methodologyVersion: string;
             scope: components["schemas"]["CompanyStatisticsScopeDto"];
             options: components["schemas"]["AnalyticsFilterOptionsDto"];
-            coverage: components["schemas"]["AnalyticsCoverageDto"];
             summary: components["schemas"]["CompanyBuyerSummaryDto"];
             comparisonSummary: components["schemas"]["CompanyBuyerSummaryDto"] | null;
             mix: components["schemas"]["CompanyContractMixDto"][];
@@ -1587,12 +1509,8 @@ export interface components {
             orderCount: number;
         };
         CompanyPaymentsDto: {
-            /** Format: date-time */
-            generatedAt: string;
-            methodologyVersion: string;
             scope: components["schemas"]["CompanyStatisticsScopeDto"];
             options: components["schemas"]["AnalyticsFilterOptionsDto"];
-            coverage: components["schemas"]["AnalyticsCoverageDto"];
             summary: components["schemas"]["CompanyCashSummaryDto"];
             comparisonSummary: components["schemas"]["CompanyCashSummaryDto"] | null;
             daily: components["schemas"]["CompanyCashDayDto"][];
@@ -1657,12 +1575,8 @@ export interface components {
             salesAmount: string;
         };
         CompanyTeamDto: {
-            /** Format: date-time */
-            generatedAt: string;
-            methodologyVersion: string;
             scope: components["schemas"]["CompanyStatisticsScopeDto"];
             options: components["schemas"]["AnalyticsFilterOptionsDto"];
-            coverage: components["schemas"]["AnalyticsCoverageDto"];
             summary: components["schemas"]["CompanyOrderMetricsDto"];
             comparisonSummary: components["schemas"]["CompanyOrderMetricsDto"] | null;
             showrooms: components["schemas"]["CompanyTeamShowroomDto"][];
@@ -1675,13 +1589,6 @@ export interface components {
             salesAmount: string;
             averageOrderAmount: string | null;
             receiptsAmount: string;
-        };
-        CompanyShowroomDto: {
-            id: string | null;
-            name: string;
-            isActive: boolean;
-            orderCount: number;
-            salesAmount: string;
         };
         CompanyMixDto: {
             furniture: string;
@@ -1702,17 +1609,12 @@ export interface components {
             overpaidContractCount: number;
         };
         CompanyOverviewDto: {
-            /** Format: date-time */
-            generatedAt: string;
-            methodologyVersion: string;
             scope: components["schemas"]["CompanyStatisticsScopeDto"];
             options: components["schemas"]["AnalyticsFilterOptionsDto"];
-            coverage: components["schemas"]["AnalyticsCoverageDto"];
             summary: components["schemas"]["CompanySummaryDto"];
             comparisonSummary: components["schemas"]["CompanySummaryDto"] | null;
             daily: components["schemas"]["CompanyDailyDto"][];
             comparisonDaily: components["schemas"]["CompanyDailyDto"][];
-            showrooms: components["schemas"]["CompanyShowroomDto"][];
             mix: components["schemas"]["CompanyMixDto"];
             exposure: components["schemas"]["CompanyExposureDto"];
         };
@@ -1739,14 +1641,6 @@ export interface components {
             totalAmount: string;
             page: number;
             pageSize: number;
-        };
-        CompanyAnalyticsFoundationDto: {
-            /** Format: date-time */
-            generatedAt: string;
-            methodologyVersion: string;
-            scope: components["schemas"]["CompanyStatisticsScopeDto"];
-            options: components["schemas"]["AnalyticsFilterOptionsDto"];
-            coverage: components["schemas"]["AnalyticsCoverageDto"];
         };
         StatisticsSummaryDto: {
             orderCount: number;
@@ -2110,13 +2004,11 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            201: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["ContractDocumentDto"];
-                };
+                content?: never;
             };
         };
     };
@@ -2153,13 +2045,11 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            201: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["ContractDocumentDto"];
-                };
+                content?: never;
             };
         };
     };
@@ -2269,7 +2159,7 @@ export interface operations {
             };
         };
     };
-    OrdersController_get: {
+    OrdersController_generateInstallmentSchedule: {
         parameters: {
             query?: never;
             header?: never;
@@ -2280,7 +2170,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2325,27 +2215,6 @@ export interface operations {
         };
         responses: {
             200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OrderDto"];
-                };
-            };
-        };
-    };
-    OrdersController_generateInstallmentSchedule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3500,47 +3369,6 @@ export interface operations {
                 };
             };
             /** @description Invalid analytics detail filters. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Available only to administrators. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    StatisticsController_companyFoundation: {
-        parameters: {
-            query?: {
-                dateFrom?: string;
-                dateTo?: string;
-                comparison?: "previous" | "year" | "none";
-                /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
-                showroomIds?: string[];
-                /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
-                creatorIds?: string[];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompanyAnalyticsFoundationDto"];
-                };
-            };
-            /** @description Invalid analytics filters. */
             400: {
                 headers: {
                     [name: string]: unknown;

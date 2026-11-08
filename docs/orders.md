@@ -6,11 +6,22 @@ Document generation supports seven independent templates: mandatory, standard fu
 
 Статус, назначения сотрудников и дата/время установки удалены из интерфейса, API и рабочей БД согласованной миграцией 10.10.2026. Создатель заказа хранится отдельно как неизменяемая обязательная связь с сотрудником: это аудит создания, а не назначение ответственного дизайнера. Точный SQL хранится в файле миграции, а сведения о применении и резервной копии — в [журнале миграций](history/migrations.md).
 
+The API returns order lists and mutation results; `GET /api/v1/orders/:id`
+has been removed. Unused response fields were removed: order `servicesCost`,
+`createdAt`, `updatedAt` and `installmentFirstPaymentDate`; contract `sequence`,
+`contractDate`, `balance` and `serviceLines`; nested installment-plan `period`,
+`financedAmount` and `monthlyPayment`; order-showroom `address`; and latest-PDF
+`revision`, `templateVersion` and `generatedAt`. Order-level installment terms,
+calendar schedules, document identity/readiness and optimistic `version` remain.
+Persistence still retains contract dates, versions, audit timestamps and document
+revision metadata. Both document-generation POST endpoints return `204` with no
+body; downloading the latest PDF uses the existing GET endpoints.
+
 ## Интерфейс и права
 
 Весь интерфейс CRM — на русском: подписи, сообщения, ошибки и средства доступности. Числа отображаются в `ru-RU`. Сырые сообщения сервера не показываются пользователю.
 
-Страница `/orders` доступна всем пяти ролям сотрудников. Все сотрудники могут просматривать и редактировать заказы и выбирать/создавать заказчиков. Создавать заказы могут только администратор и дизайнер; удалять — только администратор. Права проверяются в интерфейсе и API; управление пользователями остаётся у администратора. См. [матрицу прав](roles.md).
+Страница `/orders` доступна обеим поддерживаемым ролям сотрудников. Все сотрудники могут просматривать и редактировать заказы и выбирать/создавать заказчиков. Создавать заказы могут администратор и дизайнер; удалять — только администратор. Права проверяются в интерфейсе и API; управление пользователями остаётся у администратора. См. [матрицу прав](roles.md).
 
 Таблица с серверной пагинацией использует общий BASE договоров как публичный
 номер агрегата. Отдельного номера и поля `orders.number` у заказа нет. Таблица
@@ -157,7 +168,6 @@ NULL. PATCH без полей доставки сохраняет их; явны
 | ---------------------------------------------------------- | --------------------------------------- |
 | `GET /api/v1/orders`                                       | Список с пагинацией                     |
 | `GET /api/v1/orders/filter-options`                        | Салоны и создатели для фильтров         |
-| `GET /api/v1/orders/:id`                                   | Получение заказа                        |
 | `POST /api/v1/orders`                                      | Создание администратором или дизайнером |
 | `PATCH /api/v1/orders/:id`                                 | Сохранение с текущей `version`          |
 | `DELETE /api/v1/orders/:id`                                | Удаление администратором, ответ 204     |
@@ -193,8 +203,9 @@ NULL. PATCH без полей доставки сохраняет их; явны
 `assemblyCost`, `liftingCost`, `installmentSum`, `installmentMonthlyPayment`, а
 также `unitPrice` и `requiredPrepayment` для матрасов. Диапазон — от 0 до
 9 999 999 999,99 ₽; более двух знаков после запятой отклоняются без округления.
-Плоские поля ответа вычисляются из агрегата договоров. `servicesCost` равен
-доставке плюс сборке; подъём в него не входит. Доплата вычисляется как
+Плоские поля ответа вычисляются из агрегата договоров. Стоимость услуг равна
+доставке плюс сборке; подъём в неё не входит. Отдельное поле ответа
+`servicesCost` удалено. Доплата вычисляется как
 `productCost - prepayment`; для рассрочки это значение хранится в
 `installment_plans.financed_amount`.
 

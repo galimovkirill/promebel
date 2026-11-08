@@ -1,6 +1,6 @@
 import { Prisma } from '../../generated/prisma/client';
 import type { CompanyStatisticsScopeDto } from './company-statistics.dto';
-import { companyFoundationQuery } from './company-statistics.query';
+import { companyOptionsQuery } from './company-statistics.query';
 import {
   companyExposure,
   companyFacts,
@@ -43,7 +43,7 @@ export function companyPaymentsQuery(
       COALESCE(sum(p.amount),0)::text AS receipts
       FROM scoped_payments p WHERE ${where} GROUP BY (p.received_at AT TIME ZONE 'Europe/Moscow')::date) d),'[]'::jsonb)`;
   return Prisma.sql`
-    WITH foundation AS (${companyFoundationQuery(scope)}), ${companyFacts(scope)},
+    WITH foundation AS (${companyOptionsQuery()}), ${companyFacts(scope)},
     scoped_payments AS (SELECT p.* FROM contract_payments p JOIN scoped_contracts c ON c.id=p.contract_id),
     aging_groups(bucket,first_day,last_day) AS (VALUES ('1-7',1,7),('8-30',8,30),('31-60',31,60),('61+',61,NULL::int))
     SELECT foundation.*,

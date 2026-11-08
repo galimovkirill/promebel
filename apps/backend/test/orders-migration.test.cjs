@@ -11,6 +11,140 @@ const testUrl = process.env.TEST_DATABASE_URL;
 if (!testUrl || !new URL(testUrl).pathname.endsWith('_test'))
   throw new Error('Use a dedicated TEST_DATABASE_URL ending in _test.');
 
+test('service-line cleanup preserves totals and refuses meaningful legacy values atomically', async () => {
+  const pool = new Pool({ connectionString: testUrl });
+  const client = await pool.connect();
+  const original = readFileSync(
+    resolve(
+      __dirname,
+      '../prisma/migrations/202610110003_order_contracts/migration.sql',
+    ),
+    'utf8',
+  );
+  const start = original.indexOf('CREATE TABLE service_contract_lines (');
+  const createTable = original.slice(
+    start,
+    original.indexOf('\n);', start) + 3,
+  );
+  const migration = readFileSync(
+    resolve(
+      __dirname,
+      '../prisma/migrations/202611080002_service_line_cleanup/migration.sql',
+    ),
+    'utf8',
+  );
+  try {
+    for (const variant of ['empty', 'compatible', 'description', 'quantity']) {
+      const schema = `service_cleanup_${randomBytes(6).toString('hex')}`;
+      try {
+        await client.query(`CREATE SCHEMA ${schema}`);
+        await client.query(`SET search_path TO ${schema}`);
+        await client.query(
+          "CREATE TYPE service_kind AS ENUM ('delivery', 'assembly', 'lifting', 'other')",
+        );
+        await client.query('CREATE TABLE contracts (id UUID PRIMARY KEY)');
+        await client.query(createTable);
+        const contractId = '11111111-1111-4111-8111-111111111111';
+        await client.query('INSERT INTO contracts VALUES ($1)', [contractId]);
+        if (variant !== 'empty') {
+          await client.query(
+            `INSERT INTO service_contract_lines
+            (id, contract_id, kind, description, quantity, unit_price, line_total)
+            VALUES ('22222222-2222-4222-8222-222222222222', $1, 'other', $2, $3, $4, 100.25)`,
+            [
+              contractId,
+              variant === 'description' ? 'Сохранить текст' : null,
+              variant === 'quantity' ? 5 : 1,
+              variant === 'quantity' ? '20.05' : '100.25',
+            ],
+          );
+        }
+        const before = (
+          await client.query('SELECT * FROM service_contract_lines ORDER BY id')
+        ).rows;
+        if (['description', 'quantity'].includes(variant)) {
+          await assert.rejects(
+            client.query(migration),
+            /Existing data was not changed/,
+          );
+          await client.query('ROLLBACK');
+          assert.deepEqual(
+            (
+              await client.query(
+                'SELECT * FROM service_contract_lines ORDER BY id',
+              )
+            ).rows,
+            before,
+          );
+          continue;
+        }
+        await client.query(migration);
+        assert.deepEqual(
+          (
+            await client.query(
+              'SELECT * FROM service_contract_lines ORDER BY id',
+            )
+          ).rows,
+          before.map(({ id, contract_id, kind, line_total }) => ({
+            id,
+            contract_id,
+            kind,
+            line_total,
+          })),
+        );
+        const columns = (
+          await client.query(
+            `SELECT column_name FROM information_schema.columns
+          WHERE table_schema=$1 AND table_name='service_contract_lines' ORDER BY ordinal_position`,
+            [schema],
+          )
+        ).rows;
+        assert.deepEqual(
+          columns.map((row) => row.column_name),
+          ['id', 'contract_id', 'kind', 'line_total'],
+        );
+        for (const amount of ['-0.01', 'NaN']) {
+          await assert.rejects(
+            client.query(
+              `INSERT INTO service_contract_lines (id, contract_id, kind, line_total)
+            VALUES ('33333333-3333-4333-8333-333333333333', $1, 'delivery', $2)`,
+              [contractId, amount],
+            ),
+            (error) => error.code === '23514',
+          );
+        }
+        await client.query(
+          `INSERT INTO service_contract_lines (id, contract_id, kind, line_total)
+          VALUES ('33333333-3333-4333-8333-333333333333', $1, 'delivery', 0)`,
+          [contractId],
+        );
+        await assert.rejects(
+          client.query(
+            `UPDATE service_contract_lines SET contract_id='99999999-9999-4999-8999-999999999999'`,
+          ),
+          (error) => error.code === '23503',
+        );
+        await client.query('DELETE FROM contracts WHERE id=$1', [contractId]);
+        assert.equal(
+          (
+            await client.query(
+              'SELECT count(*)::int AS count FROM service_contract_lines',
+            )
+          ).rows[0].count,
+          0,
+        );
+      } finally {
+        await client.query('ROLLBACK');
+        await client.query('SET search_path TO public');
+        await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+      }
+    }
+  } finally {
+    client.release();
+    await pool.end();
+  }
+});
+
 test('payment reversal removal preserves receipts and allocations and refuses existing reversals', async () => {
   const pool = new Pool({ connectionString: testUrl });
   const client = await pool.connect();

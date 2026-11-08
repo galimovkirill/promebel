@@ -1,7 +1,7 @@
 import { Prisma } from '../../generated/prisma/client';
 import type { CompanyStatisticsScopeDto } from './company-statistics.dto';
 import {
-  companyFoundationQuery,
+  companyOptionsQuery,
   companyOrderWhere,
 } from './company-statistics.query';
 
@@ -35,7 +35,7 @@ export function companyTeamQuery(scope: CompanyStatisticsScopeDto) {
     FROM (SELECT v.order_date::text AS date, count(*)::int AS count, sum(v.amount)::text AS amount
       FROM order_values v WHERE ${condition} GROUP BY v.order_date) d), '[]'::jsonb)`;
   return Prisma.sql`
-    WITH foundation AS (${companyFoundationQuery(scope)}),
+    WITH foundation AS (${companyOptionsQuery()}),
     order_values AS (
       SELECT o.id, o.order_date, o.showroom_id, o.created_by_id, COALESCE(sum(c.total_amount), 0) AS amount
       FROM orders o LEFT JOIN contracts c ON c.order_id = o.id ${companyOrderWhere(scope)}

@@ -3,7 +3,7 @@ import type { HttpError } from '@refinedev/core';
 import { Alert, App, Button, Modal, Typography } from 'antd';
 import { useState } from 'react';
 import { api, downloadApiFile } from '../../api/client';
-import type { Contract, ContractDocument, Order, User } from '../../api/types';
+import type { Contract, Order, User } from '../../api/types';
 import { canCreateOrder, canDeleteOrder } from '../../auth/permissions';
 import { OrderModal } from './order-modal';
 import { PaymentHistoryModal } from './payment-history-modal';
@@ -102,7 +102,7 @@ export function OrdersPage() {
     }
     setGeneratingContractId(contract.id);
     try {
-      await api<ContractDocument>(`/contracts/${contract.id}/documents`, {
+      await api<void>(`/contracts/${contract.id}/documents`, {
         method: 'POST',
       });
       await tableQuery.refetch();
@@ -141,10 +141,9 @@ export function OrdersPage() {
     }
     setGeneratingContractId(`mandatory:${contract.id}`);
     try {
-      await api<ContractDocument>(
-        `/contracts/${contract.id}/documents/mandatory`,
-        { method: 'POST' },
-      );
+      await api<void>(`/contracts/${contract.id}/documents/mandatory`, {
+        method: 'POST',
+      });
       await tableQuery.refetch();
       void message.success('Обязательный договор сформирован.');
       await downloadMandatoryContract(contract);

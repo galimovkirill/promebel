@@ -12,7 +12,7 @@ import {
   Min,
 } from 'class-validator';
 import {
-  CompanyAnalyticsFoundationDto,
+  CompanyAnalyticsContextDto,
   CompanyStatisticsQueryDto,
   CompanyStatisticsScopeDto,
 } from './company-statistics.dto';
@@ -26,13 +26,6 @@ export class CompanySummaryDto {
 }
 export class CompanyDailyDto {
   @ApiProperty({ format: 'date' }) date!: string;
-  @ApiProperty() orderCount!: number;
-  @ApiProperty() salesAmount!: string;
-}
-export class CompanyShowroomDto {
-  @ApiProperty({ type: String, nullable: true }) id!: string | null;
-  @ApiProperty() name!: string;
-  @ApiProperty() isActive!: boolean;
   @ApiProperty() orderCount!: number;
   @ApiProperty() salesAmount!: string;
 }
@@ -53,13 +46,12 @@ export class CompanyExposureDto {
   @ApiProperty() installmentPlanCount!: number;
   @ApiProperty() overpaidContractCount!: number;
 }
-export class CompanyOverviewDto extends CompanyAnalyticsFoundationDto {
+export class CompanyOverviewDto extends CompanyAnalyticsContextDto {
   @ApiProperty({ type: CompanySummaryDto }) summary!: CompanySummaryDto;
   @ApiProperty({ type: CompanySummaryDto, nullable: true })
   comparisonSummary!: CompanySummaryDto | null;
   @ApiProperty({ type: [CompanyDailyDto] }) daily!: CompanyDailyDto[];
   @ApiProperty({ type: [CompanyDailyDto] }) comparisonDaily!: CompanyDailyDto[];
-  @ApiProperty({ type: [CompanyShowroomDto] }) showrooms!: CompanyShowroomDto[];
   @ApiProperty({ type: CompanyMixDto }) mix!: CompanyMixDto;
   @ApiProperty({ type: CompanyExposureDto }) exposure!: CompanyExposureDto;
 }

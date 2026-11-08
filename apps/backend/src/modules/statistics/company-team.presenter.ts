@@ -5,20 +5,14 @@ import {
   analyticsOrderMetrics,
 } from './company-overview.presenter';
 
-export type TeamRow = Omit<
-  CompanyTeamDto,
-  'scope' | 'generatedAt' | 'methodologyVersion'
->;
+export type TeamRow = Omit<CompanyTeamDto, 'scope'>;
 export function presentCompanyTeam(
   row: TeamRow,
   scope: CompanyStatisticsScopeDto,
-  now: Date,
 ): CompanyTeamDto {
   return {
-    ...row,
+    options: row.options,
     scope,
-    generatedAt: now.toISOString(),
-    methodologyVersion: 'company-v1',
     summary: analyticsOrderMetrics(row.summary),
     comparisonSummary: row.comparisonSummary
       ? analyticsOrderMetrics(row.comparisonSummary)

@@ -480,8 +480,6 @@ async function resetDemoData(email: string, password: string) {
               id: uuid(6 + lineIndex, index + 1000),
               contractId: serviceId,
               kind: kind as 'delivery' | 'assembly' | 'lifting',
-              quantity: 1,
-              unitPrice: amount as Prisma.Decimal,
               lineTotal: amount as Prisma.Decimal,
             });
           });

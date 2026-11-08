@@ -65,18 +65,6 @@ export class OrdersController {
     return this.orders.create(input, request.currentUser.id);
   }
 
-  @Get(':id')
-  @ApiOkResponse({ type: OrderDto })
-  get(
-    @Param(
-      'id',
-      new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND }),
-    )
-    id: string,
-  ) {
-    return this.orders.get(id);
-  }
-
   @Post(':id/installment-schedule')
   @Roles('admin', 'designer')
   @ApiCreatedResponse({ type: OrderDto })

@@ -48,7 +48,6 @@
 сотрудника через запрос нельзя.
 
 Раздел [«Аналитика»](analytics.md) `/analytics` и
-`GET /api/v1/statistics/company/foundation`,
 `GET /api/v1/statistics/company/overview`,
 `GET /api/v1/statistics/company/team`,
 `GET /api/v1/statistics/company/payments`,

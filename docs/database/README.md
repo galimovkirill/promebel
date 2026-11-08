@@ -72,6 +72,15 @@ lock it refuses to proceed if any refund records exist; their treatment needs a
 separate approved cleanup. Coordinate migration and backend restart. Demo reset
 now generates incoming payments only. Historical migrations remain unchanged.
 
+Migration `202611080002_service_line_cleanup` removes service-line descriptions,
+quantities and unit prices, retaining line totals and all rows/relationships.
+It locks the service-line table and refuses to run if any description is non-null,
+any quantity differs from one, or any unit price differs from its total. It does
+not discard incompatible legacy values. The remaining total is constrained to
+be nonnegative and not numeric NaN. Apply during a coordinated backend restart.
+Demo reset stores only service-line totals; mattress quantities/prices remain.
+See the [approved scope](../proposals/service-line-cleanup.md).
+
 ## Standalone creation alternative
 
 Миграция `202610100003_order_date_lifting_customer_passport` добавляет дату оформления заказа (`DATE`, значение по умолчанию — текущая дата по Москве), отдельный подъём (`NUMERIC(12,2)`, 0 для старых заказов) и необязательные паспортные поля клиента (`VARCHAR(32)`/`VARCHAR(255)`, NULL у прежних клиентов). Историческая дата оформления берётся из `created_at` по Москве. См. [журнал миграций](../history/migrations.md).

@@ -1,5 +1,5 @@
 import type {
-  CompanyAnalyticsFoundation,
+  CompanyAnalyticsContext,
   CompanyComposition,
   CompanyBuyers,
   CompanyDetails,
@@ -115,7 +115,7 @@ function orders(mode: Mode): Row[] {
   return [...current, ...history];
 }
 export function analyticsCompositionFixture(
-  foundation: CompanyAnalyticsFoundation,
+  foundation: CompanyAnalyticsContext,
   params: URLSearchParams,
   view: 'composition' | 'buyers' | 'details',
   mode: Mode,

@@ -204,10 +204,8 @@ async function executeRequest<T>(
                                     typeof body.message === 'string'
                                   ? body.message
                                   : path.startsWith('/orders') &&
-                                      (body.message ===
-                                        'An order with this contract number already exists.' ||
-                                        body.message ===
-                                          'An order or contract with this number already exists.')
+                                      body.message ===
+                                        'An order or contract with this number already exists.'
                                     ? 'Заказ с таким номером договора уже существует. Укажите другой номер.'
                                     : path.startsWith('/orders') &&
                                         body.message ===

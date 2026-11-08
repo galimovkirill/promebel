@@ -4,8 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import type { MyStatisticsQueryDto } from './statistics.dto';
 import type { CompanyStatisticsQueryDto } from './company-statistics.dto';
 import { companyStatisticsScope } from './company-statistics.scope';
-import { companyFoundationQuery } from './company-statistics.query';
-import type { FoundationRow } from './company-statistics.query';
+import type { OptionsRow } from './company-statistics.query';
 import type {
   CompanyDetailRowDto,
   CompanyDetailsQueryDto,
@@ -118,7 +117,7 @@ export class StatisticsService {
 
   private validateCompanySelections(
     scope: ReturnType<typeof companyStatisticsScope>,
-    row: Pick<FoundationRow, 'options'>,
+    row: Pick<OptionsRow, 'options'>,
   ) {
     if (
       scope.creatorIds.some(
@@ -186,13 +185,13 @@ export class StatisticsService {
       companyCompositionQuery(scope),
     );
     this.validateCompanySelections(scope, row);
-    return presentCompanyComposition(row, scope, now);
+    return presentCompanyComposition(row, scope);
   }
   async companyBuyers(input: CompanyBuyersQueryDto) {
     const scope = companyStatisticsScope(input);
     const [row] = await this.prisma.$queryRaw<
       {
-        options: FoundationRow['options'];
+        options: OptionsRow['options'];
         data: CompanyBuyerRowDto[];
         total: number;
         totalAmount: string;
@@ -217,7 +216,7 @@ export class StatisticsService {
       companyPaymentsQuery(scope, today),
     );
     this.validateCompanySelections(scope, row);
-    return presentCompanyPayments(row, scope, now);
+    return presentCompanyPayments(row, scope);
   }
 
   async companyPaymentDetails(input: CompanyPaymentDetailsQueryDto) {
@@ -270,7 +269,7 @@ export class StatisticsService {
       companyTeamQuery(scope),
     );
     this.validateCompanySelections(scope, row);
-    return presentCompanyTeam(row, scope, now);
+    return presentCompanyTeam(row, scope);
   }
 
   async companyOverview(input: CompanyStatisticsQueryDto) {
@@ -281,7 +280,7 @@ export class StatisticsService {
       companyOverviewQuery(scope, today),
     );
     this.validateCompanySelections(scope, row);
-    return presentCompanyOverview(row, scope, now);
+    return presentCompanyOverview(row, scope);
   }
 
   async companyDetails(
@@ -335,20 +334,6 @@ export class StatisticsService {
         ...item,
         amount: analyticsMoney(item.amount),
       })),
-    };
-  }
-
-  async companyFoundation(input: CompanyStatisticsQueryDto) {
-    const scope = companyStatisticsScope(input);
-    const [row] = await this.prisma.$queryRaw<FoundationRow[]>(
-      companyFoundationQuery(scope),
-    );
-    this.validateCompanySelections(scope, row);
-    return {
-      generatedAt: new Date().toISOString(),
-      methodologyVersion: 'company-v1',
-      scope,
-      ...row,
     };
   }
 

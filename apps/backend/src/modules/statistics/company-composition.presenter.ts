@@ -3,20 +3,14 @@ import type { CompanyCompositionDto } from './company-composition.dto';
 import type { CompanyStatisticsScopeDto } from './company-statistics.dto';
 import { analyticsMoney } from './company-overview.presenter';
 const Decimal = Prisma.Decimal.clone({ precision: 40 });
-export type CompositionRow = Omit<
-  CompanyCompositionDto,
-  'scope' | 'generatedAt' | 'methodologyVersion'
->;
+export type CompositionRow = Omit<CompanyCompositionDto, 'scope'>;
 export function presentCompanyComposition(
   row: CompositionRow,
   scope: CompanyStatisticsScopeDto,
-  now: Date,
 ): CompanyCompositionDto {
   return {
-    ...row,
+    options: row.options,
     scope,
-    generatedAt: now.toISOString(),
-    methodologyVersion: 'company-v1',
     summary: {
       ...row.summary,
       salesAmount: analyticsMoney(row.summary.salesAmount),

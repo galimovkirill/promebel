@@ -2,7 +2,7 @@ import { Button, DatePicker, Form, Select, Space } from 'antd';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 import { useState } from 'react';
-import type { CompanyAnalyticsFoundation } from '../../api/types';
+import type { CompanyAnalyticsContext } from '../../api/types';
 import { currentOrderDate } from '../orders/order-date';
 
 export type AnalyticsFilters = {
@@ -32,7 +32,7 @@ function validDate(value: string) {
   );
 }
 
-export function validateAnalyticsFilters(filters: AnalyticsFilters) {
+function validateAnalyticsFilters(filters: AnalyticsFilters) {
   const days =
     (Date.parse(`${filters.dateTo}T00:00:00Z`) -
       Date.parse(`${filters.dateFrom}T00:00:00Z`)) /
@@ -53,7 +53,7 @@ export function validateAnalyticsFilters(filters: AnalyticsFilters) {
     filters.creatorIds.length > 50 ||
     filters.showroomIds.some(
       (id) =>
-        !/^(?:unassigned|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.test(
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
           id,
         ),
     ) ||
@@ -123,7 +123,7 @@ export function AnalyticsFilterForm({
   onReset,
 }: {
   initial: AnalyticsFilters;
-  options?: CompanyAnalyticsFoundation['options'];
+  options?: CompanyAnalyticsContext['options'];
   onApply: (filters: AnalyticsFilters) => void;
   onReset: () => void;
 }) {
@@ -168,16 +168,12 @@ export function AnalyticsFilterForm({
       ? preferredPreset
       : presets.find(({ kind }) => matchesPeriod(kind))?.kind;
   const showroomOptions = [
-    { value: 'unassigned', label: 'Без салона' },
     ...(options?.showrooms.map((s) => ({
       value: s.id,
       label: `${s.name} · ${s.code}${s.isActive ? '' : ' · Архив'}`,
     })) ?? []),
     ...initial.showroomIds
-      .filter(
-        (id) =>
-          id !== 'unassigned' && !options?.showrooms.some((s) => s.id === id),
-      )
+      .filter((id) => !options?.showrooms.some((s) => s.id === id))
       .map((id) => ({ value: id, label: `Салон ${id}` })),
   ];
   const creatorOptions = [

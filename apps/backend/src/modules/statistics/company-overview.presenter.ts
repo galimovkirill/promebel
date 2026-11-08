@@ -1,10 +1,9 @@
 import { Prisma } from '../../generated/prisma/client';
-import type { FoundationRow } from './company-statistics.query';
+import type { OptionsRow } from './company-statistics.query';
 import type {
   CompanyDailyDto,
   CompanyExposureDto,
   CompanyMixDto,
-  CompanyShowroomDto,
   CompanySummaryDto,
 } from './company-overview.dto';
 import type { CompanyStatisticsScopeDto } from './company-statistics.dto';
@@ -15,12 +14,11 @@ type RawSummary = Pick<
   CompanySummaryDto,
   'orderCount' | 'salesAmount' | 'receiptsAmount'
 >;
-export type OverviewRow = FoundationRow & {
+export type OverviewRow = OptionsRow & {
   summary: RawSummary;
   comparisonSummary: RawSummary | null;
   daily: CompanyDailyDto[];
   comparisonDaily: CompanyDailyDto[];
-  showrooms: CompanyShowroomDto[];
   mix: CompanyMixDto;
   exposure: CompanyExposureDto;
 };
@@ -72,13 +70,10 @@ export function analyticsDaily(
 export function presentCompanyOverview(
   row: OverviewRow,
   scope: CompanyStatisticsScopeDto,
-  now: Date,
 ) {
   return {
-    ...row,
+    options: row.options,
     scope,
-    generatedAt: now.toISOString(),
-    methodologyVersion: 'company-v1',
     summary: summary(row.summary),
     comparisonSummary: row.comparisonSummary
       ? summary(row.comparisonSummary)
@@ -88,10 +83,6 @@ export function presentCompanyOverview(
       row.comparisonDaily,
       scope.comparisonPeriod,
     ),
-    showrooms: row.showrooms.map((item) => ({
-      ...item,
-      salesAmount: analyticsMoney(item.salesAmount),
-    })),
     mix: {
       furniture: analyticsMoney(row.mix.furniture),
       mattress: analyticsMoney(row.mix.mattress),

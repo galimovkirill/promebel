@@ -35,6 +35,7 @@ Its Prisma ledger contained all 32 committed migrations through
 | `202611040001_remove_employee_roles`                | Pending         | Converts retired employee roles to `designer`, preserves users and historical references, and restricts roles to `admin`/`designer`. Must be applied on each target database.                                              |
 | `202611040002_blacklist_requests`                   | Pending         | Adds a separate approval queue, audit links and constraints; preserves all active blacklist entries without backfill.                                                                                                      |
 | `202611060001_required_order_assignments`           | 7 November 2026 | Makes customer and showroom links mandatory; fills only missing links with clearly named fallback records and retains existing order aggregates and files.                                                                 |
+| `202611080002_service_line_cleanup`                 | Pending         | Drops redundant service-line columns after checking null descriptions, unit quantities and equal prices/totals. Retains rows and relationships; not applied to the working database.                                       |
 
 On 7 November 2026, the working Docker database `promebel` was backed up to
 `backups/promebel-20261107-130302.dump`, then `make db ACTION=deploy` applied

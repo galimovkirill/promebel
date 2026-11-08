@@ -84,29 +84,9 @@ export class AnalyticsFilterOptionsDto {
   creators!: AnalyticsCreatorOptionDto[];
 }
 
-export class AnalyticsCoverageDto {
-  @ApiProperty({ type: String, format: 'date', nullable: true })
-  firstOrderDate!: string | null;
-  @ApiProperty({ type: String, format: 'date', nullable: true })
-  lastOrderDate!: string | null;
-  @ApiProperty() orderCount!: number;
-  @ApiProperty() withoutShowroom!: number;
-  @ApiProperty() withoutCustomer!: number;
-  @ApiProperty() installmentPlanCount!: number;
-  @ApiProperty() withoutSchedule!: number;
-  @ApiProperty() serviceMismatchCount!: number;
-  @ApiProperty() mattressMissingDetailsCount!: number;
-  @ApiProperty() zeroValueContractCount!: number;
-  @ApiProperty() paymentCount!: number;
-  @ApiProperty() withoutPaymentMethod!: number;
-}
-
-export class CompanyAnalyticsFoundationDto {
-  @ApiProperty({ type: String, format: 'date-time' }) generatedAt!: string;
-  @ApiProperty() methodologyVersion!: string;
+export class CompanyAnalyticsContextDto {
   @ApiProperty({ type: CompanyStatisticsScopeDto })
   scope!: CompanyStatisticsScopeDto;
   @ApiProperty({ type: AnalyticsFilterOptionsDto })
   options!: AnalyticsFilterOptionsDto;
-  @ApiProperty({ type: AnalyticsCoverageDto }) coverage!: AnalyticsCoverageDto;
 }

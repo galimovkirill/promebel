@@ -1,7 +1,7 @@
 import { Prisma } from '../../generated/prisma/client';
 import type { CompanyStatisticsScopeDto } from './company-statistics.dto';
 import {
-  companyFoundationQuery,
+  companyOptionsQuery,
   companyOrderWhere,
 } from './company-statistics.query';
 import type { CompanyDetailsQueryDto } from './company-overview.dto';
@@ -82,7 +82,7 @@ export function companyOverviewQuery(
     scope.comparisonPeriod?.dateTo,
   );
   return Prisma.sql`
-    WITH foundation AS (${companyFoundationQuery(scope)}), ${companyFacts(scope)},
+    WITH foundation AS (${companyOptionsQuery()}), ${companyFacts(scope)},
     order_values AS (
       SELECT o.*, COALESCE(sum(c.total_amount), 0) AS amount,
         COALESCE(sum(c.total_amount) FILTER (WHERE c.kind = 'furniture'), 0) AS furniture,
@@ -95,11 +95,6 @@ export function companyOverviewQuery(
       ${summary(current, paymentPeriod(scope.period.dateFrom, scope.period.dateTo))} AS summary,
       ${scope.comparisonPeriod ? summary(previous, paymentPeriod(scope.comparisonPeriod.dateFrom, scope.comparisonPeriod.dateTo)) : Prisma.sql`NULL::jsonb`} AS "comparisonSummary",
       ${daily(current)} AS daily, ${daily(previous)} AS "comparisonDaily",
-      COALESCE((SELECT jsonb_agg(jsonb_build_object('id', id, 'name', name, 'isActive', active, 'orderCount', count, 'salesAmount', amount::text) ORDER BY amount DESC, name, id)
-        FROM (SELECT s.id::text AS id, COALESCE(s.name, 'Без салона') AS name, COALESCE(s.is_active, false) AS active,
-          count(*)::int AS count, sum(v.amount) AS amount
-          FROM order_values v LEFT JOIN showrooms s ON s.id = v.showroom_id WHERE ${current}
-          GROUP BY s.id, s.name, s.is_active) ranked), '[]'::jsonb) AS showrooms,
       (SELECT jsonb_build_object('furniture', COALESCE(sum(furniture), 0)::text, 'mattress', COALESCE(sum(mattress), 0)::text, 'services', COALESCE(sum(services), 0)::text) FROM order_values WHERE ${current}) AS mix,
       ${companyExposure(today)} AS exposure
     FROM foundation

@@ -1,7 +1,7 @@
 import { Prisma } from '../../generated/prisma/client';
 import type { CompanyStatisticsScopeDto } from './company-statistics.dto';
 import {
-  companyFoundationQuery,
+  companyOptionsQuery,
   companyOrderWhere,
 } from './company-statistics.query';
 import type { CompanyBuyersQueryDto } from './company-composition.dto';
@@ -50,7 +50,7 @@ export function companyCompositionQuery(scope: CompanyStatisticsScopeDto) {
     'mattressKnownQuantity',(SELECT COALESCE(sum(d.quantity),0)::int FROM period_contracts c JOIN mattress_contract_details d ON d.contract_id=c.id WHERE c.key=${key} AND c.kind='mattress'),
     'mattressMissingDetailsCount',(SELECT count(*)::int FROM period_contracts c LEFT JOIN mattress_contract_details d ON d.contract_id=c.id WHERE c.key=${key} AND c.kind='mattress' AND d.contract_id IS NULL),
     'serviceOrderCount',(SELECT count(*)::int FROM order_values WHERE key=${key} AND services>0)))`;
-  return Prisma.sql`WITH foundation AS (${companyFoundationQuery(scope)}),${companyCompositionFacts(scope)}
+  return Prisma.sql`WITH foundation AS (${companyOptionsQuery()}),${companyCompositionFacts(scope)}
     SELECT foundation.*,${summary('current')} AS summary,${scope.comparisonPeriod ? summary('comparison') : Prisma.sql`NULL::jsonb`} AS "comparisonSummary",
       (SELECT jsonb_agg(jsonb_build_object('kind',kind,'amount',amount,'orderCount',orders,'contractCount',contracts) ORDER BY position)
         FROM (SELECT k.kind,k.position,COALESCE(sum(c.total_amount),0)::text AS amount,count(DISTINCT c.order_id)::int AS orders,count(c.id)::int AS contracts
@@ -76,7 +76,7 @@ export function companyBuyersQuery(
   input: CompanyBuyersQueryDto,
 ) {
   const where = Prisma.sql`b.key='current' ${input.segment ? Prisma.sql`AND b.segment=${input.segment}` : Prisma.empty} ${input.type ? Prisma.sql`AND b.type=${input.type}` : Prisma.empty} ${input.search ? Prisma.sql`AND position(lower(${input.search}) in lower(b.name))>0` : Prisma.empty}`;
-  return Prisma.sql`WITH foundation AS (${companyFoundationQuery(scope)}),${companyCompositionFacts(scope)},filtered_buyers AS (SELECT b.* FROM buyers b WHERE ${where})
+  return Prisma.sql`WITH foundation AS (${companyOptionsQuery()}),${companyCompositionFacts(scope)},filtered_buyers AS (SELECT b.* FROM buyers b WHERE ${where})
     SELECT foundation.options,(SELECT count(*)::int FROM filtered_buyers) AS total,
       (SELECT COALESCE(sum("salesAmount"::numeric),0)::text FROM filtered_buyers) AS "totalAmount",
       COALESCE((SELECT jsonb_agg(to_jsonb(r)-'key' ORDER BY r."salesAmount"::numeric DESC,r.name,r.id) FROM (

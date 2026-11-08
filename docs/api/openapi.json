@@ -559,15 +559,8 @@
           }
         ],
         "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContractDocumentDto"
-                }
-              }
-            }
+          "204": {
+            "description": ""
           }
         },
         "security": [
@@ -630,15 +623,8 @@
           }
         ],
         "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContractDocumentDto"
-                }
-              }
-            }
+          "204": {
+            "description": ""
           }
         },
         "security": [
@@ -898,9 +884,9 @@
         ]
       }
     },
-    "/api/v1/orders/{id}": {
-      "get": {
-        "operationId": "OrdersController_get",
+    "/api/v1/orders/{id}/installment-schedule": {
+      "post": {
+        "operationId": "OrdersController_generateInstallmentSchedule",
         "parameters": [
           {
             "name": "id",
@@ -912,7 +898,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -931,7 +917,9 @@
         "tags": [
           "orders"
         ]
-      },
+      }
+    },
+    "/api/v1/orders/{id}": {
       "patch": {
         "operationId": "OrdersController_update",
         "parameters": [
@@ -990,41 +978,6 @@
         "responses": {
           "204": {
             "description": ""
-          }
-        },
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "tags": [
-          "orders"
-        ]
-      }
-    },
-    "/api/v1/orders/{id}/installment-schedule": {
-      "post": {
-        "operationId": "OrdersController_generateInstallmentSchedule",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrderDto"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -3640,95 +3593,6 @@
         ]
       }
     },
-    "/api/v1/statistics/company/foundation": {
-      "get": {
-        "operationId": "StatisticsController_companyFoundation",
-        "parameters": [
-          {
-            "name": "dateFrom",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "date",
-              "type": "string"
-            }
-          },
-          {
-            "name": "dateTo",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "date",
-              "type": "string"
-            }
-          },
-          {
-            "name": "comparison",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": "previous",
-              "type": "string",
-              "enum": [
-                "previous",
-                "year",
-                "none"
-              ]
-            }
-          },
-          {
-            "name": "showroomIds",
-            "required": false,
-            "in": "query",
-            "description": "Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50.",
-            "schema": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          },
-          {
-            "name": "creatorIds",
-            "required": false,
-            "in": "query",
-            "description": "Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50.",
-            "schema": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CompanyAnalyticsFoundationDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid analytics filters."
-          },
-          "403": {
-            "description": "Available only to administrators."
-          }
-        },
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "tags": [
-          "statistics"
-        ]
-      }
-    },
     "/api/v1/statistics/me": {
       "get": {
         "operationId": "StatisticsController_mine",
@@ -4325,44 +4189,6 @@
           "version"
         ]
       },
-      "ContractDocumentDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "contractId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "main",
-              "mandatory"
-            ]
-          },
-          "revision": {
-            "type": "number"
-          },
-          "templateVersion": {
-            "type": "string"
-          },
-          "generatedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "id",
-          "contractId",
-          "kind",
-          "revision",
-          "templateVersion",
-          "generatedAt"
-        ]
-      },
       "OrderShowroomDto": {
         "type": "object",
         "properties": {
@@ -4376,10 +4202,6 @@
           "name": {
             "type": "string"
           },
-          "address": {
-            "type": "string",
-            "nullable": true
-          },
           "isActive": {
             "type": "boolean"
           }
@@ -4388,7 +4210,6 @@
           "id",
           "code",
           "name",
-          "address",
           "isActive"
         ]
       },
@@ -4421,23 +4242,10 @@
           "id": {
             "type": "string",
             "format": "uuid"
-          },
-          "revision": {
-            "type": "number"
-          },
-          "templateVersion": {
-            "type": "string"
-          },
-          "generatedAt": {
-            "type": "string",
-            "format": "date-time"
           }
         },
         "required": [
-          "id",
-          "revision",
-          "templateVersion",
-          "generatedAt"
+          "id"
         ]
       },
       "MattressDetailsDto": {
@@ -4469,44 +4277,6 @@
           "cover",
           "quantity",
           "unitPrice"
-        ]
-      },
-      "ServiceLineDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "delivery",
-              "assembly",
-              "lifting",
-              "other"
-            ]
-          },
-          "description": {
-            "type": "string",
-            "nullable": true
-          },
-          "quantity": {
-            "type": "number"
-          },
-          "unitPrice": {
-            "type": "string"
-          },
-          "lineTotal": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "description",
-          "quantity",
-          "unitPrice",
-          "lineTotal"
         ]
       },
       "InstallmentScheduleItemDto": {
@@ -4562,15 +4332,6 @@
       "InstallmentPlanDto": {
         "type": "object",
         "properties": {
-          "period": {
-            "type": "number"
-          },
-          "financedAmount": {
-            "type": "string"
-          },
-          "monthlyPayment": {
-            "type": "string"
-          },
           "isLocked": {
             "type": "boolean"
           },
@@ -4587,9 +4348,6 @@
           }
         },
         "required": [
-          "period",
-          "financedAmount",
-          "monthlyPayment",
           "isLocked",
           "firstPaymentDate",
           "schedule"
@@ -4609,15 +4367,8 @@
               "services"
             ]
           },
-          "sequence": {
-            "type": "number"
-          },
           "number": {
             "type": "string"
-          },
-          "contractDate": {
-            "type": "string",
-            "format": "date"
           },
           "totalAmount": {
             "type": "string"
@@ -4663,9 +4414,6 @@
           "paidAmount": {
             "type": "string"
           },
-          "balance": {
-            "type": "string"
-          },
           "mattressDetails": {
             "nullable": true,
             "type": "object",
@@ -4674,12 +4422,6 @@
                 "$ref": "#/components/schemas/MattressDetailsDto"
               }
             ]
-          },
-          "serviceLines": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ServiceLineDto"
-            }
           },
           "installmentPlan": {
             "nullable": true,
@@ -4694,9 +4436,7 @@
         "required": [
           "id",
           "kind",
-          "sequence",
           "number",
-          "contractDate",
           "totalAmount",
           "requiredPrepayment",
           "paymentScheme",
@@ -4705,9 +4445,7 @@
           "latestDocument",
           "latestMandatoryDocument",
           "paidAmount",
-          "balance",
           "mattressDetails",
-          "serviceLines",
           "installmentPlan"
         ]
       },
@@ -4788,10 +4526,6 @@
           "assemblyCost": {
             "type": "string"
           },
-          "servicesCost": {
-            "type": "string",
-            "description": "Computed deliveryCost + assemblyCost; not stored"
-          },
           "hasInstallment": {
             "type": "boolean"
           },
@@ -4806,19 +4540,6 @@
           "installmentMonthlyPayment": {
             "type": "string",
             "nullable": true
-          },
-          "installmentFirstPaymentDate": {
-            "type": "string",
-            "format": "date",
-            "nullable": true
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
           },
           "totalCost": {
             "type": "string"
@@ -4857,14 +4578,10 @@
           "prepayment",
           "deliveryCost",
           "assemblyCost",
-          "servicesCost",
           "hasInstallment",
           "installmentPeriod",
           "installmentSum",
           "installmentMonthlyPayment",
-          "installmentFirstPaymentDate",
-          "createdAt",
-          "updatedAt",
           "totalCost",
           "paidAmount",
           "balance",
@@ -6211,65 +5928,6 @@
           "creators"
         ]
       },
-      "AnalyticsCoverageDto": {
-        "type": "object",
-        "properties": {
-          "firstOrderDate": {
-            "type": "string",
-            "format": "date",
-            "nullable": true
-          },
-          "lastOrderDate": {
-            "type": "string",
-            "format": "date",
-            "nullable": true
-          },
-          "orderCount": {
-            "type": "number"
-          },
-          "withoutShowroom": {
-            "type": "number"
-          },
-          "withoutCustomer": {
-            "type": "number"
-          },
-          "installmentPlanCount": {
-            "type": "number"
-          },
-          "withoutSchedule": {
-            "type": "number"
-          },
-          "serviceMismatchCount": {
-            "type": "number"
-          },
-          "mattressMissingDetailsCount": {
-            "type": "number"
-          },
-          "zeroValueContractCount": {
-            "type": "number"
-          },
-          "paymentCount": {
-            "type": "number"
-          },
-          "withoutPaymentMethod": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "firstOrderDate",
-          "lastOrderDate",
-          "orderCount",
-          "withoutShowroom",
-          "withoutCustomer",
-          "installmentPlanCount",
-          "withoutSchedule",
-          "serviceMismatchCount",
-          "mattressMissingDetailsCount",
-          "zeroValueContractCount",
-          "paymentCount",
-          "withoutPaymentMethod"
-        ]
-      },
       "CompanyBuyerSummaryDto": {
         "type": "object",
         "properties": {
@@ -6454,21 +6112,11 @@
       "CompanyCompositionDto": {
         "type": "object",
         "properties": {
-          "generatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "methodologyVersion": {
-            "type": "string"
-          },
           "scope": {
             "$ref": "#/components/schemas/CompanyStatisticsScopeDto"
           },
           "options": {
             "$ref": "#/components/schemas/AnalyticsFilterOptionsDto"
-          },
-          "coverage": {
-            "$ref": "#/components/schemas/AnalyticsCoverageDto"
           },
           "summary": {
             "$ref": "#/components/schemas/CompanyBuyerSummaryDto"
@@ -6505,11 +6153,8 @@
           }
         },
         "required": [
-          "generatedAt",
-          "methodologyVersion",
           "scope",
           "options",
-          "coverage",
           "summary",
           "comparisonSummary",
           "mix",
@@ -6749,21 +6394,11 @@
       "CompanyPaymentsDto": {
         "type": "object",
         "properties": {
-          "generatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "methodologyVersion": {
-            "type": "string"
-          },
           "scope": {
             "$ref": "#/components/schemas/CompanyStatisticsScopeDto"
           },
           "options": {
             "$ref": "#/components/schemas/AnalyticsFilterOptionsDto"
-          },
-          "coverage": {
-            "$ref": "#/components/schemas/AnalyticsCoverageDto"
           },
           "summary": {
             "$ref": "#/components/schemas/CompanyCashSummaryDto"
@@ -6806,11 +6441,8 @@
           }
         },
         "required": [
-          "generatedAt",
-          "methodologyVersion",
           "scope",
           "options",
-          "coverage",
           "summary",
           "comparisonSummary",
           "daily",
@@ -7054,21 +6686,11 @@
       "CompanyTeamDto": {
         "type": "object",
         "properties": {
-          "generatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "methodologyVersion": {
-            "type": "string"
-          },
           "scope": {
             "$ref": "#/components/schemas/CompanyStatisticsScopeDto"
           },
           "options": {
             "$ref": "#/components/schemas/AnalyticsFilterOptionsDto"
-          },
-          "coverage": {
-            "$ref": "#/components/schemas/AnalyticsCoverageDto"
           },
           "summary": {
             "$ref": "#/components/schemas/CompanyOrderMetricsDto"
@@ -7108,11 +6730,8 @@
           }
         },
         "required": [
-          "generatedAt",
-          "methodologyVersion",
           "scope",
           "options",
-          "coverage",
           "summary",
           "comparisonSummary",
           "showrooms",
@@ -7143,34 +6762,6 @@
           "salesAmount",
           "averageOrderAmount",
           "receiptsAmount"
-        ]
-      },
-      "CompanyShowroomDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "nullable": true
-          },
-          "name": {
-            "type": "string"
-          },
-          "isActive": {
-            "type": "boolean"
-          },
-          "orderCount": {
-            "type": "number"
-          },
-          "salesAmount": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "isActive",
-          "orderCount",
-          "salesAmount"
         ]
       },
       "CompanyMixDto": {
@@ -7243,21 +6834,11 @@
       "CompanyOverviewDto": {
         "type": "object",
         "properties": {
-          "generatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "methodologyVersion": {
-            "type": "string"
-          },
           "scope": {
             "$ref": "#/components/schemas/CompanyStatisticsScopeDto"
           },
           "options": {
             "$ref": "#/components/schemas/AnalyticsFilterOptionsDto"
-          },
-          "coverage": {
-            "$ref": "#/components/schemas/AnalyticsCoverageDto"
           },
           "summary": {
             "$ref": "#/components/schemas/CompanySummaryDto"
@@ -7283,12 +6864,6 @@
               "$ref": "#/components/schemas/CompanyDailyDto"
             }
           },
-          "showrooms": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CompanyShowroomDto"
-            }
-          },
           "mix": {
             "$ref": "#/components/schemas/CompanyMixDto"
           },
@@ -7297,16 +6872,12 @@
           }
         },
         "required": [
-          "generatedAt",
-          "methodologyVersion",
           "scope",
           "options",
-          "coverage",
           "summary",
           "comparisonSummary",
           "daily",
           "comparisonDaily",
-          "showrooms",
           "mix",
           "exposure"
         ]
@@ -7408,34 +6979,6 @@
           "totalAmount",
           "page",
           "pageSize"
-        ]
-      },
-      "CompanyAnalyticsFoundationDto": {
-        "type": "object",
-        "properties": {
-          "generatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "methodologyVersion": {
-            "type": "string"
-          },
-          "scope": {
-            "$ref": "#/components/schemas/CompanyStatisticsScopeDto"
-          },
-          "options": {
-            "$ref": "#/components/schemas/AnalyticsFilterOptionsDto"
-          },
-          "coverage": {
-            "$ref": "#/components/schemas/AnalyticsCoverageDto"
-          }
-        },
-        "required": [
-          "generatedAt",
-          "methodologyVersion",
-          "scope",
-          "options",
-          "coverage"
         ]
       },
       "StatisticsSummaryDto": {

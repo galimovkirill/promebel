@@ -63,10 +63,11 @@ test('company analytics foundation preserves filters without supplementary block
       page.getByRole('button', { name: 'Закрыть фильтры', exact: true }),
     ).toBeVisible();
   await page.getByRole('combobox', { name: 'Салоны', exact: true }).click();
-  await page
-    .locator('.ant-select-dropdown:visible')
-    .getByText('Без салона', { exact: true })
-    .click();
+  await expect(
+    page
+      .locator('.ant-select-dropdown:visible')
+      .getByText('Без салона', { exact: true }),
+  ).toHaveCount(0);
   await page.locator('.ant-select-dropdown:visible').getByText(/Архив/).click();
   await page
     .getByRole('combobox', { name: 'Салоны', exact: true })
@@ -121,7 +122,10 @@ test('company analytics foundation preserves filters without supplementary block
   await expect
     .poll(() => api.analyticsQueries.at(-1))
     .toContain('comparison=none');
-  expect(api.analyticsQueries.at(-1)).toContain('showroomIds=unassigned');
+  expect(api.analyticsQueries.at(-1)).toContain(
+    'showroomIds=10000000-0000-4000-8000-000000000002',
+  );
+  expect(api.analyticsQueries.at(-1)).not.toContain('unassigned');
   expect(api.analyticsQueries.at(-1)).toContain('creatorIds=2');
   await expect(
     page.getByText('Без сравнения', { exact: true }).last(),
@@ -167,6 +171,11 @@ test('company analytics rejects invalid URLs and keeps changes unapplied until s
   await page.goto('/analytics?dateFrom=2026-02-30&dateTo=2026-03-02');
   await expect(page.getByRole('alert')).toContainText(
     'Проверьте фильтры в адресе страницы',
+  );
+  expect(api.analyticsQueries).toHaveLength(0);
+  await page.goto(`/analytics?${period}&showroomIds=unassigned`);
+  await expect(page.getByRole('alert')).toContainText(
+    'Проверьте выбранные салоны и создателей заказов.',
   );
   expect(api.analyticsQueries).toHaveLength(0);
   await page
@@ -248,14 +257,7 @@ test('company analytics shows loading, translated errors, retry and empty data',
     animations: 'disabled',
   });
   api.recover('GET', '/api/v1/statistics/company/overview');
-  for (const key of Object.keys(api.analytics.coverage) as Array<
-    keyof typeof api.analytics.coverage
-  >) {
-    if (typeof api.analytics.coverage[key] === 'number')
-      Object.assign(api.analytics.coverage, { [key]: 0 });
-  }
-  api.analytics.coverage.firstOrderDate = null;
-  api.analytics.coverage.lastOrderDate = null;
+  api.analyticsOverview.summary.orderCount = 0;
   await page.getByRole('button', { name: 'Повторить', exact: true }).click();
   await expect(
     page.getByText('Нет заказов за выбранный период', { exact: true }),
@@ -1661,7 +1663,6 @@ test('company analytics year comparisons retain leap-day and final-day activity 
     showroomIds: [],
     creatorIds: [],
   };
-  api.analytics.coverage.orderCount = 2;
   api.analyticsOverview.daily = [
     { date: '2025-02-28', salesAmount: '20.00', orderCount: 1 },
     { date: '2025-03-01', salesAmount: '30.00', orderCount: 1 },

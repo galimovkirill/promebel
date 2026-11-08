@@ -400,7 +400,6 @@ export function teamCsv(
     filename: `company-${table}`,
     scope: data.scope,
     basis: 'orderDate',
-    generatedAt: data.generatedAt,
     filters: { ...input, table, sort, direction },
     total: rows.length,
     columns: [
@@ -450,7 +449,6 @@ export function compositionCsv(
       filename: 'company-mattress-series',
       scope: data.scope,
       basis: 'orderDate',
-      generatedAt: data.generatedAt,
       filters: { ...input, table },
       total: data.mattressSeries.length,
       columns: [
@@ -480,7 +478,6 @@ export function compositionCsv(
     filename: `company-${table}`,
     scope: data.scope,
     basis: 'orderDate',
-    generatedAt: data.generatedAt,
     filters: { ...input, table },
     total: rows.length,
     columns: [

@@ -1,5 +1,5 @@
 import type {
-  CompanyAnalyticsFoundation,
+  CompanyAnalyticsContext,
   CompanyPaymentDetails,
   CompanyPayments,
   ContractPaymentList,
@@ -110,7 +110,7 @@ function bucket(date: string) {
   return age <= 7 ? '1-7' : age <= 30 ? '8-30' : age <= 60 ? '31-60' : '61+';
 }
 export function analyticsFinanceResponse(
-  foundation: CompanyAnalyticsFoundation,
+  foundation: CompanyAnalyticsContext,
   params: URLSearchParams,
   detail: boolean,
   mode: 'cash' | 'all' | null,

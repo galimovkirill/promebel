@@ -10,7 +10,7 @@ import {
   Min,
 } from 'class-validator';
 import {
-  CompanyAnalyticsFoundationDto,
+  CompanyAnalyticsContextDto,
   CompanyStatisticsQueryDto,
   CompanyStatisticsScopeDto,
 } from './company-statistics.dto';
@@ -61,7 +61,7 @@ export class CompanyMattressSeriesDto {
   @ApiProperty({ type: String, nullable: true }) averageUnitAmount!:
     string | null;
 }
-export class CompanyCompositionDto extends CompanyAnalyticsFoundationDto {
+export class CompanyCompositionDto extends CompanyAnalyticsContextDto {
   @ApiProperty({ type: CompanyBuyerSummaryDto })
   summary!: CompanyBuyerSummaryDto;
   @ApiProperty({ type: CompanyBuyerSummaryDto, nullable: true })

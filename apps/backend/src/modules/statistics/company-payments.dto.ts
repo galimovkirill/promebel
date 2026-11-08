@@ -10,7 +10,7 @@ import {
   Min,
 } from 'class-validator';
 import {
-  CompanyAnalyticsFoundationDto,
+  CompanyAnalyticsContextDto,
   CompanyStatisticsQueryDto,
   CompanyStatisticsScopeDto,
 } from './company-statistics.dto';
@@ -49,7 +49,7 @@ export class CompanyScheduledDayDto {
   @ApiProperty() amount!: string;
   @ApiProperty() orderCount!: number;
 }
-export class CompanyPaymentsDto extends CompanyAnalyticsFoundationDto {
+export class CompanyPaymentsDto extends CompanyAnalyticsContextDto {
   @ApiProperty({ type: CompanyCashSummaryDto }) summary!: CompanyCashSummaryDto;
   @ApiProperty({ type: CompanyCashSummaryDto, nullable: true })
   comparisonSummary!: CompanyCashSummaryDto | null;

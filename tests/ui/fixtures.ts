@@ -13,7 +13,7 @@ import type {
   Order,
   OrderAttachment,
   MyStatistics,
-  CompanyAnalyticsFoundation,
+  CompanyAnalyticsContext,
   CompanyOverview,
   CompanyTeam,
   CompanyDetails,
@@ -83,14 +83,10 @@ export const fixtureOrder: Order = {
   installmentPeriod: 4,
   installmentSum: '62500.25',
   installmentMonthlyPayment: '15625.06',
-  installmentFirstPaymentDate: '2026-11-09',
   productCost: '125000.50',
   prepayment: '62500.25',
   deliveryCost: '1250.99',
   assemblyCost: '5000.25',
-  servicesCost: '6251.24',
-  createdAt: '2026-10-09T00:00:00.000Z',
-  updatedAt: '2026-10-09T00:00:00.000Z',
   orderDate: '2026-10-09',
   deliveryDateFrom: '2026-11-08',
   deliveryDateTo: '2026-11-15',
@@ -103,9 +99,7 @@ export const fixtureOrder: Order = {
     {
       id: 'fixture-furniture-contract',
       kind: 'furniture',
-      sequence: 1,
       number: 'НШ2801/Р',
-      contractDate: '2026-10-09',
       totalAmount: '125000.50',
       requiredPrepayment: '62500.25',
       paymentScheme: 'installment',
@@ -114,13 +108,8 @@ export const fixtureOrder: Order = {
       latestDocument: null,
       latestMandatoryDocument: null,
       paidAmount: '0.00',
-      balance: '125000.50',
       mattressDetails: null,
-      serviceLines: [],
       installmentPlan: {
-        period: 4,
-        financedAmount: '62500.25',
-        monthlyPayment: '15625.06',
         isLocked: false,
         firstPaymentDate: '2026-11-09',
         schedule: [
@@ -170,9 +159,7 @@ export const fixtureOrder: Order = {
     {
       id: 'fixture-services-contract',
       kind: 'services',
-      sequence: 1,
       number: 'НШ2801/У',
-      contractDate: '2026-10-09',
       totalAmount: '6251.24',
       requiredPrepayment: '0.00',
       paymentScheme: 'regular',
@@ -181,34 +168,7 @@ export const fixtureOrder: Order = {
       latestDocument: null,
       latestMandatoryDocument: null,
       paidAmount: '0.00',
-      balance: '6251.24',
       mattressDetails: null,
-      serviceLines: [
-        {
-          id: 'fixture-delivery-line',
-          kind: 'delivery',
-          description: null,
-          quantity: 1,
-          unitPrice: '1250.99',
-          lineTotal: '1250.99',
-        },
-        {
-          id: 'fixture-assembly-line',
-          kind: 'assembly',
-          description: null,
-          quantity: 1,
-          unitPrice: '5000.25',
-          lineTotal: '5000.25',
-        },
-        {
-          id: 'fixture-lifting-line',
-          kind: 'lifting',
-          description: null,
-          quantity: 1,
-          unitPrice: '0.00',
-          lineTotal: '0.00',
-        },
-      ],
       installmentPlan: null,
     },
   ],
@@ -292,7 +252,7 @@ export class MockCrm {
   analyticsPaymentDetailsQueries: string[] = [];
   analyticsFinanceMode: 'cash' | 'all' | null = null;
   analyticsDetails: CompanyDetails | null = null;
-  analyticsOverview: Omit<CompanyOverview, keyof CompanyAnalyticsFoundation> = {
+  analyticsOverview: Omit<CompanyOverview, keyof CompanyAnalyticsContext> = {
     summary: {
       orderCount: 62,
       salesAmount: '18460000.00',
@@ -321,29 +281,6 @@ export class MockCrm {
       orderCount: i < 23 ? 2 : 1,
       salesAmount: i < 30 ? '470000.00' : '380000.00',
     })),
-    showrooms: [
-      {
-        id: fixtureShowroom.id,
-        name: fixtureShowroom.name,
-        isActive: true,
-        orderCount: 32,
-        salesAmount: '9800000.00',
-      },
-      {
-        id: '10000000-0000-4000-8000-000000000002',
-        name: 'Архивный салон',
-        isActive: false,
-        orderCount: 26,
-        salesAmount: '7400000.00',
-      },
-      {
-        id: null,
-        name: 'Без салона',
-        isActive: false,
-        orderCount: 4,
-        salesAmount: '1260000.00',
-      },
-    ],
     mix: {
       furniture: '15200000.00',
       mattress: '1160000.00',
@@ -362,9 +299,7 @@ export class MockCrm {
       overpaidContractCount: 0,
     },
   };
-  analytics: CompanyAnalyticsFoundation = {
-    generatedAt: '2026-11-05T07:30:00.000Z',
-    methodologyVersion: 'company-v1',
+  analytics: CompanyAnalyticsContext = {
     scope: {
       period: { dateFrom: '2026-10-01', dateTo: '2026-10-31' },
       comparison: 'previous',
@@ -387,20 +322,6 @@ export class MockCrm {
         { id: '1', name: 'Администратор Алексей', role: 'admin' },
         { id: '2', name: 'Иванова Анна Сергеевна', role: 'designer' },
       ],
-    },
-    coverage: {
-      firstOrderDate: '2025-03-12',
-      lastOrderDate: '2026-10-31',
-      orderCount: 62,
-      withoutShowroom: 4,
-      withoutCustomer: 3,
-      installmentPlanCount: 12,
-      withoutSchedule: 2,
-      serviceMismatchCount: 0,
-      mattressMissingDetailsCount: 0,
-      zeroValueContractCount: 1,
-      paymentCount: 45,
-      withoutPaymentMethod: 5,
     },
   };
   statistics: MyStatistics = {
@@ -496,7 +417,7 @@ export const test = base.extend<{ api: MockCrm }>({
             ...api.identity,
             email: 'employee@example.test',
             role: api.role,
-            createdAt: fixtureOrder.createdAt,
+            createdAt: '2026-10-09T00:00:00.000Z',
           };
           if (method === 'GET') {
             const attachmentContentMatch = path.match(
@@ -744,7 +665,6 @@ export const test = base.extend<{ api: MockCrm }>({
               analyticsPath === '/api/v1/statistics/company/payments' ||
               analyticsPath === '/api/v1/statistics/company/payment-details' ||
               analyticsPath === '/api/v1/statistics/company/team' ||
-              analyticsPath === '/api/v1/statistics/company/foundation' ||
               analyticsPath === '/api/v1/statistics/company/overview' ||
               analyticsPath === '/api/v1/statistics/company/details'
             ) {
@@ -873,7 +793,7 @@ export const test = base.extend<{ api: MockCrm }>({
               const dateFrom = searchParams.get('dateFrom')!;
               const dateTo = searchParams.get('dateTo')!;
               const comparison = (searchParams.get('comparison') ??
-                'previous') as CompanyAnalyticsFoundation['scope']['comparison'];
+                'previous') as CompanyAnalyticsContext['scope']['comparison'];
               const from = Date.parse(`${dateFrom}T00:00:00Z`);
               const to = Date.parse(`${dateTo}T00:00:00Z`);
               const iso = (value: number) =>
@@ -1116,7 +1036,7 @@ export const test = base.extend<{ api: MockCrm }>({
                   overview.comparisonSummary = null;
                   overview.comparisonDaily = [];
                 }
-                if (result.coverage.orderCount === 0) {
+                if (api.analyticsOverview.summary.orderCount === 0) {
                   overview.summary = {
                     orderCount: 0,
                     salesAmount: '0.00',
@@ -1130,7 +1050,6 @@ export const test = base.extend<{ api: MockCrm }>({
                     mattress: '0.00',
                     services: '0.00',
                   };
-                  overview.showrooms = [];
                 }
                 const dailyFrom = (
                   start: string,
@@ -1142,11 +1061,11 @@ export const test = base.extend<{ api: MockCrm }>({
                   return Array.from({ length }, (_, i) => ({
                     date: iso(Date.parse(start) + i * 86400000),
                     orderCount:
-                      result.coverage.orderCount === 0
+                      api.analyticsOverview.summary.orderCount === 0
                         ? 0
                         : (rows[i]?.orderCount ?? 0),
                     salesAmount:
-                      result.coverage.orderCount === 0
+                      api.analyticsOverview.summary.orderCount === 0
                         ? '0.00'
                         : (rows[i]?.salesAmount ?? '0.00'),
                   }));
@@ -1519,8 +1438,6 @@ export const test = base.extend<{ api: MockCrm }>({
                 .toFixed(2);
               return route.fulfill({ json: { data, paidAmount } });
             }
-            if (path === `/api/v1/orders/${fixtureOrder.id}`)
-              return route.fulfill({ json: api.orders[0] });
           }
           const attachmentMatch = path.match(
             /^\/api\/v1\/orders\/([^/]+)\/attachments(?:\/([^/]+))?$/,
@@ -1850,7 +1767,7 @@ export const test = base.extend<{ api: MockCrm }>({
                   : contract,
               ),
             }));
-            return route.fulfill({ status: 201, json: document });
+            return route.fulfill({ status: 204 });
           }
           if (
             api.allowMutations &&
@@ -1879,7 +1796,7 @@ export const test = base.extend<{ api: MockCrm }>({
                   : contract,
               ),
             }));
-            return route.fulfill({ status: 201, json: document });
+            return route.fulfill({ status: 204 });
           }
           if (
             method === 'GET' &&
@@ -1935,7 +1852,7 @@ export const test = base.extend<{ api: MockCrm }>({
               middleName,
               email: body.email,
               role: body.role,
-              createdAt: fixtureOrder.createdAt,
+              createdAt: '2026-10-09T00:00:00.000Z',
             };
             api.users.unshift(user);
             return route.fulfill({ status: 201, json: user });
@@ -2200,9 +2117,6 @@ export const test = base.extend<{ api: MockCrm }>({
               deliveryCost: Number(body.deliveryCost).toFixed(2),
               assemblyCost: Number(body.assemblyCost).toFixed(2),
               liftingCost: Number(body.liftingCost ?? 0).toFixed(2),
-              servicesCost: (
-                Number(body.deliveryCost) + Number(body.assemblyCost)
-              ).toFixed(2),
               contracts: fixtureOrder.contracts,
               totalCost: (
                 Number(body.productCost) +

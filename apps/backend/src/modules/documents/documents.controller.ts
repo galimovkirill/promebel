@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  HttpCode,
   HttpStatus,
   Inject,
   Param,
@@ -12,7 +13,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiCookieAuth,
-  ApiCreatedResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiProduces,
   ApiTags,
@@ -21,7 +22,6 @@ import type { Response } from 'express';
 import { Roles } from '../../common/roles';
 import { RolesGuard, SessionGuard } from '../auth/session.guard';
 import type { AuthenticatedRequest } from '../auth/session.types';
-import { ContractDocumentDto } from './documents.dto';
 import { DocumentsService } from './documents.service';
 
 @ApiTags('contract-documents')
@@ -34,9 +34,10 @@ export class DocumentsController {
   ) {}
 
   @Post()
+  @HttpCode(204)
   @Roles('admin', 'designer')
-  @ApiCreatedResponse({ type: ContractDocumentDto })
-  generate(
+  @ApiNoContentResponse()
+  async generate(
     @Param(
       'contractId',
       new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND }),
@@ -44,7 +45,7 @@ export class DocumentsController {
     contractId: string,
     @Req() request: AuthenticatedRequest,
   ) {
-    return this.documents.generate(contractId, request.currentUser.id);
+    await this.documents.generate(contractId, request.currentUser.id);
   }
 
   @Get('latest')
@@ -72,9 +73,10 @@ export class DocumentsController {
   }
 
   @Post('mandatory')
+  @HttpCode(204)
   @Roles('admin', 'designer')
-  @ApiCreatedResponse({ type: ContractDocumentDto })
-  generateMandatory(
+  @ApiNoContentResponse()
+  async generateMandatory(
     @Param(
       'contractId',
       new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND }),
@@ -82,7 +84,7 @@ export class DocumentsController {
     contractId: string,
     @Req() request: AuthenticatedRequest,
   ) {
-    return this.documents.generateMandatory(contractId, request.currentUser.id);
+    await this.documents.generateMandatory(contractId, request.currentUser.id);
   }
 
   @Get('mandatory/latest')

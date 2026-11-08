@@ -1690,58 +1690,11 @@ a {
   }
 }
 
-/* Analytics: coverage and methodology */
+/* Analytics: page spacing */
 .analytics-page > .ant-card,
 .analytics-page > .ant-alert {
   margin-bottom: 20px;
   border-radius: 14px;
-}
-.analytics-coverage-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0 24px;
-  margin: 0;
-}
-.analytics-coverage-grid > div {
-  padding: 18px 0;
-  border-top: 1px solid #e9ede6;
-}
-.analytics-coverage-grid dt {
-  color: #64756a;
-  font-size: 13px;
-}
-.analytics-coverage-grid dd {
-  margin: 8px 0;
-  font-size: 28px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-primary);
-}
-.analytics-coverage-grid p {
-  margin: 0;
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
-.analytics-history.ant-typography {
-  margin: 12px 0 0;
-  font-size: 12px;
-}
-.analytics-methodology {
-  border-color: var(--color-border);
-  background: var(--color-surface);
-}
-.analytics-methodology-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 32px;
-}
-.analytics-methodology h3.ant-typography {
-  font-size: 16px;
-  margin: 8px 0;
-}
-.analytics-methodology p {
-  color: #64756a;
-  line-height: 1.6;
 }
 .analytics-note.ant-typography {
   margin: 18px 0 0;
@@ -1771,9 +1724,7 @@ a {
     max-height: 65dvh;
     overflow-y: auto;
   }
-  .analytics-filter-grid,
-  .analytics-methodology-grid,
-  .analytics-coverage-grid {
+  .analytics-filter-grid {
     grid-template-columns: 1fr;
   }
   .analytics-filter-grid .ant-select-selector {
@@ -1818,7 +1769,6 @@ a {
 }
 .analytics-kpi:focus-visible,
 .analytics-exposure-row:focus-visible,
-.analytics-showroom-bars button:focus-visible,
 .analytics-mix-legend button:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 4px;
@@ -1939,8 +1889,7 @@ a {
   min-width: 0;
   white-space: normal;
 }
-.analytics-chart-footer,
-.analytics-card-footer {
+.analytics-chart-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2030,66 +1979,6 @@ a {
   padding: 0 4px;
   font-size: 11px;
 }
-.analytics-showroom-bars {
-  display: grid;
-  gap: 8px;
-}
-.analytics-showroom-bars button {
-  display: grid;
-  grid-template-columns: minmax(90px, 0.9fr) minmax(60px, 1fr) minmax(
-      125px,
-      1fr
-    );
-  gap: 14px;
-  align-items: center;
-  width: 100%;
-  padding: 9px 0;
-  color: #52675a;
-  text-align: left;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
-}
-.analytics-showroom-name {
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-.analytics-showroom-name small {
-  display: block;
-  margin-top: 3px;
-  color: #859183;
-  font-size: 10px;
-}
-.analytics-showroom-track {
-  height: 18px;
-  background: #f0f4ed;
-  border-radius: 4px;
-  overflow: hidden;
-}
-.analytics-showroom-track i {
-  display: block;
-  height: 100%;
-  background: #7f9f82;
-  border-radius: inherit;
-}
-.analytics-showroom-bars button:first-child .analytics-showroom-track i {
-  background: #326b5b;
-}
-.analytics-showroom-amount {
-  text-align: right;
-  font-size: 13px;
-  color: #253d2f;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.analytics-showroom-amount small {
-  display: block;
-  margin-top: 4px;
-  color: #7a877d;
-  font-size: 11px;
-  font-weight: 400;
-}
 .analytics-mix-content {
   display: flex;
   flex-wrap: wrap;
@@ -2170,17 +2059,6 @@ a {
   border-radius: 12px;
   background: var(--color-surface);
 }
-.analytics-coverage-collapse {
-  margin-bottom: 20px;
-  border-color: var(--color-border);
-  background: var(--color-surface);
-}
-.analytics-coverage-collapse .analytics-coverage {
-  border: 0;
-}
-.analytics-coverage-collapse .ant-card-head {
-  display: none;
-}
 .analytics-detail-total {
   display: flex;
   flex-wrap: wrap;
@@ -2253,18 +2131,6 @@ a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-  }
-  .analytics-showroom-bars button {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 8px;
-    padding: 10px 0;
-  }
-  .analytics-showroom-track {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-  .analytics-showroom-amount {
-    font-size: 12px;
   }
   .analytics-exposure-row strong {
     font-size: 22px;

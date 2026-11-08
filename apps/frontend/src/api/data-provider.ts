@@ -78,13 +78,7 @@ export const dataProvider: DataProvider = {
     });
     return { data: record as unknown as T };
   },
-  getOne: async <T extends BaseRecord>({
-    resource,
-    id,
-  }: Parameters<DataProvider['getOne']>[0]) => {
-    if (resource !== 'orders') return unsupported();
-    return { data: await api<T>(`/orders/${encodeURIComponent(String(id))}`) };
-  },
+  getOne: unsupported,
   update: async <T extends BaseRecord>({
     resource,
     id,

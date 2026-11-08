@@ -2,11 +2,11 @@ import { Button, Typography } from 'antd';
 import { useState } from 'react';
 import { ApiError, downloadApiFile } from '../../api/client';
 import { ActionIcon } from '../../components/action-icon';
-import type { CompanyAnalyticsFoundation } from '../../api/types';
+import type { CompanyAnalyticsContext } from '../../api/types';
 import { analyticsSearchParams } from './analytics-filters';
 
 export function analyticsExportParams(
-  scope: CompanyAnalyticsFoundation['scope'],
+  scope: CompanyAnalyticsContext['scope'],
   extra: Record<string, string | undefined> = {},
 ) {
   const params = analyticsSearchParams({ ...scope, ...scope.period });

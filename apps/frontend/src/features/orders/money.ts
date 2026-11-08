@@ -1,6 +1,6 @@
 import { UI_LOCALE } from '../../config/locale';
 
-export const MONEY_PATTERN = /^\d{1,10}(\.\d{1,2})?$/;
+const MONEY_PATTERN = /^\d{1,10}(\.\d{1,2})?$/;
 
 export const rubleFormatter = new Intl.NumberFormat(UI_LOCALE, {
   style: 'currency',

@@ -494,15 +494,6 @@ export class OrdersService {
     return this.save(input, undefined, createdById);
   }
 
-  async get(id: string) {
-    const order = await this.prisma.order.findUnique({
-      where: { id },
-      include: ORDER_INCLUDE,
-    });
-    if (!order) throw new NotFoundException('Order not found.');
-    return publicOrder(order);
-  }
-
   async update(id: string, input: UpdateOrderDto) {
     return this.save(input, id);
   }
@@ -810,7 +801,6 @@ export class OrdersService {
   private async syncCoreContracts(
     tx: Transaction,
     orderId: string,
-    baseNumber: string,
     contractNumber: string,
     serviceContractNumber: string,
     contractDate: Date,
@@ -1050,24 +1040,18 @@ export class OrdersService {
           id: randomUUID(),
           contractId: services.id,
           kind: 'delivery',
-          quantity: 1,
-          unitPrice: deliveryCost,
           lineTotal: deliveryCost,
         },
         {
           id: randomUUID(),
           contractId: services.id,
           kind: 'assembly',
-          quantity: 1,
-          unitPrice: assemblyCost,
           lineTotal: assemblyCost,
         },
         {
           id: randomUUID(),
           contractId: services.id,
           kind: 'lifting',
-          quantity: 1,
-          unitPrice: liftingCost,
           lineTotal: liftingCost,
         },
       ],
@@ -1364,7 +1348,6 @@ export class OrdersService {
         await this.syncCoreContracts(
           tx,
           orderId!,
-          baseNumber,
           contractNumber,
           serviceContractNumber,
           orderDate,

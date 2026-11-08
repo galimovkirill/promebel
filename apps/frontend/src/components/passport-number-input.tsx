@@ -1,6 +1,6 @@
 import { Input, type InputProps } from 'antd';
 
-export function formatPassportNumber(value: string | null | undefined) {
+function formatPassportNumber(value: string | null | undefined) {
   const digits = value?.replace(/\D/g, '').slice(0, 10) ?? '';
   return digits.length > 4
     ? `${digits.slice(0, 4)} ${digits.slice(4)}`

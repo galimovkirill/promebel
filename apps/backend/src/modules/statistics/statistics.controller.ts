@@ -22,10 +22,7 @@ import { RolesGuard, SessionGuard } from '../auth/session.guard';
 import type { AuthenticatedRequest } from '../auth/session.types';
 import { MyStatisticsDto, MyStatisticsQueryDto } from './statistics.dto';
 import { StatisticsService } from './statistics.service';
-import {
-  CompanyAnalyticsFoundationDto,
-  CompanyStatisticsQueryDto,
-} from './company-statistics.dto';
+import { CompanyStatisticsQueryDto } from './company-statistics.dto';
 import {
   CompanyOverviewDto,
   CompanyDetailsDto,
@@ -241,15 +238,6 @@ export class StatisticsController {
   @ApiForbiddenResponse({ description: 'Available only to administrators.' })
   companyDetails(@Query() query: CompanyDetailsQueryDto) {
     return this.statistics.companyDetails(query);
-  }
-
-  @Get('company/foundation')
-  @Roles('admin')
-  @ApiOkResponse({ type: CompanyAnalyticsFoundationDto })
-  @ApiBadRequestResponse({ description: 'Invalid analytics filters.' })
-  @ApiForbiddenResponse({ description: 'Available only to administrators.' })
-  companyFoundation(@Query() query: CompanyStatisticsQueryDto) {
-    return this.statistics.companyFoundation(query);
   }
 
   @Get('me')

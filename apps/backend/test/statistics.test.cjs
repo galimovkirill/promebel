@@ -152,7 +152,7 @@ test('company analytics resolves Moscow periods, equal-length comparisons and le
   );
 });
 
-test('company analytics foundation validates scopes and restricts aggregate reads to administrators', async () => {
+test('company analytics validates scopes and restricts aggregate reads to administrators', async () => {
   const queries = [];
   const showroomId = '10000000-0000-4000-8000-000000000001';
   const coverage = {
@@ -201,7 +201,22 @@ test('company analytics foundation validates scopes and restricts aggregate read
     },
     $queryRaw: async (query) => {
       queries.push(query);
-      return [{ coverage, options }];
+      return [
+        {
+          coverage,
+          options,
+          summary: { orderCount: 0, salesAmount: '0', receiptsAmount: '0' },
+          comparisonSummary: null,
+          daily: [],
+          comparisonDaily: [],
+          mix: { furniture: '0', mattress: '0', services: '0' },
+          exposure: {
+            balanceAmount: '0',
+            overdueAmount: '0',
+            upcomingAmount: '0',
+          },
+        },
+      ];
     },
   };
   class TestModule {}
@@ -223,7 +238,7 @@ test('company analytics foundation validates scopes and restricts aggregate read
   try {
     await app.init();
     const server = app.getHttpServer();
-    const base = '/api/v1/statistics/company/foundation';
+    const base = '/api/v1/statistics/company/overview';
     await request(server).get(base).expect(401);
     await request(server).get(base).set('x-test-user', '999').expect(401);
     await request(server).get(base).set('x-test-user', '2').expect(403);
@@ -233,7 +248,7 @@ test('company analytics foundation validates scopes and restricts aggregate read
       .get(`${base}?${scope}`)
       .set('x-test-user', '1')
       .expect(200);
-    assert.deepEqual(result.body.coverage, coverage);
+    assert.equal('coverage' in result.body, false);
     assert.deepEqual(result.body.options, options);
     assert.deepEqual(result.body.scope, {
       period: { dateFrom: '2026-10-01', dateTo: '2026-10-31' },
@@ -242,8 +257,12 @@ test('company analytics foundation validates scopes and restricts aggregate read
       showroomIds: [showroomId, 'unassigned'],
       creatorIds: ['1', '2'],
     });
-    assert.equal(result.body.methodologyVersion, 'company-v1');
-    assert.ok(Number.isFinite(Date.parse(result.body.generatedAt)));
+    assert.equal('methodologyVersion' in result.body, false);
+    assert.equal('generatedAt' in result.body, false);
+    await request(server)
+      .get('/api/v1/statistics/company/foundation')
+      .set('x-test-user', '1')
+      .expect(404);
     assert.ok(!JSON.stringify(result.body).includes('private'));
     assert.ok(queries[0].values.includes(showroomId));
     assert.ok(queries[0].values.includes(1n));
@@ -435,7 +454,7 @@ test('company overview keeps exact aggregate money, independent cash dates and p
       { date: '2026-10-03', orderCount: 0, salesAmount: '0.00' },
     ]);
     assert.equal(result.body.exposure.upcomingAmount, '3.10');
-    assert.equal(result.body.showrooms[0].id, null);
+    assert.equal('showrooms' in result.body, false);
     assert.ok(!JSON.stringify(result.body).includes('private'));
     assert.ok(queries[0].values.includes('2026-10-01'));
     const details = await request(server)

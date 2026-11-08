@@ -14,7 +14,12 @@ current payment exposure, showroom rankings and the furniture/mattress/services
 value mix. KPI cards, chart bars, showroom rows and mix legend entries open
 server-paginated detail drawers. The chart has an exact-value table alternative;
 «Все салоны» opens all matching showroom aggregates within the overview.
-Data coverage and methodology remain available in collapsible sections.
+Supplementary coverage and methodology sections and their unused API metadata
+have been removed.
+Showroom filters offer existing showrooms, including archived ones. Orders
+require a showroom, so «Без салона» is no longer offered. Old interface links
+with `showroomIds=unassigned` show the filter warning and allow resetting the
+filters; the API continues accepting the value for compatibility.
 The core sections of the [product plan](proposals/company-analytics.md#delivery-plan)
 are implemented, including the optional CSV export stage.
 
@@ -160,10 +165,9 @@ period; missing showroom links do not count as a showroom.
 
 All selected catalog showrooms and current employees remain visible with zero
 metrics when inactive in the selected period. Archived showrooms retain their
-history and an «Архив» badge. «Без салона» appears only when matching orders in
-either period lack a showroom, keeping legacy records in the totals. This is
-separate from «Требует внимания», which now contains only overdue installments.
-Customer/showroom required-field enforcement is deferred to a separate change.
+history and an «Архив» badge. The API retains support for legacy unassigned
+showroom aggregates, but the current schema requires customer and showroom
+links for every order. «Требует внимания» contains only overdue installments.
 
 Selecting a showroom opens its period summary, order dynamics, creator breakdown
 and paginated matching orders. Creator selections open orders scoped to that
@@ -186,7 +190,7 @@ equal-length comparison interval. On phones, filters open in a full-width
 drawer. Selected values are displayed in the filter controls; only the
 comparison-period text appears underneath, without duplicate filter tags.
 
-Showrooms include active and archived locations and «Без салона». Creator
+Showrooms include active and archived locations. Creator
 options include both current roles. Creator labels use surname and initials;
 full names remain available through search and hover titles. IDs and stored
 names are unchanged. Current role is not historical role or
@@ -197,7 +201,7 @@ codes/active flags and current role; emails/passwords/customer PII are absent.
 
 `GET /api/v1/statistics/company/overview` powers the page.
 `GET /api/v1/statistics/company/composition` independently requires `admin` and
-accepts the shared filters. It extends foundation metadata with `summary`,
+accepts the shared filters. It extends the shared response context with `summary`,
 nullable `comparisonSummary`, contract `mix`, service rows, `serviceCoverage`
 and `mattressSeries`. Monetary amounts are decimal strings; unknown mattress
 quantities/averages are explicitly nullable.
@@ -214,7 +218,7 @@ parameterized SELECT snapshot, ordered by value descending then name/ID.
 
 `GET /api/v1/statistics/company/payments` powers the finance tab. It accepts the
 shared period/comparison/showroom/creator filters and independently requires
-`admin`. Its response extends foundation metadata with cash `summary`, nullable
+`admin`. Its response extends the shared context with cash `summary`, nullable
 `comparisonSummary`, zero-filled cash `daily`/`comparisonDaily`, current
 `exposure` (including due-today amount/count), four `aging` buckets and 30
 zero-filled `upcomingDaily` dates. Money remains exact decimal strings.
@@ -232,7 +236,7 @@ sorts newest date/ID first. Each response's rows/count/sum share a SELECT snapsh
 
 `GET /api/v1/statistics/company/team` powers the showroom/creator tab and its
 showroom drilldowns. It accepts the same filters and independently requires
-`admin`. Its response contains the shared scope/options/coverage metadata,
+`admin`. Its response contains the shared scope/options context,
 order-only `summary`, nullable `comparisonSummary`, zero-filled `daily` and
 `comparisonDaily`, `showrooms` and `creators`. Each group has `metrics` and nullable
 `comparison` with count, exact decimal-string value and nullable average.
@@ -243,8 +247,11 @@ One parameterized read-only SELECT aggregates contracts once per order before
 grouping by showroom or creator, so the group sums reconcile to the same
 response's summary. This is additive; the existing endpoints remain compatible.
 
-`GET /api/v1/statistics/company/foundation` remains compatible for existing
-consumers and returns the original scope/options/coverage response.
+`GET /api/v1/statistics/company/foundation` has been removed. Clients use the
+overview, team, payments and composition endpoints directly. Their shared
+response context contains only `scope` and `options`; unused `coverage`,
+`generatedAt` and `methodologyVersion` fields are no longer returned. CSV files
+still include their generation time.
 
 | Parameter              | Meaning                                                                                |
 | ---------------------- | -------------------------------------------------------------------------------------- |
@@ -259,8 +266,7 @@ Example:
 /api/v1/statistics/company/overview?dateFrom=2026-10-01&dateTo=2026-10-31&comparison=previous&showroomIds=unassigned&creatorIds=2
 ```
 
-The response contains `generatedAt`, `methodologyVersion: company-v1`,
-`scope`, `options` and `coverage`. `scope` returns the actual period, resolved
+The response contains `scope` and `options`. `scope` returns the actual period, resolved
 comparison dates (`null` for `none`) and canonical selections. Invalid dates,
 oversized arrays, unsupported parameters/modes and unavailable selected IDs
 return 400. Anonymous/expired sessions return 401; designers return 403 before
@@ -268,7 +274,8 @@ an aggregate query runs. All display errors are localized through the existing
 frontend API client.
 
 The overview adds `summary`, nullable `comparisonSummary`, zero-filled `daily`
-and `comparisonDaily`, `showrooms`, `mix` and `exposure`. All money values are
+and `comparisonDaily`, `mix` and `exposure`. Showroom rankings come from the
+team endpoint; the unused overview `showrooms` response field was removed. All money values are
 decimal strings with two fractional digits; an average without orders is
 `null`, displayed as «—». Zero comparison values
 display «Нет базы для сравнения» rather than a percentage. For a negative
@@ -363,25 +370,18 @@ defaults are:
 - Showroom/customer links and current amounts may be edited, so historical
   totals can change. No audited historical reporting is promised.
 
-`coverage` fields are counts, not financial performance indicators:
-
-| Fields                                             | Scope and definition                                                                                                                        |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `firstOrderDate`, `lastOrderDate`                  | All dates for the selected showroom/creator dimensions; nullable for no matching history                                                    |
-| `orderCount`, `withoutShowroom`, `withoutCustomer` | Orders in the selected business-date period and dimensions; missing optional links are not automatically invalid                            |
-| `installmentPlanCount`, `withoutSchedule`          | Plans attached to selected-period orders; missing schedule means no persisted schedule item exists                                          |
-| `serviceMismatchCount`                             | Services contracts of selected-period orders whose total differs from the sum of stored service-line totals                                 |
-| `mattressMissingDetailsCount`                      | Mattress contracts of selected-period orders without a detail record                                                                        |
-| `zeroValueContractCount`                           | Zero-amount contracts of selected-period orders; never labelled missing prices                                                              |
-| `paymentCount`, `withoutPaymentMethod`             | Incoming payment records by payment date and selected dimensions, independent of order period; missing method means null or whitespace-only |
-
 Independent fact sets are counted separately to avoid multiplying orders or
 contracts by their payments. Contract totals are aggregated per order before
 showroom/day grouping. Payment totals and schedule allocations are aggregated
 separately, including advance allocations. Loading, empty, retry and stale-refetch
 states preserve scope and do not disguise request failures as zeros.
 
-## Read-only coverage findings: 5 November 2026
+## Historical verification evidence
+
+The sections below record earlier contracts and observations. Removed endpoint
+and metadata references describe those historical checks, not the current API.
+
+### Read-only coverage findings: 5 November 2026
 
 The inspected target was the existing **local Docker CRM database** published
 on `127.0.0.1:15432`, database `promebel`, using its configured application

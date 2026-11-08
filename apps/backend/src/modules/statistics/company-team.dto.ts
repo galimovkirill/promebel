@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { CompanyAnalyticsFoundationDto } from './company-statistics.dto';
+import { CompanyAnalyticsContextDto } from './company-statistics.dto';
 import { CompanyDailyDto } from './company-overview.dto';
 
 export class CompanyOrderMetricsDto {
@@ -27,7 +27,7 @@ export class CompanyTeamCreatorDto {
   @ApiProperty({ type: CompanyOrderMetricsDto, nullable: true })
   comparison!: CompanyOrderMetricsDto | null;
 }
-export class CompanyTeamDto extends CompanyAnalyticsFoundationDto {
+export class CompanyTeamDto extends CompanyAnalyticsContextDto {
   @ApiProperty({ type: CompanyOrderMetricsDto })
   summary!: CompanyOrderMetricsDto;
   @ApiProperty({ type: CompanyOrderMetricsDto, nullable: true })

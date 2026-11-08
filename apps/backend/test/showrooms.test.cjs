@@ -103,7 +103,6 @@ test('showroom reads are authenticated and management is admin-only', async () =
       id: showroomId,
       code: created.body.code,
       name: 'Салон на Ленинском',
-      address: 'Москва',
       isActive: true,
     });
 

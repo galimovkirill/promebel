@@ -124,7 +124,6 @@ test('orders page marks installment order numbers and loads data once', async ({
   api.orders[0].liftingCost = '4000.00';
   api.orders[0].totalCost = '135251.74';
   furnitureContract.paidAmount = '1000.00';
-  furnitureContract.balance = '124000.50';
   api.orders[0].customer!.email = 'anna@example.test';
   api.payments.set(furnitureContract.id, [
     {
@@ -725,7 +724,7 @@ test('order totals expose contract breakdown and record contract payments', asyn
       middleName: 'Смирнова',
       email: 'designer@example.test',
       role: 'designer',
-      createdAt: fixtureOrder.createdAt,
+      createdAt: '2026-10-09T00:00:00.000Z',
     },
   ];
   await page.goto('/orders');
@@ -1177,9 +1176,7 @@ test('admin can generate every supported unissued contract from the download lis
       {
         id: 'fixture-mattress-contract',
         kind: 'mattress',
-        sequence: 1,
         number: `${api.orders[0].number}/М1`,
-        contractDate: '2026-10-09',
         totalAmount: '60000.00',
         requiredPrepayment: '20000.00',
         paymentScheme: 'regular',
@@ -1188,7 +1185,6 @@ test('admin can generate every supported unissued contract from the download lis
         latestDocument: null,
         latestMandatoryDocument: null,
         paidAmount: '0.00',
-        balance: '60000.00',
         mattressDetails: {
           series: 'Privilege Mustang',
           widthMm: 1800,
@@ -1197,7 +1193,6 @@ test('admin can generate every supported unissued contract from the download lis
           quantity: 1,
           unitPrice: '60000.00',
         },
-        serviceLines: [],
         installmentPlan: null,
       },
     ],
@@ -2182,7 +2177,7 @@ test('editing preserves values on errors and refreshes the computed total', asyn
   await expect(dialog).not.toContainText('Order has changed');
   api.fail('PATCH', path, {
     status: 409,
-    message: 'An order with this contract number already exists.',
+    message: 'An order or contract with this number already exists.',
   });
   await dialog
     .getByRole('button', { name: 'Сохранить изменения', exact: true })
@@ -2218,7 +2213,10 @@ test('editing preserves values on errors and refreshes the computed total', asyn
   for (const key of ['status', 'designerId', 'techId', 'installationAt']) {
     expect(api.mutations[0].body).not.toHaveProperty(key);
   }
-  expect(api.orders[0].servicesCost).toBe('0.30');
+  expect(api.orders[0]).toMatchObject({
+    deliveryCost: '0.10',
+    assemblyCost: '0.20',
+  });
 });
 
 test('delete error permits retry and creation opens a fresh form afterwards', async ({
@@ -2444,7 +2442,10 @@ test('order date and production days remain editable and lifting is separate fro
     productionDays: 35,
     liftingCost: '5000.25',
   });
-  expect(api.orders[0].servicesCost).toBe('3000.00');
+  expect(api.orders[0]).toMatchObject({
+    deliveryCost: '1000.00',
+    assemblyCost: '2000.00',
+  });
   const row = page
     .getByRole('row')
     .filter({ has: page.getByRole('cell', { name: 'НШ3001', exact: true }) });
@@ -2495,7 +2496,8 @@ test('order date and production days remain editable and lifting is separate fro
     orderDate: '2026-09-02',
     productionDays: 40,
     liftingCost: '0.20',
-    servicesCost: '3000.00',
+    deliveryCost: '1000.00',
+    assemblyCost: '2000.00',
   });
   await page
     .getByRole('button', { name: 'Создать заказ', exact: true })

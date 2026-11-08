@@ -121,17 +121,6 @@ function sellerSnapshot(contract: StoredContract): SellerSnapshot {
   ) as SellerSnapshot;
 }
 
-function publicDocument(document: Prisma.ContractDocumentGetPayload<object>) {
-  return {
-    id: document.id,
-    contractId: document.contractId,
-    kind: document.kind,
-    revision: document.revision,
-    templateVersion: document.templateVersion,
-    generatedAt: document.generatedAt.toISOString(),
-  };
-}
-
 function addUtcMonths(value: Date, months: number) {
   const year = value.getUTCFullYear();
   const month = value.getUTCMonth() + months;
@@ -317,48 +306,43 @@ export class DocumentsService {
     const storageReference = await this.storage.write(contract.id, pdf);
 
     try {
-      const document = await runSerializableTransaction(
-        this.prisma,
-        async (transaction) => {
-          const latest = await transaction.contractDocument.findFirst({
-            where: { contractId, kind: documentKind },
-            orderBy: { revision: 'desc' },
-            select: { revision: true },
-          });
-          const updated = await transaction.contract.updateMany({
-            where: { id: contractId, version: contract.version },
-            data: {
-              ...(documentKind === 'main'
-                ? { issuedAt: contract.issuedAt ?? new Date() }
-                : {
-                    mandatoryIssuedAt: contract.mandatoryIssuedAt ?? new Date(),
-                  }),
-              customerSnapshot: storedCustomer,
-              sellerSnapshot: seller as unknown as Prisma.InputJsonValue,
-              version: { increment: 1 },
-            },
-          });
-          if (updated.count !== 1) {
-            throw new ConflictException(
-              'The contract changed while its document was generated. Try again.',
-            );
-          }
-          const created = await transaction.contractDocument.create({
-            data: {
-              id: randomUUID(),
-              contractId,
-              kind: documentKind,
-              revision: (latest?.revision ?? 0) + 1,
-              templateVersion,
-              storageReference,
-              contentHash,
-              generatedById: BigInt(generatedById),
-            },
-          });
-          return created;
-        },
-      );
-      return publicDocument(document);
+      await runSerializableTransaction(this.prisma, async (transaction) => {
+        const latest = await transaction.contractDocument.findFirst({
+          where: { contractId, kind: documentKind },
+          orderBy: { revision: 'desc' },
+          select: { revision: true },
+        });
+        const updated = await transaction.contract.updateMany({
+          where: { id: contractId, version: contract.version },
+          data: {
+            ...(documentKind === 'main'
+              ? { issuedAt: contract.issuedAt ?? new Date() }
+              : {
+                  mandatoryIssuedAt: contract.mandatoryIssuedAt ?? new Date(),
+                }),
+            customerSnapshot: storedCustomer,
+            sellerSnapshot: seller as unknown as Prisma.InputJsonValue,
+            version: { increment: 1 },
+          },
+        });
+        if (updated.count !== 1) {
+          throw new ConflictException(
+            'The contract changed while its document was generated. Try again.',
+          );
+        }
+        await transaction.contractDocument.create({
+          data: {
+            id: randomUUID(),
+            contractId,
+            kind: documentKind,
+            revision: (latest?.revision ?? 0) + 1,
+            templateVersion,
+            storageReference,
+            contentHash,
+            generatedById: BigInt(generatedById),
+          },
+        });
+      });
     } catch (error) {
       await this.storage.delete(storageReference).catch(() => undefined);
       if (

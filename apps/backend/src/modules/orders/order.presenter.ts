@@ -36,8 +36,6 @@ const CONTRACT_INCLUDE = {
       id: true,
       kind: true,
       revision: true,
-      templateVersion: true,
-      generatedAt: true,
     },
   },
 } satisfies Prisma.ContractInclude;
@@ -45,7 +43,7 @@ const CONTRACT_INCLUDE = {
 export const ORDER_INCLUDE = {
   customer: { select: CUSTOMER_SELECT },
   showroom: {
-    select: { id: true, code: true, name: true, address: true, isActive: true },
+    select: { id: true, code: true, name: true, isActive: true },
   },
   createdBy: { select: { id: true, ...USER_NAME_SELECT, role: true } },
   contracts: {
@@ -70,17 +68,12 @@ function publicContract(contract: StoredOrder['contracts'][number]) {
     document
       ? {
           id: document.id,
-          revision: document.revision,
-          templateVersion: document.templateVersion,
-          generatedAt: document.generatedAt.toISOString(),
         }
       : null;
   return {
     id: contract.id,
     kind: contract.kind,
-    sequence: contract.sequence,
     number: contract.number,
-    contractDate: contract.contractDate.toISOString().slice(0, 10),
     totalAmount: contract.totalAmount.toFixed(2),
     requiredPrepayment: contract.requiredPrepayment.toFixed(2),
     paymentScheme: contract.paymentScheme,
@@ -89,7 +82,6 @@ function publicContract(contract: StoredOrder['contracts'][number]) {
     latestDocument: publicLatestDocument(latestDocument),
     latestMandatoryDocument: publicLatestDocument(latestMandatoryDocument),
     paidAmount: paidAmount.toFixed(2),
-    balance: contract.totalAmount.minus(paidAmount).toFixed(2),
     mattressDetails: contract.mattressDetails
       ? {
           series: contract.mattressDetails.series,
@@ -100,14 +92,6 @@ function publicContract(contract: StoredOrder['contracts'][number]) {
           unitPrice: contract.mattressDetails.unitPrice.toFixed(2),
         }
       : null,
-    serviceLines: contract.serviceLines.map((line) => ({
-      id: line.id,
-      kind: line.kind,
-      description: line.description,
-      quantity: line.quantity,
-      unitPrice: line.unitPrice.toFixed(2),
-      lineTotal: line.lineTotal.toFixed(2),
-    })),
     installmentPlan: contract.installmentPlan
       ? (() => {
           const today = new Intl.DateTimeFormat('en-CA', {
@@ -117,9 +101,6 @@ function publicContract(contract: StoredOrder['contracts'][number]) {
             day: '2-digit',
           }).format(new Date());
           return {
-            period: contract.installmentPlan.period,
-            financedAmount: contract.installmentPlan.financedAmount.toFixed(2),
-            monthlyPayment: contract.installmentPlan.monthlyPayment.toFixed(2),
             isLocked: contract.installmentPlan.scheduleItems.some(
               (item) => item.allocations.length > 0,
             ),
@@ -217,22 +198,15 @@ export function publicOrder(order: StoredOrder) {
     deliveryDateFrom: order.deliveryDateFrom.toISOString().slice(0, 10),
     deliveryDateTo: order.deliveryDateTo.toISOString().slice(0, 10),
     productionDays: order.productionDays,
-    servicesCost: deliveryCost.plus(assemblyCost).toFixed(2),
     hasInstallment: furniture?.paymentScheme === 'installment',
     installmentPeriod: furniture?.installmentPlan?.period ?? null,
     installmentSum:
       furniture?.installmentPlan?.financedAmount.toFixed(2) ?? null,
     installmentMonthlyPayment:
       furniture?.installmentPlan?.monthlyPayment.toFixed(2) ?? null,
-    installmentFirstPaymentDate:
-      furniture?.installmentPlan?.firstPaymentDate
-        ?.toISOString()
-        .slice(0, 10) ?? null,
     totalCost: totalCost.toFixed(2),
     paidAmount: paidAmount.toFixed(2),
     balance: totalCost.minus(paidAmount).toFixed(2),
     contracts,
-    createdAt: order.createdAt.toISOString(),
-    updatedAt: order.updatedAt.toISOString(),
   };
 }

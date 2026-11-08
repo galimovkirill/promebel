@@ -25,8 +25,6 @@ export const queryKeys = {
   paymentRecipients: ['payment-recipients'] as const,
   myStatistics: (dateFrom: string, dateTo: string) =>
     ['statistics', 'me', dateFrom, dateTo] as const,
-  companyAnalyticsFoundation: (query: string) =>
-    ['statistics', 'company', 'foundation', query] as const,
   companyAnalyticsOverview: (query: string) =>
     ['statistics', 'company', 'overview', query] as const,
   companyAnalyticsPayments: (query: string) =>

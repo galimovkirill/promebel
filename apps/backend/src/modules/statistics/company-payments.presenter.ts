@@ -5,10 +5,7 @@ import type {
 import type { CompanyStatisticsScopeDto } from './company-statistics.dto';
 import { analyticsMoney } from './company-overview.presenter';
 
-export type PaymentsRow = Omit<
-  CompanyPaymentsDto,
-  'scope' | 'generatedAt' | 'methodologyVersion'
->;
+export type PaymentsRow = Omit<CompanyPaymentsDto, 'scope'>;
 export function presentCash(row: CompanyCashSummaryDto): CompanyCashSummaryDto {
   return {
     ...row,
@@ -25,7 +22,6 @@ function dates(from: string, to: string) {
 export function presentCompanyPayments(
   row: PaymentsRow,
   scope: CompanyStatisticsScopeDto,
-  now: Date,
 ): CompanyPaymentsDto {
   const daily = (
     rows: PaymentsRow['daily'],
@@ -48,10 +44,8 @@ export function presentCompanyPayments(
   const end = new Date(start + 29 * 86400000).toISOString().slice(0, 10);
   const upcoming = new Map(row.upcomingDaily.map((r) => [r.date, r]));
   return {
-    ...row,
+    options: row.options,
     scope,
-    generatedAt: now.toISOString(),
-    methodologyVersion: 'company-v1',
     summary: presentCash(row.summary),
     comparisonSummary: row.comparisonSummary
       ? presentCash(row.comparisonSummary)

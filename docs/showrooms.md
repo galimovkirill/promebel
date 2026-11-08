@@ -15,6 +15,10 @@ with the clearly named «Салон до миграции» record. A new or cha
 showroom. Archiving a showroom does not rewrite historical orders, and the
 foreign key restricts physical deletion while orders reference it.
 
+Order responses include the showroom ID, code, name and active flag. Showroom
+addresses remain available through the showroom endpoints and are no longer
+duplicated in order responses.
+
 All authenticated employees may open `/showrooms`, list showrooms and use them
 in orders. Only an administrator may create showrooms, edit their details,
 archive them or reactivate them. These permissions are enforced by both the API

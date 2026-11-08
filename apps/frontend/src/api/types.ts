@@ -13,14 +13,10 @@ export type UpdateOrder = components['schemas']['UpdateOrderDto'];
 export type OrderList = components['schemas']['OrderListDto'];
 export type OrderFilterOptions = components['schemas']['OrderFilterOptionsDto'];
 export type Contract = components['schemas']['ContractDto'];
-export type ContractDocument = components['schemas']['ContractDocumentDto'];
 export type OrderAttachment = components['schemas']['OrderAttachmentDto'];
-export type MattressInput = components['schemas']['MattressInputDto'];
 export type ContractPayment = components['schemas']['ContractPaymentDto'];
 export type ContractPaymentList =
   components['schemas']['ContractPaymentListDto'];
-export type CreateContractPayment =
-  components['schemas']['CreateContractPaymentDto'];
 export type PaymentRecipientList =
   components['schemas']['PaymentRecipientListDto'];
 export type Customer = components['schemas']['CustomerDto'];
@@ -31,8 +27,6 @@ export type UpdateCustomer = components['schemas']['UpdateCustomerDto'];
 export type FactorySettings = components['schemas']['FactorySettingsDto'];
 export type AssemblySettings = components['schemas']['AssemblySettingsDto'];
 export type LiftingSettings = components['schemas']['LiftingSettingsDto'];
-export type UpdateFactorySettings =
-  components['schemas']['UpdateFactorySettingsDto'];
 export type Showroom = components['schemas']['ShowroomDto'];
 export type ShowroomList = components['schemas']['ShowroomListDto'];
 export type CreateShowroom = components['schemas']['CreateShowroomDto'];
@@ -47,15 +41,17 @@ export type BlacklistEntryList = components['schemas']['BlacklistEntryListDto'];
 export type BlacklistOrderOptions =
   components['schemas']['BlacklistOrderOptionsDto'];
 export type MyStatistics = components['schemas']['MyStatisticsDto'];
-export type CompanyAnalyticsFoundation =
-  components['schemas']['CompanyAnalyticsFoundationDto'];
+export type CompanyAnalyticsContext = Pick<
+  components['schemas']['CompanyOverviewDto'],
+  'scope' | 'options'
+>;
 export type CompanyOverview = components['schemas']['CompanyOverviewDto'];
 export type CompanyDetails = components['schemas']['CompanyDetailsDto'];
 export type CreateBlacklistEntry =
   components['schemas']['CreateBlacklistEntryDto'];
 export type UpdateBlacklistEntry =
   components['schemas']['UpdateBlacklistEntryDto'];
-export type Elevator = NonNullable<Order['elevator']>;
+type Elevator = NonNullable<Order['elevator']>;
 
 export const ELEVATOR_LABELS: Record<Elevator, string> = {
   none: 'Нет',
