@@ -35,18 +35,18 @@ are recorded in [the coverage report](../analytics.md#read-only-coverage-finding
 Production completeness and payment-entry discipline remain unconfirmed. The
 business description supplies the city and 10+ showroom context.
 
-| Area             | Stored facts                                                                                      | Useful analytics                                               | Interpretation limits                                                                                                     |
-| ---------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Orders           | Business date, creation timestamp, immutable creator, optional customer/showroom, production days | Order volume, order value, average order amount, attribution   | Creator is creation audit, not an assigned responsible designer; no workflow status                                       |
-| Contracts        | Furniture/mattress/services kind, amount, required prepayment, payment scheme, contract date      | Value mix, installment share, prepayment coverage              | An order may have several contracts; furniture contract is optional; generated PDF does not prove signature or completion |
-| Payments         | Amount, receipt/refund direction, actual-entry date, recorder/recipient field, reversal link      | Recorded receipts, refunds, net receipts, outstanding balances | Manual CRM records, not proof of bank reconciliation; payment recorder is not the order creator                           |
-| Installments     | Financed amount, term, dated schedule items, receipt/refund allocations                           | Current overdue balance, scheduled remaining receipts, aging   | Regular-contract final-payment deadlines are not modelled; a remaining balance alone is not overdue                       |
-| Showrooms        | Code, name, address, active flag; optional order reference                                        | Showroom comparison, share, order trends                       | No rent, footfall, opening/closing history, staff roster or working shifts                                                |
-| Customers        | Optional link from order, individual/legal-entity type, creation date                             | Linked buyers, first/repeat buyers, legal-entity share         | Customer registrations are not leads; duplicate customer records can distort repeat metrics                               |
-| Mattress details | Series, dimensions, quantity, unit price                                                          | Mattress units and series mix                                  | Furniture has no equivalent product lines or bed/wardrobe category                                                        |
-| Services         | Delivery/assembly/lifting/other lines, quantities, amounts                                        | Service value and uptake                                       | Service prices are customer charges, not company costs                                                                    |
-| Documents        | Generated revisions, timestamps, snapshots                                                        | Operational document checks if later requested                 | Snapshots are not a complete financial audit trail; `issuedAt` is not a signed-contract status                            |
-| Factory settings | Current percentages and seller details                                                            | Form defaults only                                             | Current percentages must not be used to reconstruct historical costs, margins or prepayments                              |
+| Area             | Stored facts                                                                                      | Useful analytics                                             | Interpretation limits                                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Orders           | Business date, creation timestamp, immutable creator, optional customer/showroom, production days | Order volume, order value, average order amount, attribution | Creator is creation audit, not an assigned responsible designer; no workflow status                                       |
+| Contracts        | Furniture/mattress/services kind, amount, required prepayment, payment scheme, contract date      | Value mix, installment share, prepayment coverage            | An order may have several contracts; furniture contract is optional; generated PDF does not prove signature or completion |
+| Payments         | Amount, actual-entry date, recorder/recipient field                                               | Recorded receipts and outstanding balances                   | Manual CRM records, not proof of bank reconciliation; payment recorder is not the order creator                           |
+| Installments     | Financed amount, term, dated schedule items, payment allocations                                  | Current overdue balance, scheduled remaining receipts, aging | Regular-contract final-payment deadlines are not modelled; a remaining balance alone is not overdue                       |
+| Showrooms        | Code, name, address, active flag; optional order reference                                        | Showroom comparison, share, order trends                     | No rent, footfall, opening/closing history, staff roster or working shifts                                                |
+| Customers        | Optional link from order, individual/legal-entity type, creation date                             | Linked buyers, first/repeat buyers, legal-entity share       | Customer registrations are not leads; duplicate customer records can distort repeat metrics                               |
+| Mattress details | Series, dimensions, quantity, unit price                                                          | Mattress units and series mix                                | Furniture has no equivalent product lines or bed/wardrobe category                                                        |
+| Services         | Delivery/assembly/lifting/other lines, quantities, amounts                                        | Service value and uptake                                     | Service prices are customer charges, not company costs                                                                    |
+| Documents        | Generated revisions, timestamps, snapshots                                                        | Operational document checks if later requested               | Snapshots are not a complete financial audit trail; `issuedAt` is not a signed-contract status                            |
+| Factory settings | Current percentages and seller details                                                            | Form defaults only                                           | Current percentages must not be used to reconstruct historical costs, margins or prepayments                              |
 
 Source anchors:
 
@@ -70,8 +70,7 @@ Source anchors:
   from contract numbers, attachments or free text.
 - Manufacturing utilization, late production/delivery or fulfillment duration:
   production days alone do not establish progress or actual completion dates.
-- Cancellation rate: there is no cancellation event/status. A payment reversal
-  is not a cancellation, and its refund count is not a return-of-goods count.
+- Cancellation or returned-goods rates: there are no such business events.
 - Plan achievement, forecast revenue or bank-confirmed cash flow: no targets,
   forecasting model or reconciliation source exist.
 
@@ -102,22 +101,20 @@ filter must not silently restrict order-value cards.
 
 ### Formulas and labels
 
-| UI label                               | Definition                                                                                                                                                                                                                                                      |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| «Сумма оформленных заказов»            | Sum of current `Contract.totalAmount` for orders whose `orderDate` falls within the period. Includes furniture, mattresses and services. This is order value, not recognized revenue                                                                            |
-| «Оформлено заказов»                    | Count distinct order IDs within the period, including service-only and zero-value orders                                                                                                                                                                        |
-| «Средний чек заказа»                   | Period order value / distinct order count. At zero orders show «—», with explanation «Нет заказов за период»                                                                                                                                                    |
-| «Поступления»                          | Sum receipt amounts with payment date in period                                                                                                                                                                                                                 |
-| «Возвраты платежей»                    | Sum refund amounts with payment date in period, displayed as a positive refund amount                                                                                                                                                                           |
-| «Поступления за вычетом возвратов»     | Receipts minus refunds in period; may be negative. Do not also remove the original receipt because it has a reversal link                                                                                                                                       |
-| «Остаток к оплате · на сегодня»        | Sum positive contract balances: `max(totalAmount − net recorded payments, 0)`, across selected showroom/creator and all dates. Surface negative contract balances separately as data exceptions; never net one customer's overpayment against another's balance |
-| «Просрочка по рассрочкам · на сегодня» | Sum positive installment-item balances with `dueDate < Moscow today`, using receipt-minus-refund allocations. Today is due, not overdue. Count distinct affected orders alongside amount                                                                        |
-| «По графику на 30 дней»                | Remaining installment-item amounts due from today through today + 29 calendar days. Excludes overdue items and regular-contract balances. Label as scheduled amounts, not expected or guaranteed cash                                                           |
-| «Доля заказов с рассрочкой»            | Orders with an installment furniture contract / orders with any furniture contract in period. Show numerator and denominator                                                                                                                                    |
-| «Доля заказов с матрасами»             | Orders containing at least one mattress contract / all orders in period. Show denominator; do not call this attachment conversion                                                                                                                               |
-| «Клиенты с заказами»                   | Distinct non-null customer IDs linked to period orders. Show unlinked-order count separately                                                                                                                                                                    |
-| «Повторные покупатели»                 | Period buyers with an order dated before period start / all linked period buyers. Same-period additional orders do not turn a first-time buyer into a returning buyer for this measure                                                                          |
-| «Первичные покупатели»                 | Period buyers with no order dated before period start. Historical edits, duplicates and incomplete earlier data limit this measure                                                                                                                              |
+| UI label                               | Definition                                                                                                                                                                                                                                                  |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| «Сумма оформленных заказов»            | Sum of current `Contract.totalAmount` for orders whose `orderDate` falls within the period. Includes furniture, mattresses and services. This is order value, not recognized revenue                                                                        |
+| «Оформлено заказов»                    | Count distinct order IDs within the period, including service-only and zero-value orders                                                                                                                                                                    |
+| «Средний чек заказа»                   | Period order value / distinct order count. At zero orders show «—», with explanation «Нет заказов за период»                                                                                                                                                |
+| «Поступления»                          | Sum receipt amounts with payment date in period                                                                                                                                                                                                             |
+| «Остаток к оплате · на сегодня»        | Sum positive contract balances: `max(totalAmount − recorded payments, 0)`, across selected showroom/creator and all dates. Surface negative contract balances separately as data exceptions; never net one customer's overpayment against another's balance |
+| «Просрочка по рассрочкам · на сегодня» | Sum positive installment-item balances with `dueDate < Moscow today`, using payment allocations. Today is due, not overdue. Count distinct affected orders alongside amount                                                                                 |
+| «По графику на 30 дней»                | Remaining installment-item amounts due from today through today + 29 calendar days. Excludes overdue items and regular-contract balances. Label as scheduled amounts, not expected or guaranteed cash                                                       |
+| «Доля заказов с рассрочкой»            | Orders with an installment furniture contract / orders with any furniture contract in period. Show numerator and denominator                                                                                                                                |
+| «Доля заказов с матрасами»             | Orders containing at least one mattress contract / all orders in period. Show denominator; do not call this attachment conversion                                                                                                                           |
+| «Клиенты с заказами»                   | Distinct non-null customer IDs linked to period orders. Show unlinked-order count separately                                                                                                                                                                |
+| «Повторные покупатели»                 | Period buyers with an order dated before period start / all linked period buyers. Same-period additional orders do not turn a first-time buyer into a returning buyer for this measure                                                                      |
+| «Первичные покупатели»                 | Period buyers with no order dated before period start. Historical edits, duplicates and incomplete earlier data limit this measure                                                                                                                          |
 
 For repeat customers, inspect all prior orders for the customer regardless of
 the currently selected showroom/creator. The period buyer set still follows
@@ -135,7 +132,7 @@ passport information or unstructured addresses.
 - Show percentage and absolute changes; at a zero comparison value show
   «Нет базы для сравнения», not infinity or an invented 100% increase.
 - Do not attach period-change badges to current-balance cards in v1.
-- More refunds or overdue debt is unfavorable; a larger average order amount
+- More overdue debt is unfavorable; a larger average order amount
   is a direction of change, not automatically evidence of better performance.
 - Support at most 366 days per selected interval initially, matching the
   established statistics limit. A year-over-year comparison may read an older
@@ -194,8 +191,7 @@ gaps, and a clear hierarchy instead of many equally prominent tiles.
 3. **View navigation:** «Обзор», «Салоны и сотрудники»,
    «Оплаты и рассрочки», «Клиенты и состав».
 4. **Four primary cards:** order value, number of orders, average order amount,
-   net recorded receipts. First three carry period comparisons; the fourth
-   exposes receipts and refunds in its supporting line. All four use the
+   recorded receipts. All four carry period comparisons and use the
    selected period, with a visible date-basis hint on the payments card.
 5. **Main row, 8 + 4 columns:** wide order-value dynamics chart, beside a
    compact current-payment-exposure panel. The latter contains outstanding
@@ -211,7 +207,7 @@ gaps, and a clear hierarchy instead of many equally prominent tiles.
 
 The page's visual direction is warm, restrained and furniture-oriented:
 warm off-white canvas, white cards, forest-green primary marks, muted sage
-secondary marks, amber for attention and terracotta for overdue/refunds.
+secondary marks, amber for attention and terracotta for overdue debt.
 Continue the existing `#174f46` brand color and `#f5f6f3` background. Use
 14–16 px body labels, 30–36 px key values, tabular numerals, 14–16 px corner
 radii, fine borders and minimal shadows. Avoid decorative furniture photos,
@@ -219,16 +215,16 @@ gradient chart fills, 3D charts, gauges, excessive icons and animated counters.
 
 ### Chart choices and behavior
 
-| Visual                 | Design                                                                                      | Purpose and interaction                                                                                                                                                                          |
-| ---------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Order dynamics         | Vertical columns for selected-period value; dashed comparison line on same RUB axis         | Spot changes in recorded orders. Toggle «Сумма» / «Количество» rather than combining incompatible axes. Tooltip includes interval, count, amount and comparison dates                            |
-| Recorded payments      | Separate detailed-view chart: receipts above zero, refunds below zero; net value in tooltip | Keep cash dates separate from order dates; no implied collection ratio between unrelated period cohorts                                                                                          |
-| Showroom comparison    | Descending horizontal bars; amount, count and share labels                                  | Compare 10+ locations. Overview shows top 5 + «Все салоны»; detailed view shows every matching showroom including archive/unknown groups. Overview bars do not imply that top 5 account for 100% |
-| Value mix              | One donut: «Мебель», «Матрасы», «Услуги»                                                    | A pie-style graphic is appropriate for three mutually exclusive monetary parts. Center displays total; legend shows amount and percent. Hide chart at zero total; keep a textual explanation     |
-| Creator comparison     | Sortable table with small inline bars                                                       | Many employees are easier to compare in a table than a pie. Use creator attribution, not a performance score                                                                                     |
-| Installment aging      | Horizontal columns: «1–7 дней», «8–30 дней», «31–60 дней», «61+ дней»                       | Bucket overdue schedule items by age, then sum their remaining balances. Distinct affected orders can overlap buckets; do not sum order counts                                                   |
-| Scheduled installments | Daily/weekly columns over the next 30 days                                                  | Show scheduled remaining amounts and payable-order counts; overdue is a separate balance                                                                                                         |
-| Buyers                 | Two-part bar + customer table                                                               | Show first/repeat linked buyers and coverage; no funnel graphic                                                                                                                                  |
+| Visual                 | Design                                                                              | Purpose and interaction                                                                                                                                                                          |
+| ---------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Order dynamics         | Vertical columns for selected-period value; dashed comparison line on same RUB axis | Spot changes in recorded orders. Toggle «Сумма» / «Количество» rather than combining incompatible axes. Tooltip includes interval, count, amount and comparison dates                            |
+| Recorded payments      | Separate detailed-view chart of incoming payments                                   | Keep cash dates separate from order dates; no implied collection ratio between unrelated period cohorts                                                                                          |
+| Showroom comparison    | Descending horizontal bars; amount, count and share labels                          | Compare 10+ locations. Overview shows top 5 + «Все салоны»; detailed view shows every matching showroom including archive/unknown groups. Overview bars do not imply that top 5 account for 100% |
+| Value mix              | One donut: «Мебель», «Матрасы», «Услуги»                                            | A pie-style graphic is appropriate for three mutually exclusive monetary parts. Center displays total; legend shows amount and percent. Hide chart at zero total; keep a textual explanation     |
+| Creator comparison     | Sortable table with small inline bars                                               | Many employees are easier to compare in a table than a pie. Use creator attribution, not a performance score                                                                                     |
+| Installment aging      | Horizontal columns: «1–7 дней», «8–30 дней», «31–60 дней», «61+ дней»               | Bucket overdue schedule items by age, then sum their remaining balances. Distinct affected orders can overlap buckets; do not sum order counts                                                   |
+| Scheduled installments | Daily/weekly columns over the next 30 days                                          | Show scheduled remaining amounts and payable-order counts; overdue is a separate balance                                                                                                         |
+| Buyers                 | Two-part bar + customer table                                                       | Show first/repeat linked buyers and coverage; no funnel graphic                                                                                                                                  |
 
 Use the established day/week/month aggregation thresholds where practical:
 up to 62 days daily, up to 183 days in seven-day intervals, otherwise calendar
@@ -261,7 +257,7 @@ and offer a clear back action. Do not silently apply cross-filters on hover.
 
 **«Оплаты и рассрочки»**
 
-- Receipt/refund dynamics and an auditable payment detail list.
+- Receipt dynamics and an auditable payment detail list.
 - Current overdue installment aging, due-today amount and scheduled remaining
   payments for the next 30 days.
 - Overdue list: contract/order, customer display name, showroom, due date,
@@ -345,7 +341,7 @@ initially; introduce other view tabs when their sections are usable.
 Deliverable: agreed metric dictionary, a short data-quality report and a
 protected page foundation. This is preparation, not a finished analytics page.
 Open business decisions: whether creators are a useful sales attribution proxy;
-whether all receipts/refunds are entered consistently; whether the order-value
+whether all receipts are entered consistently; whether the order-value
 scope matches management's meaning of an оформленный заказ. The proposed v1
 defaults are current CRM order records, creator attribution and recorded cash.
 
@@ -427,7 +423,7 @@ pagination work. Inspect rankings and tables on desktop and phone.
 
 Expand the overview's payment indicators into an operational finance view:
 
-- Receipts/refunds dynamics by payment date and a paginated payment ledger.
+- Receipts dynamics by payment date and a paginated payment ledger.
 - Current outstanding balances, due-today installments and overdue aging:
   1–7, 8–30, 31–60 and 61+ days.
 - Scheduled remaining installments over the next 30 days.
@@ -440,7 +436,7 @@ payments requiring attention. It does not claim bank reconciliation or a cash
 forecast. Defer payment-method grouping and prepayment-shortfall analysis until
 their specific data/rules are validated.
 
-Completion criteria: receipts and cross-period reversals reconcile to payment
+Completion criteria: receipts reconcile to payment
 history; partial and advance allocations calculate correctly; due-today is not
 overdue; ordinary balances are not labelled overdue; overdue order counts are
 not summed across aging buckets. Inspect charts and action lists on both sizes.
@@ -528,11 +524,9 @@ Core acceptance cases:
    by payment/service/schedule joins. Company and showroom totals reconcile,
    including unknown and archived showrooms. Value-mix parts equal total value.
 2. An old order's current-period receipt affects cash, not current-period order
-   count/value. A refund in another period is counted in its actual period;
-   original receipt and refund are never removed and subtracted twice.
-3. Zero baseline, no orders, no payments, zero-value/service-only orders and
-   negative net receipts display honest labels and safe calculations.
-4. Partial installment receipts, advance allocations and reversals yield the
+   count/value. Payments use their actual-entry dates.
+3. Zero baseline, no orders, no payments, zero-value/service-only orders display honest labels and safe calculations.
+4. Partial installment receipts and advance allocations yield the
    same balances as payment history. Due-today is not overdue; regular balances
    are not presented as scheduled overdue debt. Current exposure ignores the
    order date period and visibly says so.

@@ -395,28 +395,6 @@ test('employees manage orders; only administrators may delete', async (t) => {
             receivedAt: '2026-10-11T12:30:00.000Z',
           })
           .expect(400);
-        await agents.admin
-          .post(`/api/v1/payments/${payment.body.id}/reverse`)
-          .set('X-CSRF-Token', agents.admin.token)
-          .send({
-            receivedAt: '2026-10-11T13:00:00.000Z',
-            note: 'Удалённое поле',
-          })
-          .expect(400);
-        const refund = await agents.admin
-          .post(`/api/v1/payments/${payment.body.id}/reverse`)
-          .set('X-CSRF-Token', agents.admin.token)
-          .send({ receivedAt: '2026-10-11T13:00:00.000Z' })
-          .expect(201);
-        assert.equal('note' in refund.body, false);
-        assert.equal(
-          (
-            await agents.admin
-              .get(`/api/v1/contracts/${mattress.id}/payments`)
-              .expect(200)
-          ).body.paidAmount,
-          '0.00',
-        );
         await agents.designer
           .post(`/api/v1/contracts/${mattress.id}/payments`)
           .set('X-CSRF-Token', agents.designer.token)
@@ -426,7 +404,16 @@ test('employees manage orders; only administrators may delete', async (t) => {
             method: 'Наличные',
             purpose: 'Доплата',
           })
-          .expect(400);
+          .expect(201);
+        const history = await agents.admin
+          .get(`/api/v1/contracts/${mattress.id}/payments`)
+          .expect(200);
+        assert.equal(history.body.paidAmount, '21000.00');
+        assert.ok(
+          history.body.data.every(
+            (row) => !('direction' in row) && !('reversesId' in row),
+          ),
+        );
 
         await prisma.factorySettings.update({
           where: { id: 1 },
@@ -1398,37 +1385,6 @@ test('employees manage orders; only administrators may delete', async (t) => {
           installmentPeriod: 2,
           version: unrelatedEdit.body.version,
         }).expect(409);
-        await agents.admin
-          .post(`/api/v1/payments/${payment.body.id}/reverse`)
-          .set('X-CSRF-Token', agents.admin.token)
-          .send({ receivedAt: '2028-02-02T10:00:00.000Z' })
-          .expect(201);
-        const reversed = await agents.admin
-          .get(`/api/v1/orders/${response.body.id}`)
-          .expect(200);
-        const restoredSchedule = reversed.body.contracts.find(
-          (contract) => contract.kind === 'furniture',
-        ).installmentPlan.schedule;
-        assert.equal(restoredSchedule[0].paidAmount, '0.00');
-        assert.equal(restoredSchedule[1].paidAmount, '0.00');
-        const refundedPaymentDate = await agents.designer
-          .get('/api/v1/orders?pageSize=100')
-          .query({
-            installmentPaymentDateFrom: '2028-02-29',
-            installmentPaymentDateTo: '2028-02-29',
-          })
-          .expect(200);
-        assert.ok(
-          refundedPaymentDate.body.data.some(
-            (order) => order.id === response.body.id,
-          ),
-        );
-        assert.equal(
-          reversed.body.contracts.find(
-            (contract) => contract.kind === 'furniture',
-          ).installmentPlan.isLocked,
-          true,
-        );
       },
     );
     await t.test(
@@ -1466,14 +1422,12 @@ test('employees manage orders; only administrators may delete', async (t) => {
         });
         ids.push(legacy.id);
         const activeAdditionalId = randomUUID();
-        const reversedAdditionalId = randomUUID();
         await prisma.contractPayment.createMany({
           data: [
             {
               id: randomUUID(),
               contractId: legacy.contracts[0].id,
               amount: '50000.00',
-              direction: 'receipt',
               receivedAt: new Date('2026-01-31T10:00:00.000Z'),
               purpose: 'Предоплата',
               recordedById: users.admin.id,
@@ -1482,33 +1436,11 @@ test('employees manage orders; only administrators may delete', async (t) => {
               id: activeAdditionalId,
               contractId: legacy.contracts[0].id,
               amount: '10000.00',
-              direction: 'receipt',
               receivedAt: new Date('2026-02-01T10:00:00.000Z'),
               purpose: 'Доплата',
               recordedById: users.admin.id,
             },
-            {
-              id: reversedAdditionalId,
-              contractId: legacy.contracts[0].id,
-              amount: '5000.00',
-              direction: 'receipt',
-              receivedAt: new Date('2026-02-02T10:00:00.000Z'),
-              purpose: 'Доплата',
-              recordedById: users.admin.id,
-            },
           ],
-        });
-        await prisma.contractPayment.create({
-          data: {
-            id: randomUUID(),
-            contractId: legacy.contracts[0].id,
-            amount: '5000.00',
-            direction: 'refund',
-            receivedAt: new Date('2026-02-03T10:00:00.000Z'),
-            purpose: 'Отмена платежа',
-            recordedById: users.admin.id,
-            reversesId: reversedAdditionalId,
-          },
         });
         const generated = await agents.designer
           .post(`/api/v1/orders/${legacy.id}/installment-schedule`)
@@ -1532,12 +1464,6 @@ test('employees manage orders; only administrators may delete', async (t) => {
             where: { paymentId: activeAdditionalId },
           }),
           1,
-        );
-        assert.equal(
-          await prisma.installmentPaymentAllocation.count({
-            where: { paymentId: reversedAdditionalId },
-          }),
-          0,
         );
         await agents.admin
           .post(`/api/v1/orders/${legacy.id}/installment-schedule`)
@@ -1584,7 +1510,6 @@ test('employees manage orders; only administrators may delete', async (t) => {
             id: randomUUID(),
             contractId: legacy.contracts[0].id,
             amount: '10000.00',
-            direction: 'receipt',
             receivedAt: new Date('2026-02-01T10:00:00.000Z'),
             purpose: null,
             recordedById: users.admin.id,

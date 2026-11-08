@@ -1332,51 +1332,6 @@
         ]
       }
     },
-    "/api/v1/payments/{paymentId}/reverse": {
-      "post": {
-        "operationId": "PaymentsController_reverse",
-        "parameters": [
-          {
-            "name": "paymentId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReverseContractPaymentDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContractPaymentDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "tags": [
-          "contract-payments"
-        ]
-      }
-    },
     "/api/v1/factory-settings": {
       "get": {
         "operationId": "SettingsController_get",
@@ -2372,18 +2327,6 @@
             }
           },
           {
-            "name": "direction",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "receipt",
-                "refund"
-              ]
-            }
-          },
-          {
             "name": "bucket",
             "required": false,
             "in": "query",
@@ -3255,18 +3198,6 @@
                 "overdue",
                 "dueToday",
                 "upcoming"
-              ]
-            }
-          },
-          {
-            "name": "direction",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "receipt",
-                "refund"
               ]
             }
           },
@@ -5428,13 +5359,6 @@
           "amount": {
             "type": "string"
           },
-          "direction": {
-            "type": "string",
-            "enum": [
-              "receipt",
-              "refund"
-            ]
-          },
           "receivedAt": {
             "type": "string",
             "format": "date-time"
@@ -5452,10 +5376,6 @@
             "format": "date",
             "nullable": true
           },
-          "reversesId": {
-            "type": "string",
-            "nullable": true
-          },
           "recordedById": {
             "type": "string"
           },
@@ -5471,12 +5391,10 @@
           "id",
           "contractId",
           "amount",
-          "direction",
           "receivedAt",
           "method",
           "purpose",
           "installmentDueDate",
-          "reversesId",
           "recordedById",
           "recordedBy",
           "createdAt"
@@ -5554,18 +5472,6 @@
         },
         "required": [
           "data"
-        ]
-      },
-      "ReverseContractPaymentDto": {
-        "type": "object",
-        "properties": {
-          "receivedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "receivedAt"
         ]
       },
       "FactorySettingsDto": {
@@ -6708,19 +6614,11 @@
           },
           "receiptsAmount": {
             "type": "string"
-          },
-          "refundsAmount": {
-            "type": "string"
-          },
-          "netReceiptsAmount": {
-            "type": "string"
           }
         },
         "required": [
           "paymentCount",
-          "receiptsAmount",
-          "refundsAmount",
-          "netReceiptsAmount"
+          "receiptsAmount"
         ]
       },
       "CompanyCashDayDto": {
@@ -6732,12 +6630,6 @@
           "receiptsAmount": {
             "type": "string"
           },
-          "refundsAmount": {
-            "type": "string"
-          },
-          "netReceiptsAmount": {
-            "type": "string"
-          },
           "date": {
             "type": "string",
             "format": "date"
@@ -6746,8 +6638,6 @@
         "required": [
           "paymentCount",
           "receiptsAmount",
-          "refundsAmount",
-          "netReceiptsAmount",
           "date"
         ]
       },
@@ -6963,14 +6853,6 @@
           "amount": {
             "type": "string"
           },
-          "direction": {
-            "type": "string",
-            "enum": [
-              "receipt",
-              "refund"
-            ],
-            "nullable": true
-          },
           "scheduledAmount": {
             "type": "string",
             "nullable": true
@@ -6998,7 +6880,6 @@
           "showroomName",
           "creatorName",
           "amount",
-          "direction",
           "scheduledAmount",
           "paidAmount",
           "daysOverdue",
@@ -7255,21 +7136,13 @@
           },
           "receiptsAmount": {
             "type": "string"
-          },
-          "refundsAmount": {
-            "type": "string"
-          },
-          "netReceiptsAmount": {
-            "type": "string"
           }
         },
         "required": [
           "orderCount",
           "salesAmount",
           "averageOrderAmount",
-          "receiptsAmount",
-          "refundsAmount",
-          "netReceiptsAmount"
+          "receiptsAmount"
         ]
       },
       "CompanyShowroomDto": {
@@ -7463,14 +7336,6 @@
           },
           "amount": {
             "type": "string"
-          },
-          "direction": {
-            "type": "string",
-            "enum": [
-              "receipt",
-              "refund"
-            ],
-            "nullable": true
           }
         },
         "required": [
@@ -7480,8 +7345,7 @@
           "date",
           "showroomName",
           "creatorName",
-          "amount",
-          "direction"
+          "amount"
         ]
       },
       "CompanyDetailsDto": {

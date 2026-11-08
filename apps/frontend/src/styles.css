@@ -892,11 +892,14 @@ a {
 .analytics-composition-intro h2.ant-typography {
   margin-top: 12px;
 }
-.analytics-cash-kpis,
 .analytics-team-summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
+}
+.analytics-cash-kpis {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 .analytics-cash-kpis .ant-card-body,
 .analytics-composition-kpis .ant-card-body {
@@ -913,15 +916,9 @@ a {
   color: var(--color-primary);
   overflow-wrap: anywhere;
 }
-.analytics-cash-net.ant-card,
 .analytics-composition-primary.ant-card {
   background: var(--color-primary);
   border-color: var(--color-primary);
-}
-.analytics-cash-net .ant-card-body > strong,
-.analytics-cash-net .ant-card-body > span,
-.analytics-cash-net .analytics-cash-change {
-  color: var(--color-surface);
 }
 .analytics-cash-change {
   display: flex;
@@ -936,14 +933,6 @@ a {
   background: #edf2ea;
   padding: 4px 7px;
   color: #326b5b;
-}
-.analytics-cash-net .analytics-cash-change > span {
-  background: #326b5b;
-  color: var(--color-surface);
-}
-.analytics-cash-refunds .analytics-cash-change > span {
-  color: #ad5337;
-  background: #fbf0e9;
 }
 .analytics-cash-chart-heading,
 .analytics-payment-record-heading {
@@ -1096,10 +1085,6 @@ a {
   justify-self: start;
   padding-inline: 0;
   min-height: 44px;
-}
-.analytics-refund,
-.analytics-payment-record > strong.analytics-refund {
-  color: #ad5337;
 }
 .analytics-payment-history-row {
   display: flex;
@@ -1878,14 +1863,10 @@ a {
 .analytics-kpi-change.neutral {
   color: var(--color-text-muted);
 }
-.analytics-kpi-description,
-.analytics-kpi-cash {
+.analytics-kpi-description {
   color: var(--color-text-muted);
   font-size: 11px;
   line-height: 1.6;
-}
-.analytics-kpi-cash {
-  margin-top: 6px;
 }
 .analytics-kpi-primary {
   color: var(--color-surface);

@@ -13,10 +13,7 @@ import {
   runSerializableTransaction,
 } from '../../common/prisma-transaction';
 import { paymentTotal } from '../../common/payment-total';
-import type {
-  CreateContractPaymentDto,
-  ReverseContractPaymentDto,
-} from './payments.dto';
+import type { CreateContractPaymentDto } from './payments.dto';
 import type { UserDto } from '../users/users.dto';
 import { USER_NAME_SELECT, userDisplayName } from '../../common/user-name';
 
@@ -24,11 +21,9 @@ const PAYMENT_SELECT = {
   id: true,
   contractId: true,
   amount: true,
-  direction: true,
   receivedAt: true,
   method: true,
   purpose: true,
-  reversesId: true,
   recordedById: true,
   recordedBy: { select: { id: true, ...USER_NAME_SELECT, role: true } },
   createdAt: true,
@@ -69,14 +64,10 @@ function publicPayment(payment: StoredPayment) {
 function allocatedAmount(
   allocations: Array<{
     amount: Prisma.Decimal;
-    payment: { direction: 'receipt' | 'refund' };
   }>,
 ) {
   return allocations.reduce(
-    (total, allocation) =>
-      allocation.payment.direction === 'refund'
-        ? total.minus(allocation.amount)
-        : total.plus(allocation.amount),
+    (total, allocation) => total.plus(allocation.amount),
     new Prisma.Decimal(0),
   );
 }
@@ -167,9 +158,7 @@ export class PaymentsService {
               select: {
                 id: true,
                 amount: true,
-                direction: true,
                 purpose: true,
-                reversal: { select: { id: true } },
               },
             },
             installmentPlan: {
@@ -180,7 +169,6 @@ export class PaymentsService {
                     allocations: {
                       select: {
                         amount: true,
-                        payment: { select: { direction: true } },
                       },
                     },
                   },
@@ -207,9 +195,7 @@ export class PaymentsService {
         const installmentPurpose = input.purpose === 'Рассрочка';
         const paidPrepayment = contract.payments.reduce(
           (total, payment) =>
-            payment.direction === 'receipt' &&
-            payment.purpose === 'Предоплата' &&
-            !payment.reversal
+            payment.purpose === 'Предоплата'
               ? total.plus(payment.amount)
               : total,
           new Prisma.Decimal(0),
@@ -272,7 +258,6 @@ export class PaymentsService {
             id: randomUUID(),
             contractId,
             amount,
-            direction: 'receipt',
             receivedAt: new Date(input.receivedAt),
             method: input.method || null,
             purpose:
@@ -368,78 +353,6 @@ export class PaymentsService {
         throw new ConflictException(
           'Payment balance changed concurrently. Try again.',
         );
-      }
-      throw error;
-    }
-  }
-
-  async reverse(
-    paymentId: string,
-    input: ReverseContractPaymentDto,
-    recordedById: string,
-  ) {
-    try {
-      return await runSerializableTransaction(this.prisma, async (tx) => {
-        const original = await tx.contractPayment.findUnique({
-          where: { id: paymentId },
-          select: {
-            id: true,
-            contractId: true,
-            amount: true,
-            direction: true,
-            reversal: { select: { id: true } },
-            installmentAllocations: {
-              select: {
-                scheduleItemId: true,
-                amount: true,
-                selected: true,
-              },
-            },
-          },
-        });
-        if (!original) throw new NotFoundException('Payment not found.');
-        if (original.direction !== 'receipt') {
-          throw new BadRequestException('Only receipts can be reversed.');
-        }
-        if (original.reversal) {
-          throw new ConflictException('Payment has already been reversed.');
-        }
-        const refund = await tx.contractPayment.create({
-          data: {
-            id: randomUUID(),
-            contractId: original.contractId,
-            amount: original.amount,
-            direction: 'refund',
-            receivedAt: new Date(input.receivedAt),
-            purpose: 'Payment reversal',
-            reversesId: original.id,
-            recordedById: BigInt(recordedById),
-          },
-          select: PAYMENT_SELECT,
-        });
-        if (original.installmentAllocations.length > 0) {
-          await tx.installmentPaymentAllocation.createMany({
-            data: original.installmentAllocations.map((allocation) => ({
-              paymentId: refund.id,
-              scheduleItemId: allocation.scheduleItemId,
-              amount: allocation.amount,
-              selected: allocation.selected,
-            })),
-          });
-          const stored = await tx.contractPayment.findUniqueOrThrow({
-            where: { id: refund.id },
-            select: PAYMENT_SELECT,
-          });
-          return publicPayment(stored);
-        }
-        return publicPayment(refund);
-      });
-    } catch (error) {
-      if (isPrismaError(error, 'P2002')) {
-        throw new ConflictException('Payment has already been reversed.');
-      }
-      if (isPrismaError(error, 'P2034')) {
-        throw new ConflictException('Payment changed concurrently. Try again.');
       }
       throw error;
     }

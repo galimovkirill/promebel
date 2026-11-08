@@ -68,12 +68,12 @@ export function assertCompleteExport(total: number, returned: number) {
 const date = (value: string) => value.split('-').reverse().join('.');
 const LABELS: Record<string, string> = {
   view: 'Список',
+  direction: 'Порядок сортировки',
   kind: 'Вид договора',
   serviceKind: 'Услуга',
   customerId: 'Покупатель (ID)',
   mattressSeries: 'Серия матрасов',
   mattressDetails: 'Подробности матрасов',
-  direction: 'Направление',
   bucket: 'Интервал просрочки',
   dueDate: 'Срок по графику',
   segment: 'Покупки',
@@ -91,8 +91,6 @@ const VALUES: Record<string, string> = {
   lifting: 'Подъём',
   other: 'Прочие услуги',
   unknown: 'Не указаны',
-  receipt: 'Поступления',
-  refund: 'Возвраты',
   first: 'Первичные',
   repeat: 'Повторные',
   individual: 'Физическое лицо',
@@ -251,7 +249,6 @@ export function detailsCsv(
       'Салон',
       'Создатель',
       'Сумма, ₽',
-      'Операция',
     ],
     rows: data.data.map((r) => [
       text(r.id),
@@ -261,7 +258,6 @@ export function detailsCsv(
       text(r.showroomName ?? 'Без салона'),
       text(r.creatorName),
       money(r.amount),
-      text(r.direction ? VALUES[r.direction] : ''),
     ]),
   });
 }
@@ -288,7 +284,6 @@ export function paymentDetailsCsv(
       'Салон',
       'Создатель',
       'Сумма / остаток, ₽',
-      'Операция',
       'По графику, ₽',
       'Оплачено по графику, ₽',
       'Дней просрочки',
@@ -304,7 +299,6 @@ export function paymentDetailsCsv(
       text(r.showroomName ?? 'Без салона'),
       text(r.creatorName),
       money(r.amount),
-      text(r.direction ? VALUES[r.direction] : ''),
       money(r.scheduledAmount),
       money(r.paidAmount),
       r.daysOverdue === null ? text('') : integer(r.daysOverdue),

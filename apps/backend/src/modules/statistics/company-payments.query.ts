@@ -5,7 +5,6 @@ import {
   companyExposure,
   companyFacts,
   paymentPeriod,
-  signedPayment,
 } from './company-overview.query';
 import type {
   AgingBucket,
@@ -34,16 +33,14 @@ export function companyPaymentsQuery(
   );
   const summary = (where: Prisma.Sql) => Prisma.sql`(SELECT jsonb_build_object(
     'paymentCount',count(*)::int,
-    'receiptsAmount', COALESCE(sum(p.amount) FILTER (WHERE p.direction = 'receipt'),0)::text,
-    'refundsAmount', COALESCE(sum(p.amount) FILTER (WHERE p.direction = 'refund'),0)::text)
+    'receiptsAmount', COALESCE(sum(p.amount),0)::text)
     FROM scoped_payments p WHERE ${where})`;
   const daily = (
     where: Prisma.Sql,
   ) => Prisma.sql`COALESCE((SELECT jsonb_agg(jsonb_build_object(
-    'date',date,'paymentCount',count,'receiptsAmount',receipts,'refundsAmount',refunds) ORDER BY date)
+    'date',date,'paymentCount',count,'receiptsAmount',receipts) ORDER BY date)
     FROM (SELECT (p.received_at AT TIME ZONE 'Europe/Moscow')::date::text AS date, count(*)::int AS count,
-      COALESCE(sum(p.amount) FILTER (WHERE p.direction='receipt'),0)::text AS receipts,
-      COALESCE(sum(p.amount) FILTER (WHERE p.direction='refund'),0)::text AS refunds
+      COALESCE(sum(p.amount),0)::text AS receipts
       FROM scoped_payments p WHERE ${where} GROUP BY (p.received_at AT TIME ZONE 'Europe/Moscow')::date) d),'[]'::jsonb)`;
   return Prisma.sql`
     WITH foundation AS (${companyFoundationQuery(scope)}), ${companyFacts(scope)},
@@ -77,12 +74,12 @@ export function companyPaymentDetailsQuery(
   let facts: Prisma.Sql;
   if (view === 'ledger') {
     facts = Prisma.sql`SELECT p.id::text,c.order_id,c.id AS contract_id,c.number,(p.received_at AT TIME ZONE 'Europe/Moscow')::date AS date,
-      ${signedPayment} AS amount,p.direction::text,NULL::numeric AS scheduled_amount,NULL::numeric AS paid_amount,NULL::int AS days_overdue,p.purpose
+      p.amount AS amount,NULL::numeric AS scheduled_amount,NULL::numeric AS paid_amount,NULL::int AS days_overdue,p.purpose
       FROM contract_payments p JOIN scoped_contracts c ON c.id=p.contract_id
-      WHERE ${paymentPeriod(scope.period.dateFrom, scope.period.dateTo)} ${input.direction ? Prisma.sql`AND p.direction=${input.direction}::contract_payment_direction` : Prisma.empty}`;
+      WHERE ${paymentPeriod(scope.period.dateFrom, scope.period.dateTo)}`;
   } else if (view === 'balance') {
     facts = Prisma.sql`SELECT c.id::text,c.order_id,c.id AS contract_id,c.number,c.contract_date AS date,c.balance AS amount,
-      NULL::text AS direction,NULL::numeric AS scheduled_amount,NULL::numeric AS paid_amount,NULL::int AS days_overdue,NULL::text AS purpose
+      NULL::numeric AS scheduled_amount,NULL::numeric AS paid_amount,NULL::int AS days_overdue,NULL::text AS purpose
       FROM contract_balances c WHERE c.balance>0`;
   } else {
     const due =
@@ -92,7 +89,7 @@ export function companyPaymentDetailsQuery(
           ? Prisma.sql`s.due_date=${today}::date`
           : Prisma.sql`s.due_date>=${today}::date AND s.due_date<${today}::date+30`;
     facts = Prisma.sql`SELECT s.id::text,c.order_id,c.id AS contract_id,c.number,s.due_date AS date,s.balance AS amount,
-      NULL::text AS direction,s.scheduled_amount,s.paid_amount,GREATEST(${today}::date-s.due_date,0)::int AS days_overdue,NULL::text AS purpose
+      s.scheduled_amount,s.paid_amount,GREATEST(${today}::date-s.due_date,0)::int AS days_overdue,NULL::text AS purpose
       FROM schedule_balances s JOIN scoped_contracts c ON c.id=s.contract_id WHERE s.balance>0 AND ${due}
       ${input.bucket ? Prisma.sql`AND ${agingCondition(today, input.bucket)}` : Prisma.empty}
       ${input.dueDate ? Prisma.sql`AND s.due_date=${input.dueDate}::date` : Prisma.empty}`;
@@ -117,7 +114,7 @@ export function companyPaymentDetailsQuery(
       COALESCE((SELECT jsonb_agg(to_jsonb(r) ORDER BY ${order}) FROM (
         SELECT f.id,f.order_id::text AS "orderId",f.contract_id::text AS "contractId",f.number,f.date::text,
           COALESCE(NULLIF(cu.legal_name,''),NULLIF(btrim(concat_ws(' ',cu.customer_last_name,cu.customer_first_name,cu.customer_middle_name)),'')) AS "customerName",
-          sh.name AS "showroomName",concat_ws(' ',u.last_name,u.first_name,u.middle_name) AS "creatorName",f.amount::text,f.direction,
+          sh.name AS "showroomName",concat_ws(' ',u.last_name,u.first_name,u.middle_name) AS "creatorName",f.amount::text,
           f.scheduled_amount::text AS "scheduledAmount",f.paid_amount::text AS "paidAmount",f.days_overdue AS "daysOverdue",f.purpose
         FROM facts f JOIN scoped_orders o ON o.id=f.order_id LEFT JOIN customers cu ON cu.id=o.customer_id
         LEFT JOIN showrooms sh ON sh.id=o.showroom_id JOIN users u ON u.id=o.created_by_id

@@ -1,4 +1,3 @@
-import { Prisma } from '../../generated/prisma/client';
 import type {
   CompanyCashSummaryDto,
   CompanyPaymentsDto,
@@ -6,21 +5,14 @@ import type {
 import type { CompanyStatisticsScopeDto } from './company-statistics.dto';
 import { analyticsMoney } from './company-overview.presenter';
 
-const Decimal = Prisma.Decimal.clone({ precision: 40 });
 export type PaymentsRow = Omit<
   CompanyPaymentsDto,
   'scope' | 'generatedAt' | 'methodologyVersion'
 >;
-export function presentCash(
-  row: Omit<CompanyCashSummaryDto, 'netReceiptsAmount'>,
-): CompanyCashSummaryDto {
+export function presentCash(row: CompanyCashSummaryDto): CompanyCashSummaryDto {
   return {
     ...row,
     receiptsAmount: analyticsMoney(row.receiptsAmount),
-    refundsAmount: analyticsMoney(row.refundsAmount),
-    netReceiptsAmount: new Decimal(row.receiptsAmount)
-      .minus(row.refundsAmount)
-      .toFixed(2),
   };
 }
 function dates(from: string, to: string) {
@@ -47,7 +39,6 @@ export function presentCompanyPayments(
             byDate.get(date) ?? {
               paymentCount: 0,
               receiptsAmount: '0',
-              refundsAmount: '0',
             },
           ),
         }))

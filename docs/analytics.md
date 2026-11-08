@@ -33,7 +33,7 @@ Files use UTF-8 with BOM, semicolon delimiters, quoted cells and CRLF. A metadat
 preamble records the resolved filters/period/comparison, order-date, payment-date
 or current balance basis, current calculation date where applicable, generation
 time in Moscow, record count and full-result totals where available. Monetary
-cells retain exact kopecks with a decimal comma, including negative refunds;
+cells retain exact kopecks with a decimal comma;
 untrusted text is protected against spreadsheet-formula injection. Unknown
 mattress quantities remain unknown, rather than zero. Spreadsheet import settings
 can still affect how numeric cells are displayed.
@@ -96,20 +96,21 @@ are not inferred from these contracts.
 
 ### Payments and installments
 
-«Оплаты и рассрочки» is available at `/analytics?view=payments`, with the same
-applied filters and tab/history preservation. Its cash cards show receipts,
-refunds and net recorded receipts for the payment-date period. Refund totals
-are positive magnitudes in cards/charts and negative signed entries in the
-ledger. Comparisons use the shared resolved period; zero/negative baselines do
-not produce misleading percentages.
+Payments represent incoming money only. The API no longer exposes refund/net
+metrics or payment-direction fields/filters; a retired `direction` query is
+rejected with 400. See the [removal and rollout plan](proposals/remove-payment-reversals.md).
 
-The payment chart switches between receipts, refunds and net receipts, retaining
-the selected-period bars and comparison line. Long periods group by day/week/
-month as in the overview. Exact tooltips/table values use kopecks; only chart
-coordinates convert to floating point. Chart operation counts include both
-directions and are labelled «Операций всего». Opening a receipt/refund bar
-initially filters that direction; net bars include both. The full paginated
-ledger supports all/receipt/refund selection and full-scope signed totals.
+«Оплаты и рассрочки» is available at `/analytics?view=payments`, with the same
+applied filters and tab/history preservation. Its cash card shows incoming
+payments for the payment-date period. Comparisons use the shared resolved
+period; zero baselines do not produce misleading percentages.
+
+The payment chart shows receipts with selected-period bars and a comparison
+line. Long periods group by day/week/month as in the overview. Exact tooltip
+and table values use kopecks; only chart coordinates convert to floating point.
+Counts are labelled «Операций всего». Opening a bar selects its date interval
+in the paginated ledger, whose total covers all matching incoming payments.
+There is no payment-direction selector.
 Desktop pages contain 25 records; phones show 10 compact records per page.
 
 The current section deliberately uses all order dates and today's Moscow date:
@@ -123,19 +124,18 @@ The current section deliberately uses all order dates and today's Moscow date:
 - Due-today installments are separate from overdue and included in the next
   30 days, which span today through today + 29 days. The upcoming chart and
   table open the remaining items for the selected due date.
-- Partial/advance allocations reduce only their allocated schedule items;
-  refund allocations reverse the corresponding allocated amounts. The query
+- Partial/advance allocations reduce only their allocated schedule items. The query
   reuses the overview's current contract/schedule facts and exposure definitions.
 - Missing schedules are disclosed and excluded from date-based calculations.
   The warning opens the existing all-date list of affected orders. Overpaid
   contracts are disclosed separately and never offset another contract's debt.
 
 Detail lists show contract/order links, customer display name, showroom, due
-date, days overdue, scheduled amount, net allocated amount and remaining amount
+date, days overdue, scheduled amount, allocated amount and remaining amount
 where applicable. Their «Платежи» actions open read-only full contract history
 through the existing contract-payment API, outside the analytics period. Order
 links open the existing contract-number search. Analytics adds no payment
-creation/refund actions or new write rules. Customer display names are returned
+creation actions or new write rules. Customer display names are returned
 for these operational lists; passport, bank, phone and email fields are absent.
 
 Recorded cash is not bank reconciliation, and remaining scheduled installments
@@ -221,8 +221,7 @@ zero-filled `upcomingDaily` dates. Money remains exact decimal strings.
 
 `GET /api/v1/statistics/company/payment-details` accepts the same filters plus
 `view=ledger|balance|overdue|dueToday|upcoming`, `page` (1–1,000,000) and `pageSize`
-(1–100). Optional `direction=receipt|refund` applies only to `ledger`;
-`bucket=1-7|8-30|31-60|61+` only to `overdue`; `dueDate=YYYY-MM-DD` only to
+(1–100). Optional `bucket=1-7|8-30|31-60|61+` only to `overdue`; `dueDate=YYYY-MM-DD` only to
 `upcoming`. Invalid combinations return 400 before querying. Unknown selected
 IDs return 400; designers receive 403 and anonymous sessions 401.
 The response contains scope, view, as-of date, page, page size, total record count,
@@ -271,7 +270,7 @@ frontend API client.
 The overview adds `summary`, nullable `comparisonSummary`, zero-filled `daily`
 and `comparisonDaily`, `showrooms`, `mix` and `exposure`. All money values are
 decimal strings with two fractional digits; an average without orders is
-`null`, displayed as «—». Net receipts can be negative. Zero comparison values
+`null`, displayed as «—». Zero comparison values
 display «Нет базы для сравнения» rather than a percentage. For a negative
 comparison base the interface displays an absolute change without a percentage.
 
@@ -308,13 +307,13 @@ their previous behavior.
 It returns the resolved `scope`, `view`, `basis`, `asOfDate`, `page`, `pageSize`,
 `total`, exact `totalAmount` over the complete filtered result and paginated
 `data`. Each row contains an ID, order ID, contract/order reference, date,
-showroom name, creator name, amount and nullable receipt/refund direction.
+showroom name, creator name and amount.
 No customer passport, bank details, email or password fields are returned.
 
 `orders` and missing-link views have one row per order, with current contract
 totals. A `kind` filter includes only that kind's contract amounts and excludes
 orders without that kind; it does not show the entire order's amount.
-`payments` has one row per receipt/refund, signed by direction and filtered by
+`payments` has one row per incoming payment, filtered by
 Moscow payment date independently of order date. `balance` has one row per
 positive-balance contract. `overdue` and `upcoming` have one row per remaining
 schedule item. `withoutSchedule` lists orders with missing installment schedules
@@ -341,9 +340,8 @@ defaults are:
 - Orders: current contract amounts grouped by editable business `orderDate`.
   One order may have multiple contracts. Generated PDFs do not imply signed
   sales, fulfillment or revenue recognition.
-- Payments: recorded receipts/refunds grouped independently by `receivedAt`
-  within Moscow day boundaries, including older orders. A reversal is a refund
-  entry, not a cancellation or a reason to subtract a receipt twice.
+- Payments: recorded receipts grouped independently by `receivedAt`
+  within Moscow day boundaries, including older orders.
 - Current exposure: today's balances across all order dates, filtered by
   showroom/creator. Only scheduled installment items establish dated overdue
   amounts. Ordinary balances have no stored final due date.
@@ -357,7 +355,7 @@ defaults are:
   counterparts. Previous-period charts retain ordinal-day alignment.
   An out-of-range comparison before year 0001 is rejected.
 - Dates use `Europe/Moscow`; display uses Russian and `ru-RU`. PostgreSQL sums
-  stored Decimal amounts; backend averages/net receipts use a local Decimal
+  stored Decimal amounts; backend averages use a local Decimal
   context with 40-digit precision. Analytics display/aggregation uses integer
   kopecks without the per-contract input limit of the order form. Only chart
   coordinates and compact visual labels convert amounts to floating point;
@@ -367,20 +365,20 @@ defaults are:
 
 `coverage` fields are counts, not financial performance indicators:
 
-| Fields                                             | Scope and definition                                                                                                                      |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `firstOrderDate`, `lastOrderDate`                  | All dates for the selected showroom/creator dimensions; nullable for no matching history                                                  |
-| `orderCount`, `withoutShowroom`, `withoutCustomer` | Orders in the selected business-date period and dimensions; missing optional links are not automatically invalid                          |
-| `installmentPlanCount`, `withoutSchedule`          | Plans attached to selected-period orders; missing schedule means no persisted schedule item exists                                        |
-| `serviceMismatchCount`                             | Services contracts of selected-period orders whose total differs from the sum of stored service-line totals                               |
-| `mattressMissingDetailsCount`                      | Mattress contracts of selected-period orders without a detail record                                                                      |
-| `zeroValueContractCount`                           | Zero-amount contracts of selected-period orders; never labelled missing prices                                                            |
-| `paymentCount`, `withoutPaymentMethod`             | Receipt/refund records by payment date and selected dimensions, independent of order period; missing method means null or whitespace-only |
+| Fields                                             | Scope and definition                                                                                                                        |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `firstOrderDate`, `lastOrderDate`                  | All dates for the selected showroom/creator dimensions; nullable for no matching history                                                    |
+| `orderCount`, `withoutShowroom`, `withoutCustomer` | Orders in the selected business-date period and dimensions; missing optional links are not automatically invalid                            |
+| `installmentPlanCount`, `withoutSchedule`          | Plans attached to selected-period orders; missing schedule means no persisted schedule item exists                                          |
+| `serviceMismatchCount`                             | Services contracts of selected-period orders whose total differs from the sum of stored service-line totals                                 |
+| `mattressMissingDetailsCount`                      | Mattress contracts of selected-period orders without a detail record                                                                        |
+| `zeroValueContractCount`                           | Zero-amount contracts of selected-period orders; never labelled missing prices                                                              |
+| `paymentCount`, `withoutPaymentMethod`             | Incoming payment records by payment date and selected dimensions, independent of order period; missing method means null or whitespace-only |
 
 Independent fact sets are counted separately to avoid multiplying orders or
 contracts by their payments. Contract totals are aggregated per order before
 showroom/day grouping. Payment totals and schedule allocations are aggregated
-separately, including refunds and advance allocations. Loading, empty, retry and stale-refetch
+separately, including advance allocations. Loading, empty, retry and stale-refetch
 states preserve scope and do not disguise request failures as zeros.
 
 ## Read-only coverage findings: 5 November 2026
@@ -424,7 +422,7 @@ independent missing-price flag. Consequently zero values
 and the absence of a furniture contract cannot reliably establish a missing
 historical price. A missing-price count is deliberately not exposed.
 
-Remaining business confirmations: whether all actual receipts/refunds are
+Remaining business confirmations: whether all actual receipts are
 entered in CRM, whether order creators are the desired management attribution,
 whether the local data reflects production, and whether the five payment-method
 values need normalization. The report does not establish these from counts.
@@ -546,7 +544,10 @@ not been authorized by this UI/API request.
   deployment ran. Demo-reset's creator/showroom references and deletion order
   were inspected and require no changes for these read-only aggregates.
 
-### Observed stage 4 verification
+### Observed stage 4 verification (historical)
+
+These observations predate payment reversal removal. Their refund scenarios
+are retained as historical evidence, not as current functionality or coverage.
 
 - `pnpm api:generate`: passed, including the backend build. Additive finance
   endpoints and generated response/query schemas were inspected; no previously

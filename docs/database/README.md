@@ -65,6 +65,13 @@ updates all orders and takes a table lock, so coordinate application rollout.
 No defaults are installed: new orders must supply both dates. Demo reset seeds
 valid same-day and multi-day ranges; deletion order is unchanged.
 
+Migration `202611080001_remove_payment_reversals` removes payment direction and
+reversal links, their constraints and the direction enum. It preserves all
+incoming payments and installment allocations. Under an exclusive payment-table
+lock it refuses to proceed if any refund records exist; their treatment needs a
+separate approved cleanup. Coordinate migration and backend restart. Demo reset
+now generates incoming payments only. Historical migrations remain unchanged.
+
 ## Standalone creation alternative
 
 Миграция `202610100003_order_date_lifting_customer_passport` добавляет дату оформления заказа (`DATE`, значение по умолчанию — текущая дата по Москве), отдельный подъём (`NUMERIC(12,2)`, 0 для старых заказов) и необязательные паспортные поля клиента (`VARCHAR(32)`/`VARCHAR(255)`, NULL у прежних клиентов). Историческая дата оформления берётся из `created_at` по Москве. См. [журнал миграций](../history/migrations.md).
@@ -102,7 +109,7 @@ The orders migration makes `customer_id` nullable so customer selection remains 
 | Customers          | Individual and legal-entity records with optimistic versioning. Delivery address, floor and elevator belong to orders, not customers.                                                             |
 | Orders             | UUID identity, required immutable creator, required customer and showroom, order date, production duration, delivery details and optimistic version. Public numbering is derived from contracts.  |
 | Contracts          | Furniture, mattress and services contracts are the source of truth for contractual numbers and amounts. Main and mandatory documents have independent immutable revision histories.               |
-| Payments           | Receipts and refunds belong to individual contracts and retain the recording employee.                                                                                                            |
+| Payments           | Incoming payments belong to individual contracts and retain the recording employee.                                                                                                               |
 | Costs              | Decimal strings in the API and `NUMERIC(12,2)` in PostgreSQL. Services cost is derived from delivery plus assembly; lifting remains separate.                                                     |
 | Installments       | Furniture-only, 2–8 months, with constrained financed amount, calendar schedule rows, payment allocations and locked terms after the first installment receipt.                                   |
 | Factory settings   | Singleton record containing seller details, prepayment/assembly/lifting percentages, installment maximum, optimistic version and update time; see [settings](../settings.md).                     |
@@ -153,11 +160,11 @@ For each affected change:
   or modify `_prisma_migrations`.
 - Populate every new required field and relationship with valid values. Keep
   contract totals, prepayments, installments, service-line totals, payment
-  reversals and other derived values consistent with current database
+  allocations and other derived values consistent with current database
   constraints and API behavior.
 - Keep the data representative of supported behavior: every employee role,
   individual and legal-entity customers, active showrooms, optional furniture,
-  services, mattresses, installments, receipts and refunds. Add a new variant
+  services, mattresses, installments and incoming payments. Add a new variant
   when a migration introduces a materially different business path.
 - Use dates relative to the Moscow calendar. Keep identifiers and contract
   numbers deterministic so failures are reproducible.

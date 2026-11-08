@@ -19,9 +19,7 @@ const CONTRACT_INCLUDE = {
             include: {
               payment: {
                 select: {
-                  direction: true,
                   receivedAt: true,
-                  reversal: { select: { id: true } },
                 },
               },
             },
@@ -30,7 +28,7 @@ const CONTRACT_INCLUDE = {
       },
     },
   },
-  payments: { select: { amount: true, direction: true } },
+  payments: { select: { amount: true } },
   documents: {
     orderBy: [{ kind: 'asc' as const }, { revision: 'desc' as const }],
     distinct: ['kind' as const],
@@ -122,10 +120,8 @@ function publicContract(contract: StoredOrder['contracts'][number]) {
             period: contract.installmentPlan.period,
             financedAmount: contract.installmentPlan.financedAmount.toFixed(2),
             monthlyPayment: contract.installmentPlan.monthlyPayment.toFixed(2),
-            isLocked: contract.installmentPlan.scheduleItems.some((item) =>
-              item.allocations.some(
-                ({ payment }) => payment.direction === 'receipt',
-              ),
+            isLocked: contract.installmentPlan.scheduleItems.some(
+              (item) => item.allocations.length > 0,
             ),
             firstPaymentDate:
               contract.installmentPlan.firstPaymentDate
@@ -133,10 +129,7 @@ function publicContract(contract: StoredOrder['contracts'][number]) {
                 .slice(0, 10) ?? null,
             schedule: contract.installmentPlan.scheduleItems.map((item) => {
               const paidAmount = item.allocations.reduce(
-                (total, allocation) =>
-                  allocation.payment.direction === 'refund'
-                    ? total.minus(allocation.amount)
-                    : total.plus(allocation.amount),
+                (total, allocation) => total.plus(allocation.amount),
                 new Prisma.Decimal(0),
               );
               const balance = Prisma.Decimal.max(
@@ -145,10 +138,6 @@ function publicContract(contract: StoredOrder['contracts'][number]) {
               );
               const dueDate = item.dueDate.toISOString().slice(0, 10);
               const receiptDates = item.allocations
-                .filter(
-                  ({ payment }) =>
-                    payment.direction === 'receipt' && !payment.reversal,
-                )
                 .map(({ payment }) => payment.receivedAt)
                 .sort((left, right) => right.getTime() - left.getTime());
               const status = balance.isZero()

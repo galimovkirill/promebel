@@ -458,7 +458,7 @@ test('company analytics overview reconciles summaries and opens scoped details',
   );
   await expect(page.locator('.analytics-kpis')).toContainText(/297\s741,94\s₽/);
   await expect(page.locator('.analytics-kpis')).toContainText(
-    /12\s840\s000,00\s₽/,
+    /14\s020\s000,00\s₽/,
   );
   await expect(
     page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
@@ -603,7 +603,7 @@ test('company analytics overview supports chart tables, all showrooms and contra
   });
 });
 
-test('company analytics overview handles zero comparison and negative recorded cash', async ({
+test('company analytics overview handles zero comparison and incoming payment detail recovery', async ({
   page,
   api,
 }, info) => {
@@ -612,24 +612,18 @@ test('company analytics overview handles zero comparison and negative recorded c
     salesAmount: '0.00',
     averageOrderAmount: null,
     receiptsAmount: '0.00',
-    refundsAmount: '0.00',
-    netReceiptsAmount: '0.00',
   };
   api.analyticsOverview.summary.receiptsAmount = '100.10';
-  api.analyticsOverview.summary.refundsAmount = '200.12';
-  api.analyticsOverview.summary.netReceiptsAmount = '-100.02';
   await page.goto(`/analytics?${period}`);
   await expect(page.locator('.analytics-kpis')).toContainText(
     'Нет базы для сравнения',
   );
-  await expect(page.locator('.analytics-kpis')).toContainText(/−100,02\s₽/);
+  await expect(page.locator('.analytics-kpis')).toContainText(/100,10\s₽/);
   api.fail('GET', '/api/v1/statistics/company/details', {
     status: 500,
     message: 'Raw database error.',
   });
-  await page
-    .getByRole('button', { name: /^Поступления за вычетом возвратов/ })
-    .click();
+  await page.getByRole('button', { name: /^Поступления/ }).click();
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText(
     'Не удалось загрузить подробности',
   );
@@ -639,8 +633,8 @@ test('company analytics overview handles zero comparison and negative recorded c
     .getByRole('dialog')
     .getByRole('button', { name: 'Повторить', exact: true })
     .click();
-  await expect(page.getByRole('dialog')).toContainText('Возврат');
-  await expect(page.getByRole('dialog')).toContainText(/Итого: −100,02\s₽/);
+  await expect(page.getByRole('dialog')).not.toContainText('Возврат');
+  await expect(page.getByRole('dialog')).toContainText(/Итого: 100,10\s₽/);
   await page.screenshot({
     path: info.outputPath('analytics-payment-details.png'),
     fullPage: true,
@@ -877,18 +871,16 @@ test('company analytics payments reconcile cash charts and the paginated payment
   await expect(page.locator('.analytics-cash-kpis')).toContainText(
     /14\s020\s000,00\s₽/,
   );
-  await expect(page.locator('.analytics-cash-kpis')).toContainText(
-    /1\s180\s000,00\s₽/,
+  await expect(page.locator('.analytics-cash-kpis')).not.toContainText(
+    'Возвраты',
   );
-  await expect(page.locator('.analytics-cash-net')).toContainText(
-    /12\s840\s000,00\s₽/,
-  );
+  await expect(page.getByLabel('Показатель динамики платежей')).toHaveCount(0);
   const ledger = page.locator('.analytics-payment-ledger');
   await expect(ledger.locator('.analytics-detail-total')).toContainText(
-    'Записей: 62',
+    'Записей: 58',
   );
   await expect(ledger.locator('.analytics-detail-total')).toContainText(
-    /12\s840\s000,00\s₽/,
+    /14\s020\s000,00\s₽/,
   );
   await expect
     .poll(() =>
@@ -908,17 +900,7 @@ test('company analytics payments reconcile cash charts and the paginated payment
   await expect
     .poll(() => api.analyticsPaymentDetailsQueries.at(-1))
     .toContain('page=2');
-  await ledger.getByText('Возвраты', { exact: true }).first().click();
-  await expect(ledger.locator('.analytics-detail-total')).toContainText(
-    'Записей: 4',
-  );
-  await expect(ledger.locator('.analytics-detail-total')).toContainText(
-    /−1\s180\s000,00\s₽/,
-  );
-  expect(api.analyticsPaymentDetailsQueries.at(-1)).toContain(
-    'direction=refund',
-  );
-  expect(api.analyticsPaymentDetailsQueries.at(-1)).toContain('page=1');
+  expect(api.analyticsPaymentDetailsQueries.at(-1)).not.toContain('direction=');
   await ledger
     .getByRole('button', { name: /История платежей по договору/ })
     .first()
@@ -927,7 +909,7 @@ test('company analytics payments reconcile cash charts and the paginated payment
   await expect(history).toContainText(
     'Полная история договора, вне периода аналитики.',
   );
-  await expect(history).toContainText(/01.09.2026/);
+  await expect(history).toContainText(/09.2026/);
   await history.screenshot({
     path: info.outputPath('analytics-contract-history.png'),
     animations: 'disabled',
@@ -944,17 +926,14 @@ test('company analytics payments reconcile cash charts and the paginated payment
   await expect(receipts.locator('.analytics-detail-total')).toContainText(
     /240\s000,00\s₽/,
   );
-  expect(api.analyticsPaymentDetailsQueries.at(-1)).toContain(
-    'direction=receipt',
-  );
+  expect(api.analyticsPaymentDetailsQueries.at(-1)).not.toContain('direction=');
   await receipts
     .getByRole('button', { name: 'Закрыть список платежей' })
     .click();
-  await chart.getByText('Чистые', { exact: true }).click();
   const bar = chart.getByRole('button', { name: /Платежи за 01.10.2026:/ });
   await bar.focus();
   await expect(page.locator('#analytics-cash-tooltip')).toContainText(
-    'За вычетом возвратов',
+    'Поступления',
   );
   await bar.press('Enter');
   const details = page.getByRole('dialog', {
@@ -988,27 +967,26 @@ test('company analytics payments reconcile cash charts and the paginated payment
   await page.goto(
     '/analytics?dateFrom=2026-10-28&dateTo=2026-10-31&comparison=previous&view=payments',
   );
-  await expect(page.locator('.analytics-cash-net')).toContainText(
-    /−220\s000,00\s₽/,
+  await expect(page.locator('.analytics-cash-kpis')).toContainText(
+    /960\s000,00\s₽/,
   );
-  const negativeChart = page.locator('.analytics-cash-chart');
-  await negativeChart.getByText('Чистые', { exact: true }).click();
-  await negativeChart.screenshot({
-    path: info.outputPath('analytics-negative-cash.png'),
+  const receiptChart = page.locator('.analytics-cash-chart');
+  await receiptChart.screenshot({
+    path: info.outputPath('analytics-receipt-cash.png'),
     animations: 'disabled',
   });
-  const negativeBar = negativeChart.getByRole('button', {
+  const receiptBar = receiptChart.getByRole('button', {
     name: /Платежи за 28.10.2026:/,
   });
-  await expect(negativeBar).toBeVisible();
-  expect((await negativeBar.boundingBox())?.height).toBeGreaterThan(0);
-  await negativeBar.focus();
-  await negativeBar.press('Enter');
+  await expect(receiptBar).toBeVisible();
+  expect((await receiptBar.boundingBox())?.height).toBeGreaterThan(0);
+  await receiptBar.focus();
+  await receiptBar.press('Enter');
   await expect(
     page
       .getByRole('dialog', { name: 'Платежи за период', exact: true })
       .locator('.analytics-detail-total'),
-  ).toContainText(/−55\s000,00\s₽/);
+  ).toContainText(/240\s000,00\s₽/);
 });
 
 test('company analytics payments separate overdue aging, due today and future schedule balances', async ({
@@ -1112,15 +1090,15 @@ test('company analytics payments recover summary, ledger and history errors with
   await expect(ledger.getByRole('alert')).toContainText(
     'Не удалось загрузить список платежей',
   );
-  await expect(page.locator('.analytics-cash-net')).toContainText(
-    /12\s840\s000,00\s₽/,
+  await expect(page.locator('.analytics-cash-kpis')).toContainText(
+    /14\s020\s000,00\s₽/,
   );
   api.recover('GET', '/api/v1/statistics/company/payment-details');
   await ledger.getByRole('button', { name: 'Повторить', exact: true }).click();
   await expect(ledger.locator('.analytics-detail-total')).toContainText(
-    'Записей: 62',
+    'Записей: 58',
   );
-  api.fail('GET', '/api/v1/contracts/analytics-finance-contract-1/payments', {
+  api.fail('GET', '/api/v1/contracts/analytics-finance-contract-0/payments', {
     status: 500,
     message: 'Database unavailable.',
   });
@@ -1136,9 +1114,9 @@ test('company analytics payments recover summary, ledger and history errors with
     path: info.outputPath('analytics-payment-history-error.png'),
     animations: 'disabled',
   });
-  api.recover('GET', '/api/v1/contracts/analytics-finance-contract-1/payments');
+  api.recover('GET', '/api/v1/contracts/analytics-finance-contract-0/payments');
   await history.getByRole('button', { name: 'Повторить', exact: true }).click();
-  await expect(history).toContainText('Оплачено с учётом возвратов');
+  await expect(history).toContainText('Оплачено');
 });
 
 test('company analytics payments show empty schedules and preserve dimension filters', async ({
@@ -1491,21 +1469,20 @@ test('company analytics CSV downloads complete order and filtered payment datase
     .getByRole('link', { name: 'Оплаты и рассрочки', exact: true })
     .click();
   const ledger = page.locator('.analytics-payment-ledger');
-  await ledger.getByText('Возвраты', { exact: true }).first().click();
   await expect(ledger.locator('.analytics-detail-total')).toContainText(
-    'Записей: 4',
+    'Записей: 58',
   );
-  const refunds = await readAnalyticsDownload(
+  const payments = await readAnalyticsDownload(
     page,
     ledger.getByRole('button', { name: 'Экспорт списка платежей CSV' }),
     info,
-    'refunds.csv',
+    'payments.csv',
   );
-  expect(refunds.match(/^"finance-payment-/gm)).toHaveLength(4);
+  expect(payments.match(/^"finance-payment-/gm)).toHaveLength(58);
   const financeParams = new URLSearchParams(
     api.analyticsCsvQueries.at(-1)!.split('?')[1],
   );
-  expect(financeParams.get('direction')).toBe('refund');
+  expect(financeParams.get('direction')).toBeNull();
   expect(financeParams.get('view')).toBe('ledger');
   expect(financeParams.get('page')).toBeNull();
   await ledger.locator('.analytics-payment-record-heading').screenshot({
@@ -1717,27 +1694,19 @@ test('company analytics year comparisons retain leap-day and final-day activity 
     date: r.date,
     paymentCount: r.orderCount,
     receiptsAmount: r.salesAmount,
-    refundsAmount: '0.00',
-    netReceiptsAmount: r.salesAmount,
   }));
   payments.comparisonDaily = api.analyticsOverview.comparisonDaily.map((r) => ({
     date: r.date,
     paymentCount: r.orderCount,
     receiptsAmount: r.salesAmount,
-    refundsAmount: '0.00',
-    netReceiptsAmount: r.salesAmount,
   }));
   payments.summary = {
     paymentCount: 2,
     receiptsAmount: '50.00',
-    refundsAmount: '0.00',
-    netReceiptsAmount: '50.00',
   };
   payments.comparisonSummary = {
     paymentCount: 3,
     receiptsAmount: '130.00',
-    refundsAmount: '0.00',
-    netReceiptsAmount: '130.00',
   };
   await page.route('**/statistics/company/payments?**', (route) =>
     route.fulfill({ json: payments }),

@@ -13,7 +13,7 @@ const AnalyticsDecimal = Prisma.Decimal.clone({ precision: 40 });
 
 type RawSummary = Pick<
   CompanySummaryDto,
-  'orderCount' | 'salesAmount' | 'receiptsAmount' | 'refundsAmount'
+  'orderCount' | 'salesAmount' | 'receiptsAmount'
 >;
 export type OverviewRow = FoundationRow & {
   summary: RawSummary;
@@ -47,11 +47,7 @@ function summary(row: RawSummary): CompanySummaryDto {
     ...row,
     salesAmount: analyticsMoney(row.salesAmount),
     receiptsAmount: analyticsMoney(row.receiptsAmount),
-    refundsAmount: analyticsMoney(row.refundsAmount),
     averageOrderAmount: analyticsOrderMetrics(row).averageOrderAmount,
-    netReceiptsAmount: new AnalyticsDecimal(row.receiptsAmount)
-      .minus(row.refundsAmount)
-      .toFixed(2),
   };
 }
 export function analyticsDaily(

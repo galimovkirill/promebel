@@ -372,22 +372,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/payments/{paymentId}/reverse": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["PaymentsController_reverse"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/factory-settings": {
         parameters: {
             query?: never;
@@ -1232,15 +1216,12 @@ export interface components {
             id: string;
             contractId: string;
             amount: string;
-            /** @enum {string} */
-            direction: "receipt" | "refund";
             /** Format: date-time */
             receivedAt: string;
             method: string | null;
             purpose: string | null;
             /** Format: date */
             installmentDueDate: string | null;
-            reversesId: string | null;
             recordedById: string;
             recordedBy: components["schemas"]["PaymentRecipientDto"];
             /** Format: date-time */
@@ -1267,10 +1248,6 @@ export interface components {
         };
         PaymentRecipientListDto: {
             data: components["schemas"]["PaymentRecipientDto"][];
-        };
-        ReverseContractPaymentDto: {
-            /** Format: date-time */
-            receivedAt: string;
         };
         FactorySettingsDto: {
             sellerLegalName: string;
@@ -1574,14 +1551,10 @@ export interface components {
         CompanyCashSummaryDto: {
             paymentCount: number;
             receiptsAmount: string;
-            refundsAmount: string;
-            netReceiptsAmount: string;
         };
         CompanyCashDayDto: {
             paymentCount: number;
             receiptsAmount: string;
-            refundsAmount: string;
-            netReceiptsAmount: string;
             /** Format: date */
             date: string;
         };
@@ -1639,8 +1612,6 @@ export interface components {
             showroomName: string | null;
             creatorName: string;
             amount: string;
-            /** @enum {string|null} */
-            direction: "receipt" | "refund" | null;
             scheduledAmount: string | null;
             paidAmount: string | null;
             daysOverdue: number | null;
@@ -1704,8 +1675,6 @@ export interface components {
             salesAmount: string;
             averageOrderAmount: string | null;
             receiptsAmount: string;
-            refundsAmount: string;
-            netReceiptsAmount: string;
         };
         CompanyShowroomDto: {
             id: string | null;
@@ -1756,8 +1725,6 @@ export interface components {
             showroomName: string | null;
             creatorName: string;
             amount: string;
-            /** @enum {string|null} */
-            direction: "receipt" | "refund" | null;
         };
         CompanyDetailsDto: {
             scope: components["schemas"]["CompanyStatisticsScopeDto"];
@@ -2552,31 +2519,6 @@ export interface operations {
             };
         };
     };
-    PaymentsController_reverse: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                paymentId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReverseContractPaymentDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractPaymentDto"];
-                };
-            };
-        };
-    };
     SettingsController_get: {
         parameters: {
             query?: never;
@@ -3067,7 +3009,6 @@ export interface operations {
                 /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
                 creatorIds?: string[];
                 view?: "ledger" | "balance" | "overdue" | "dueToday" | "upcoming";
-                direction?: "receipt" | "refund";
                 bucket?: "1-7" | "8-30" | "31-60" | "61+";
                 dueDate?: string;
                 page?: number;
@@ -3407,7 +3348,6 @@ export interface operations {
                 /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
                 creatorIds?: string[];
                 view?: "ledger" | "balance" | "overdue" | "dueToday" | "upcoming";
-                direction?: "receipt" | "refund";
                 bucket?: "1-7" | "8-30" | "31-60" | "61+";
                 dueDate?: string;
                 page?: number;

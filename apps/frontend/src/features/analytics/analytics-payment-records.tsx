@@ -7,7 +7,6 @@ import {
   Empty,
   Grid,
   List,
-  Segmented,
   Skeleton,
   Table,
   Typography,
@@ -33,7 +32,6 @@ import {
 
 export type PaymentSelection = {
   view: CompanyPaymentDetails['view'];
-  direction?: 'receipt' | 'refund';
   bucket?: '1-7' | '8-30' | '31-60' | '61+';
   dueDate?: string;
   dateFrom?: string;
@@ -58,9 +56,6 @@ export function PaymentRecords({
   onHistory: (row: PaymentRow) => void;
 }) {
   const [page, setPage] = useState(1);
-  const [direction, setDirection] = useState<string>(
-    selection.direction ?? 'all',
-  );
   const mobile = Grid.useBreakpoint().md === false;
   const params = analyticsSearchParams({
     ...filters,
@@ -73,8 +68,6 @@ export function PaymentRecords({
   params.set('pageSize', String(pageSize));
   if (selection.bucket) params.set('bucket', selection.bucket);
   if (selection.dueDate) params.set('dueDate', selection.dueDate);
-  if (selection.view === 'ledger' && direction !== 'all')
-    params.set('direction', direction);
   const query = params.toString();
   const result = useQuery<CompanyPaymentDetails>({
     queryKey: queryKeys.companyAnalyticsPaymentDetails(query),
@@ -113,21 +106,6 @@ export function PaymentRecords({
           {selection.dueDate && ` Срок: ${formatOrderDate(selection.dueDate)}.`}
         </Typography.Paragraph>
         <div className="analytics-record-actions">
-          {selection.view === 'ledger' && (
-            <Segmented
-              aria-label="Операции в журнале платежей"
-              value={direction}
-              onChange={(v) => {
-                setDirection(String(v));
-                setPage(1);
-              }}
-              options={[
-                { label: 'Все', value: 'all' },
-                { label: 'Поступления', value: 'receipt' },
-                { label: 'Возвраты', value: 'refund' },
-              ]}
-            />
-          )}
           <AnalyticsExportButton
             label="Экспорт списка платежей CSV"
             path={`/statistics/company/payment-details.csv?${query}`}
@@ -166,13 +144,7 @@ export function PaymentRecords({
                       <Link to={analyticsOrderLink(row.number)}>
                         {row.number}
                       </Link>
-                      <strong
-                        className={
-                          row.direction === 'refund' ? 'analytics-refund' : ''
-                        }
-                      >
-                        {analyticsMoney(row.amount)}
-                      </strong>
+                      <strong>{analyticsMoney(row.amount)}</strong>
                       <span>
                         {selection.view === 'ledger'
                           ? 'Дата платежа'
@@ -185,14 +157,7 @@ export function PaymentRecords({
                         {row.customerName ?? 'Клиент не указан'} ·{' '}
                         {row.showroomName ?? 'Без салона'}
                       </span>
-                      {row.direction && (
-                        <span>
-                          {row.direction === 'refund'
-                            ? 'Возврат'
-                            : 'Поступление'}
-                          {row.purpose ? ` · ${row.purpose}` : ''}
-                        </span>
-                      )}
+                      {row.purpose && <span>{row.purpose}</span>}
                       {schedule && (
                         <>
                           <span>
@@ -249,16 +214,6 @@ export function PaymentRecords({
                     dataIndex: 'showroomName',
                     render: (v: string | null) => v ?? 'Без салона',
                   },
-                  ...(selection.view === 'ledger'
-                    ? [
-                        {
-                          title: 'Операция',
-                          dataIndex: 'direction',
-                          render: (v: string) =>
-                            v === 'refund' ? 'Возврат' : 'Поступление',
-                        },
-                      ]
-                    : []),
                   ...(schedule
                     ? [
                         { title: 'Дней просрочки', dataIndex: 'daysOverdue' },
@@ -280,14 +235,8 @@ export function PaymentRecords({
                     align: 'right',
                     fixed: 'right',
                     width: 160,
-                    render: (value: string, row: PaymentRow) => (
-                      <strong
-                        className={
-                          row.direction === 'refund' ? 'analytics-refund' : ''
-                        }
-                      >
-                        {analyticsMoney(value)}
-                      </strong>
+                    render: (value: string) => (
+                      <strong>{analyticsMoney(value)}</strong>
                     ),
                   },
                   {
@@ -347,7 +296,7 @@ export function AnalyticsContractHistory({
         result.data && (
           <>
             <div className="analytics-detail-total">
-              <span>Оплачено с учётом возвратов</span>
+              <span>Оплачено</span>
               <strong>{analyticsMoney(result.data.paidAmount)}</strong>
             </div>
             <List
@@ -360,11 +309,7 @@ export function AnalyticsContractHistory({
                 <List.Item>
                   <div className="analytics-payment-history-row">
                     <div>
-                      <strong>
-                        {payment.direction === 'refund'
-                          ? 'Возврат'
-                          : 'Поступление'}
-                      </strong>
+                      <strong>Поступление</strong>
                       <span>
                         {new Intl.DateTimeFormat('ru-RU', {
                           timeZone: 'Europe/Moscow',
@@ -386,14 +331,7 @@ export function AnalyticsContractHistory({
                         </span>
                       )}
                     </div>
-                    <strong
-                      className={
-                        payment.direction === 'refund' ? 'analytics-refund' : ''
-                      }
-                    >
-                      {payment.direction === 'refund' ? '−' : ''}
-                      {analyticsMoney(payment.amount)}
-                    </strong>
+                    <strong>{analyticsMoney(payment.amount)}</strong>
                   </div>
                 </List.Item>
               )}

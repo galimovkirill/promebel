@@ -251,7 +251,6 @@ function analyticsOrderRows(): (CompanyDetails['data'][number] & {
       creatorName:
         index < 8 ? 'Администратор Алексей' : 'Иванова Анна Сергеевна',
       amount,
-      direction: null,
       showroomId,
       creatorId: index < 8 ? '1' : '2',
     };
@@ -299,16 +298,12 @@ export class MockCrm {
       salesAmount: '18460000.00',
       averageOrderAmount: '297741.94',
       receiptsAmount: '14020000.00',
-      refundsAmount: '1180000.00',
-      netReceiptsAmount: '12840000.00',
     },
     comparisonSummary: {
       orderCount: 54,
       salesAmount: '14480000.00',
       averageOrderAmount: '268148.15',
       receiptsAmount: '12100000.00',
-      refundsAmount: '100000.00',
-      netReceiptsAmount: '12000000.00',
     },
     daily: Array.from({ length: 31 }, (_, i) => {
       const date = `2026-10-${String(i + 1).padStart(2, '0')}`;
@@ -832,14 +827,7 @@ export const test = base.extend<{ api: MockCrm }>({
                 'creatorIds',
               ];
               if (analyticsPath.endsWith('/payment-details'))
-                keys.push(
-                  'view',
-                  'direction',
-                  'bucket',
-                  'dueDate',
-                  'page',
-                  'pageSize',
-                );
+                keys.push('view', 'bucket', 'dueDate', 'page', 'pageSize');
               if (csvExport && analyticsPath.endsWith('/team'))
                 keys.push('table', 'search', 'sort', 'direction');
               if (csvExport && analyticsPath.endsWith('/composition'))
@@ -1134,8 +1122,6 @@ export const test = base.extend<{ api: MockCrm }>({
                     salesAmount: '0.00',
                     averageOrderAmount: null,
                     receiptsAmount: '0.00',
-                    refundsAmount: '0.00',
-                    netReceiptsAmount: '0.00',
                   };
                   overview.comparisonSummary =
                     comparison === 'none' ? null : { ...overview.summary };
@@ -1192,12 +1178,6 @@ export const test = base.extend<{ api: MockCrm }>({
                     {
                       ...rows[0],
                       amount: api.analyticsOverview.summary.receiptsAmount,
-                      direction: 'receipt',
-                    },
-                    {
-                      ...rows[1],
-                      amount: `-${api.analyticsOverview.summary.refundsAmount}`,
-                      direction: 'refund',
                     },
                   ] as typeof rows;
                 else if (['balance', 'overdue', 'upcoming'].includes(view)) {
@@ -1288,7 +1268,6 @@ export const test = base.extend<{ api: MockCrm }>({
                     showroomName: row.showroomName,
                     creatorName: row.creatorName,
                     amount: row.amount,
-                    direction: row.direction,
                   }));
                 return fulfillAnalytics({
                   json: {
@@ -1536,13 +1515,7 @@ export const test = base.extend<{ api: MockCrm }>({
                 });
               const data = api.payments.get(paymentMatch[1]) ?? [];
               const paidAmount = data
-                .reduce(
-                  (total, payment) =>
-                    total +
-                    Number(payment.amount) *
-                      (payment.direction === 'receipt' ? 1 : -1),
-                  0,
-                )
+                .reduce((total, payment) => total + Number(payment.amount), 0)
                 .toFixed(2);
               return route.fulfill({ json: { data, paidAmount } });
             }
@@ -2143,7 +2116,6 @@ export const test = base.extend<{ api: MockCrm }>({
               id: `payment-${api.mutations.length}`,
               contractId,
               amount: Number(body.amount).toFixed(2),
-              direction: 'receipt',
               receivedAt: body.receivedAt,
               method: body.method || null,
               purpose:
@@ -2152,7 +2124,6 @@ export const test = base.extend<{ api: MockCrm }>({
                 contract?.installmentPlan?.schedule.find(
                   (item) => item.id === body.installmentScheduleItemId,
                 )?.dueDate ?? null,
-              reversesId: null,
               recordedById,
               recordedBy: {
                 id: recordedBy.id,

@@ -41,13 +41,11 @@ number.
 
 ## Payments
 
-`contract_payments` records actual receipts. A refund is an immutable reversal linked to its original receipt. Contract and order paid totals are calculated as receipts minus refunds. Contractual required prepayment remains on `contracts` and is not evidence that money was received.
+`contract_payments` records actual incoming payments. Contract and order paid totals sum those payments. Contractual required prepayment remains on `contracts` and is not evidence that money was received.
 
 All authenticated employees may read payment history. Only administrators and
 designers may record receipts: a designer records a payment for themself, while
-an administrator selects an administrator or designer who received it. Only
-administrators may reverse a receipt. The API and interface enforce the same
-restrictions.
+an administrator selects an administrator or designer who received it. The API and interface enforce the same restrictions.
 
 ## Documents
 

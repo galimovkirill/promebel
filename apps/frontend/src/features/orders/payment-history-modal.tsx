@@ -117,20 +117,9 @@ export function PaymentHistoryModal({
   const nextInstallment = selected?.installmentPlan?.schedule.find(
     (item) => Number(item.balance) > 0,
   );
-  const reversedPaymentIds = new Set(
-    (query.data?.data ?? [])
-      .filter((payment) => payment.direction === 'refund')
-      .map((payment) => payment.reversesId)
-      .filter((paymentId): paymentId is string => Boolean(paymentId)),
-  );
   const paidPrepaymentKopecks = (query.data?.data ?? []).reduce(
     (total, payment) => {
-      if (
-        payment.direction !== 'receipt' ||
-        payment.purpose !== 'Предоплата' ||
-        reversedPaymentIds.has(payment.id)
-      )
-        return total;
+      if (payment.purpose !== 'Предоплата') return total;
       return total + (moneyToKopecks(payment.amount) ?? 0n);
     },
     0n,
@@ -298,7 +287,7 @@ export function PaymentHistoryModal({
             renderItem={(payment) => (
               <List.Item>
                 <List.Item.Meta
-                  title={`${payment.direction === 'refund' ? 'Возврат' : 'Платёж'} — ${rubleFormatter.format(Number(payment.amount))}`}
+                  title={`Платёж — ${rubleFormatter.format(Number(payment.amount))}`}
                   description={`${new Intl.DateTimeFormat(UI_LOCALE, {
                     dateStyle: 'medium',
                     timeStyle: 'short',

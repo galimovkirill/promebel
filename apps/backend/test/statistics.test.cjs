@@ -308,13 +308,11 @@ test('company overview keeps exact aggregate money, independent cash dates and p
       orderCount: 3,
       salesAmount: '9007199254740993.25',
       receiptsAmount: '100.10',
-      refundsAmount: '200.12',
     },
     comparisonSummary: {
       orderCount: 0,
       salesAmount: '0',
       receiptsAmount: '0',
-      refundsAmount: '0',
     },
     daily: [
       { date: '2026-10-01', orderCount: 3, salesAmount: '9007199254740993.25' },
@@ -378,17 +376,16 @@ test('company overview keeps exact aggregate money, independent cash dates and p
           {
             selectionValid,
             total: 51,
-            totalAmount: '-100.02',
+            totalAmount: '300.22',
             data: [
               {
                 id: 'payment-2',
                 orderId: 'old-order',
                 number: 'СТАРЫЙ/У',
                 date: '2026-10-02',
-                amount: '-200.12',
+                amount: '200.12',
                 showroomName: null,
                 creatorName: 'Тест',
-                direction: 'refund',
               },
             ],
           },
@@ -432,7 +429,6 @@ test('company overview keeps exact aggregate money, independent cash dates and p
       .expect(200);
     assert.equal(result.body.summary.salesAmount, '9007199254740993.25');
     assert.equal(result.body.summary.averageOrderAmount, '3002399751580331.08');
-    assert.equal(result.body.summary.netReceiptsAmount, '-100.02');
     assert.equal(result.body.comparisonSummary.averageOrderAmount, null);
     assert.deepEqual(result.body.daily.slice(1), [
       { date: '2026-10-02', orderCount: 0, salesAmount: '0.00' },
@@ -449,8 +445,8 @@ test('company overview keeps exact aggregate money, independent cash dates and p
       .set('x-test-user', '1')
       .expect(200);
     assert.equal(details.body.basis, 'paymentDate');
-    assert.equal(details.body.totalAmount, '-100.02');
-    assert.equal(details.body.data[0].amount, '-200.12');
+    assert.equal(details.body.totalAmount, '300.22');
+    assert.equal(details.body.data[0].amount, '200.12');
     assert.equal(details.body.page, 2);
     assert.equal(details.body.total, 51);
     assert.equal('selectionValid' in details.body, false);
@@ -666,7 +662,7 @@ test('company showroom and creator analytics preserve exact money, zero activity
   }
 });
 
-test('company payment analytics validate independent cash and current-schedule scopes with exact signed money', async () => {
+test('company payment analytics validate independent cash and current-schedule scopes with exact incoming money', async () => {
   const calls = [];
   const options = {
     showrooms: [],
@@ -675,7 +671,6 @@ test('company payment analytics validate independent cash and current-schedule s
   const cash = {
     paymentCount: 2,
     receiptsAmount: '9007199254740993.25',
-    refundsAmount: '9007199254741093.27',
   };
   let valid = true;
   const prisma = {
@@ -700,7 +695,7 @@ test('company payment analytics validate independent cash and current-schedule s
           {
             selectionValid: valid,
             total: 2,
-            totalAmount: '-100.02',
+            totalAmount: '300.22',
             data: [
               {
                 id: 'payment-1',
@@ -711,8 +706,7 @@ test('company payment analytics validate independent cash and current-schedule s
                 customerName: 'Покупатель Тест',
                 showroomName: null,
                 creatorName: 'Администратор Тест',
-                amount: '-200.12',
-                direction: 'refund',
+                amount: '200.12',
                 scheduledAmount: null,
                 paidAmount: null,
                 daysOverdue: null,
@@ -730,7 +724,7 @@ test('company payment analytics validate independent cash and current-schedule s
             'NULL::jsonb AS "comparisonSummary"',
           )
             ? null
-            : { paymentCount: 0, receiptsAmount: '0', refundsAmount: '0' },
+            : { paymentCount: 0, receiptsAmount: '0' },
           daily: [{ date: '2026-10-01', ...cash }],
           comparisonDaily: [],
           exposure: {
@@ -795,9 +789,10 @@ test('company payment analytics validate independent cash and current-schedule s
       .expect(200);
     const data = response.body;
     assert.equal(data.summary.receiptsAmount, cash.receiptsAmount);
-    assert.equal(data.summary.netReceiptsAmount, '-100.02');
+    assert.equal('refundsAmount' in data.summary, false);
+    assert.equal('netReceiptsAmount' in data.summary, false);
     assert.equal(data.daily.length, 3);
-    assert.equal(data.daily[1].netReceiptsAmount, '0.00');
+    assert.equal(data.daily[1].receiptsAmount, '0.00');
     assert.equal(data.exposure.overdueAmount, '50.10');
     assert.equal(data.exposure.dueTodayAmount, '10.05');
     assert.equal(data.aging[0].amount, '50.10');
@@ -825,8 +820,8 @@ test('company payment analytics validate independent cash and current-schedule s
         .expect(200);
       assert.equal(detail.body.view, view);
       assert.equal(detail.body.page, 2);
-      assert.equal(detail.body.totalAmount, '-100.02');
-      assert.equal(detail.body.data[0].amount, '-200.12');
+      assert.equal(detail.body.totalAmount, '300.22');
+      assert.equal(detail.body.data[0].amount, '200.12');
       assert.equal(detail.body.data[0].scheduledAmount, null);
     }
     await request(server)
@@ -836,14 +831,11 @@ test('company payment analytics validate independent cash and current-schedule s
     assert.ok(calls.at(-1).values.includes(8));
     assert.ok(calls.at(-1).values.includes(30));
     assert.ok(calls.at(-1).values.includes(1n));
-    assert.ok(
-      calls.at(-1).sql.includes("WHEN p.direction = 'refund' THEN -a.amount"),
-    );
+    assert.ok(calls.at(-1).sql.includes('sum(a.amount)'));
     await request(server)
       .get(`${base}/payment-details?view=ledger&direction=refund`)
       .set('x-test-user', '1')
-      .expect(200);
-    assert.ok(calls.at(-1).values.includes('refund'));
+      .expect(400);
     await request(server)
       .get(`${base}/payment-details?view=upcoming&dueDate=2026-11-05`)
       .set('x-test-user', '1')
@@ -935,7 +927,6 @@ test('company buyer and composition analytics protect scopes, quantities and dec
                 showroomName: null,
                 creatorName: 'Тест',
                 amount: '123.45',
-                direction: null,
               },
             ],
           },
@@ -1178,7 +1169,7 @@ test('analytics CSV preserves exact decimals and quoted text while neutralizing 
     filters: { search: '=SUM(1;2)' },
     total: 1,
     totalAmount: '9007199254740993.25',
-    columns: ['Имя', 'Сумма', 'Возврат', 'Текст'],
+    columns: ['Имя', 'Сумма', 'Корректировка', 'Текст'],
     rows: [
       [
         { kind: 'text', value: '=SUM(1;2)' },
@@ -1377,7 +1368,6 @@ test('company CSV downloads enforce admin access, ignore pagination and reject p
     showroomName: null,
     creatorName: 'Тест',
     amount: `${(i + 1) * 100}.00`,
-    direction: null,
   }));
   const prisma = {
     user: {
@@ -1484,18 +1474,17 @@ test('company CSV downloads enforce admin access, ignore pagination and reject p
           {
             selectionValid: true,
             total: oversized ? 10001 : 1,
-            totalAmount: '-10.12',
+            totalAmount: '10.12',
             data: [
               {
                 ...rows[0],
                 contractId: 'contract-1',
                 customerName: '=BAD()',
-                amount: '-10.12',
-                direction: 'refund',
+                amount: '10.12',
                 scheduledAmount: null,
                 paidAmount: null,
                 daysOverdue: null,
-                purpose: 'Возврат',
+                purpose: 'Доплата',
               },
             ],
           },
@@ -1566,7 +1555,7 @@ test('company CSV downloads enforce admin access, ignore pagination and reject p
     assert.equal(queries.length, 1);
     assert.equal(response.text.includes('hidden@example.test'), false);
     for (const [endpoint, extra] of [
-      ['payment-details', 'view=ledger&direction=refund'],
+      ['payment-details', 'view=ledger'],
       ['buyers', 'segment=repeat'],
       ['team', 'table=creators&sort=count&direction=asc'],
       ['composition', 'table=mattressSeries'],
@@ -1581,7 +1570,7 @@ test('company CSV downloads enforce admin access, ignore pagination and reject p
       assert.match(file.headers['content-type'], /text\/csv/);
       assert.equal(queries.length, before + 1);
       if (endpoint === 'payment-details') {
-        assert.ok(file.text.includes('"-10,12"'));
+        assert.ok(file.text.includes('"10,12"'));
         assert.ok(file.text.includes("'=BAD()"));
       }
       if (endpoint === 'buyers') assert.ok(file.text.includes('ЗАКАЗ-3/У'));

@@ -284,7 +284,6 @@ async function resetDemoData(email: string, password: string) {
         await tx.blacklistRequest.deleteMany();
         await tx.blacklistEntry.deleteMany();
         await tx.installmentPaymentAllocation.deleteMany();
-        await tx.contractPayment.deleteMany({ where: { direction: 'refund' } });
         await tx.contractPayment.deleteMany();
         await tx.contractDocument.deleteMany();
         await tx.orderAttachment.deleteMany();
@@ -328,7 +327,6 @@ async function resetDemoData(email: string, password: string) {
         const paymentAllocations: Prisma.InstallmentPaymentAllocationCreateManyInput[] =
           [];
         const payments: Prisma.ContractPaymentCreateManyInput[] = [];
-        const refunds: Prisma.ContractPaymentCreateManyInput[] = [];
         const sellerSnapshot = {
           legalName: 'ООО «Мебельная фабрика Демо»',
           directorName: 'Иванов Алексей Сергеевич',
@@ -425,7 +423,6 @@ async function resetDemoData(email: string, password: string) {
                   id: installmentReceiptId,
                   contractId: furnitureId,
                   amount: monthlyPayment,
-                  direction: 'receipt',
                   receivedAt: addCalendarMonths(orderDate, 1),
                   method: 'QR-код',
                   purpose: 'Рассрочка',
@@ -446,26 +443,12 @@ async function resetDemoData(email: string, password: string) {
                 id: receiptId,
                 contractId: furnitureId,
                 amount: prepayment,
-                direction: 'receipt',
                 receivedAt: new Date(createdAt.getTime() + 86400000),
                 method: ['Банковская карта', 'QR-код', 'Наличные'][index % 3],
                 purpose: 'Предоплата',
                 recordedById: designers[index % designers.length].id,
                 createdAt: new Date(createdAt.getTime() + 86400000),
               });
-              if (index % 19 === 0) {
-                refunds.push({
-                  id: uuid(9, index + 1),
-                  contractId: furnitureId,
-                  amount: prepayment,
-                  direction: 'refund',
-                  receivedAt: new Date(createdAt.getTime() + 172800000),
-                  purpose: 'Отмена платежа',
-                  reversesId: receiptId,
-                  recordedById: administrators[0].id,
-                  createdAt: new Date(createdAt.getTime() + 172800000),
-                });
-              }
             }
           }
           const delivery = money(2500 + (index % 6) * 450);
@@ -541,7 +524,6 @@ async function resetDemoData(email: string, password: string) {
         await tx.installmentPlan.createMany({ data: installmentPlans });
         await tx.installmentScheduleItem.createMany({ data: scheduleItems });
         await tx.contractPayment.createMany({ data: payments });
-        await tx.contractPayment.createMany({ data: refunds });
         await tx.installmentPaymentAllocation.createMany({
           data: paymentAllocations,
         });

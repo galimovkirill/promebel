@@ -28,7 +28,6 @@ function base(index: number): Row {
     showroomId: index % 3 === 0 ? archivedShowroom : firstShowroom,
     creatorId: index < 3 ? '1' : '2',
     amount: '0.00',
-    direction: null,
     scheduledAmount: null,
     paidAmount: null,
     daysOverdue: null,
@@ -36,7 +35,7 @@ function base(index: number): Row {
   };
 }
 function cashRows(): Row[] {
-  const current = Array.from({ length: 62 }, (_, i) => ({
+  const current = Array.from({ length: 58 }, (_, i) => ({
     ...base(i % 10),
     id: `finance-payment-${i}`,
     date: `2026-10-${String((i % 31) + 1).padStart(2, '0')}`,
@@ -45,20 +44,16 @@ function cashRows(): Row[] {
         ? [0, 1, 8, 9].includes(i)
           ? '295000.00'
           : '240000.00'
-        : i === 57
-          ? '120000.00'
-          : '-295000.00',
-    direction: (i < 58 ? 'receipt' : 'refund') as 'receipt' | 'refund',
+        : '120000.00',
     purpose: 'Доплата',
   }));
-  const prior = Array.from({ length: 32 }, (_, i) => ({
+  const prior = Array.from({ length: 31 }, (_, i) => ({
     ...base(i === 30 ? 1 : i % 10),
     id: `finance-prior-${i}`,
     date: new Date(Date.UTC(2026, 7, 31 + (i === 31 ? 30 : i % 31)))
       .toISOString()
       .slice(0, 10),
-    amount: i < 30 ? '400000.00' : i === 30 ? '100000.00' : '-100000.00',
-    direction: (i < 31 ? 'receipt' : 'refund') as 'receipt' | 'refund',
+    amount: i < 30 ? '400000.00' : '100000.00',
     purpose: 'Предоплата',
   }));
   return [...current, ...prior];
@@ -158,8 +153,6 @@ export function analyticsFinanceResponse(
             : view === 'dueToday'
               ? dueToday
               : upcoming;
-    if (params.get('direction'))
-      rows = rows.filter((r) => r.direction === params.get('direction'));
     if (params.get('bucket'))
       rows = rows.filter((r) => bucket(r.date) === params.get('bucket'));
     if (params.get('dueDate'))
@@ -184,20 +177,10 @@ export function analyticsFinanceResponse(
         .map(({ showroomId: _s, creatorId: _c, ...r }) => r),
     };
   }
-  const summary = (rows: Row[]) => {
-    const receiptsAmount = sum(rows.filter((r) => r.direction === 'receipt')),
-      refundsAmount = money(
-        -rows
-          .filter((r) => r.direction === 'refund')
-          .reduce((n, r) => n + cents(r.amount), 0n),
-      );
-    return {
-      paymentCount: rows.length,
-      receiptsAmount,
-      refundsAmount,
-      netReceiptsAmount: sum(rows),
-    };
-  };
+  const summary = (rows: Row[]) => ({
+    paymentCount: rows.length,
+    receiptsAmount: sum(rows),
+  });
   const daily = (rows: Row[], p: typeof foundation.scope.comparisonPeriod) =>
     p
       ? Array.from(
@@ -263,17 +246,10 @@ export function analyticsFinanceHistory(
       id: r.id,
       contractId,
       amount: money(cents(r.amount) < 0n ? -cents(r.amount) : cents(r.amount)),
-      direction: r.direction!,
       receivedAt: `${r.date}T12:00:00.000Z`,
       method: 'Безналичные',
       purpose: r.purpose,
       installmentDueDate: null,
-      reversesId:
-        r.direction === 'refund'
-          ? r.id === 'finance-prior-31'
-            ? 'finance-prior-30'
-            : `finance-payment-${Number(r.id.split('-').at(-1)) % 10}`
-          : null,
       recordedById: r.creatorId,
       recordedBy: {
         id: r.creatorId,

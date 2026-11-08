@@ -59,12 +59,6 @@ export class CreateContractPaymentDto {
   recordedById?: string;
 }
 
-export class ReverseContractPaymentDto {
-  @ApiProperty({ type: String, format: 'date-time' })
-  @IsDateString({ strict: true })
-  receivedAt!: string;
-}
-
 export class PaymentRecipientDto {
   @ApiProperty({ type: String }) id!: string;
   @ApiProperty({ type: String }) name!: string;
@@ -79,14 +73,11 @@ export class ContractPaymentDto {
   @ApiProperty({ type: String }) id!: string;
   @ApiProperty({ type: String }) contractId!: string;
   @ApiProperty({ type: String }) amount!: string;
-  @ApiProperty({ enum: ['receipt', 'refund'] })
-  direction!: 'receipt' | 'refund';
   @ApiProperty({ type: String, format: 'date-time' }) receivedAt!: string;
   @ApiProperty({ type: String, nullable: true }) method!: string | null;
   @ApiProperty({ type: String, nullable: true }) purpose!: string | null;
   @ApiProperty({ type: String, format: 'date', nullable: true })
   installmentDueDate!: string | null;
-  @ApiProperty({ type: String, nullable: true }) reversesId!: string | null;
   @ApiProperty({ type: String }) recordedById!: string;
   @ApiProperty({ type: PaymentRecipientDto }) recordedBy!: PaymentRecipientDto;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: string;

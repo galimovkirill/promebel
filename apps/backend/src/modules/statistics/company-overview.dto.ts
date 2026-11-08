@@ -23,8 +23,6 @@ export class CompanySummaryDto {
   @ApiProperty({ type: String, nullable: true }) averageOrderAmount!:
     string | null;
   @ApiProperty() receiptsAmount!: string;
-  @ApiProperty() refundsAmount!: string;
-  @ApiProperty() netReceiptsAmount!: string;
 }
 export class CompanyDailyDto {
   @ApiProperty({ format: 'date' }) date!: string;
@@ -135,8 +133,6 @@ export class CompanyDetailRowDto {
   @ApiProperty({ type: String, nullable: true }) showroomName!: string | null;
   @ApiProperty() creatorName!: string;
   @ApiProperty() amount!: string;
-  @ApiProperty({ enum: ['receipt', 'refund'], nullable: true, type: String })
-  direction!: 'receipt' | 'refund' | null;
 }
 export class CompanyDetailsDto {
   @ApiProperty({ type: CompanyStatisticsScopeDto })

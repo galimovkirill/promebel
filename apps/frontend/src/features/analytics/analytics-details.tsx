@@ -166,13 +166,6 @@ export function AnalyticsDetails({
                       <span>
                         {row.showroomName ?? 'Без салона'} · {row.creatorName}
                       </span>
-                      {row.direction && (
-                        <span>
-                          {row.direction === 'refund'
-                            ? 'Возврат платежа'
-                            : 'Поступление'}
-                        </span>
-                      )}
                     </div>
                   </List.Item>
                 )}
@@ -203,16 +196,6 @@ export function AnalyticsDetails({
                     render: (value: string | null) => value ?? 'Без салона',
                   },
                   { title: 'Создатель', dataIndex: 'creatorName' },
-                  ...(selection.view === 'payments'
-                    ? [
-                        {
-                          title: 'Операция',
-                          dataIndex: 'direction',
-                          render: (direction: string) =>
-                            direction === 'refund' ? 'Возврат' : 'Поступление',
-                        },
-                      ]
-                    : []),
                   {
                     title:
                       selection.view === 'balance' ||

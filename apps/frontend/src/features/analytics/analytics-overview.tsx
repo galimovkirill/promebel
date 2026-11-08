@@ -331,9 +331,9 @@ function Summary({
       neutral: true,
     },
     {
-      title: 'Поступления за вычетом возвратов',
-      value: current.netReceiptsAmount,
-      previous: old?.netReceiptsAmount ?? null,
+      title: 'Поступления',
+      value: current.receiptsAmount,
+      previous: old?.receiptsAmount ?? null,
       money: true,
       description: 'По дате платежа · включая старые заказы',
       view: 'payments' as const,
@@ -383,13 +383,6 @@ function Summary({
             <span className="analytics-kpi-description">
               {card.description}
             </span>
-            {card.view === 'payments' && (
-              <span className="analytics-kpi-cash">
-                Поступления {analyticsMoney(current.receiptsAmount)}
-                <br />
-                Возвраты {analyticsMoney(current.refundsAmount)}
-              </span>
-            )}
           </button>
         );
       })}

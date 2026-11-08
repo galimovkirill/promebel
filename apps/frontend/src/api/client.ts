@@ -178,7 +178,7 @@ async function executeRequest<T>(
                 : path.startsWith('/orders') &&
                     body.message ===
                       'Legacy payment history cannot be reconciled with the installment schedule.'
-                  ? 'Историю платежей нельзя однозначно распределить по графику. Проверьте назначения и отмены платежей.'
+                  ? 'Историю платежей нельзя однозначно распределить по графику. Проверьте назначения и суммы платежей.'
                   : path === '/factory-settings'
                     ? 'Настройки уже изменены другим администратором. Загрузите актуальные настройки перед сохранением.'
                     : path.startsWith('/customers/') &&

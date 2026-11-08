@@ -49,7 +49,6 @@ function assertTotalCoversPayments(
   totalAmount: Prisma.Decimal,
   payments: Array<{
     amount: Prisma.Decimal;
-    direction: 'receipt' | 'refund';
   }>,
 ) {
   if (totalAmount.lessThan(paymentTotal(payments))) {
@@ -281,15 +280,8 @@ function installmentPaymentOrderConditions(query: ListOrdersDto) {
             : Prisma.empty
         }
         AND schedule_item.amount > COALESCE((
-          SELECT SUM(
-            CASE payment.direction
-              WHEN 'refund' THEN -allocation.amount
-              ELSE allocation.amount
-            END
-          )
+          SELECT SUM(allocation.amount)
           FROM installment_payment_allocations AS allocation
-          INNER JOIN contract_payments AS payment
-            ON payment.id = allocation.payment_id
           WHERE allocation.schedule_item_id = schedule_item.id
         ), 0)
     )
@@ -535,9 +527,7 @@ export class OrdersService {
                 select: {
                   id: true,
                   amount: true,
-                  direction: true,
                   purpose: true,
-                  reversal: { select: { id: true } },
                 },
               },
               installmentPlan: {
@@ -565,10 +555,7 @@ export class OrdersService {
         plan.financedAmount,
         plan.monthlyPayment,
       );
-      const activeReceipts = contract.payments.filter(
-        (payment) =>
-          payment.direction === 'receipt' && payment.reversal === null,
-      );
+      const activeReceipts = contract.payments;
       const paidPrepayment = activeReceipts
         .filter((payment) => payment.purpose === 'Предоплата')
         .reduce(
@@ -684,7 +671,7 @@ export class OrdersService {
       where: { orderId, kind: 'mattress' },
       include: {
         mattressDetails: true,
-        payments: { select: { amount: true, direction: true } },
+        payments: { select: { amount: true } },
       },
       orderBy: { sequence: 'asc' },
     });
@@ -847,7 +834,6 @@ export class OrdersService {
         payments: {
           select: {
             amount: true,
-            direction: true,
             purpose: true,
             installmentAllocations: { select: { scheduleItemId: true } },
           },
@@ -997,7 +983,7 @@ export class OrdersService {
       where: { orderId, kind: 'services' },
       include: {
         serviceLines: true,
-        payments: { select: { amount: true, direction: true } },
+        payments: { select: { amount: true } },
       },
     });
     if (existingServices) {

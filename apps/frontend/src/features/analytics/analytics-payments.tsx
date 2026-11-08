@@ -5,7 +5,6 @@ import {
   Drawer,
   Empty,
   Grid,
-  Segmented,
   Table,
   Typography,
 } from 'antd';
@@ -42,12 +41,6 @@ import {
 } from './analytics-values';
 import type { AnalyticsChartPoint } from './analytics-values';
 
-const CASH_METRICS = {
-  receiptsAmount: 'Поступления',
-  refundsAmount: 'Возвраты',
-  netReceiptsAmount: 'За вычетом возвратов',
-} as const;
-type CashMetric = keyof typeof CASH_METRICS;
 type OpenSelection = (selection: PaymentSelection) => void;
 const compact = (v: number) =>
   new Intl.NumberFormat('ru-RU', {
@@ -55,19 +48,11 @@ const compact = (v: number) =>
     maximumFractionDigits: 1,
   }).format(v);
 
-function CashTooltip({
-  point,
-  metric,
-}: {
-  point: AnalyticsChartPoint;
-  metric: CashMetric;
-}) {
+function CashTooltip({ point }: { point: AnalyticsChartPoint }) {
   return (
     <div className="statistics-chart-tooltip" role="tooltip">
       <strong>{analyticsRange(point.dateFrom, point.dateTo)}</strong>
-      <span>
-        {CASH_METRICS[metric]}: {analyticsMoney(point.salesAmount)}
-      </span>
+      <span>Поступления: {analyticsMoney(point.salesAmount)}</span>
       <span>Операций всего: {analyticsCount(point.orderCount)}</span>
       {point.comparisonFrom &&
         point.comparisonTo &&
@@ -90,7 +75,6 @@ function CashChart({
   data: CompanyPayments;
   open: OpenSelection;
 }) {
-  const [metric, setMetric] = useState<CashMetric>('receiptsAmount');
   const [table, setTable] = useState(false);
   const [focused, setFocused] = useState<AnalyticsChartPoint | null>(null);
   const points = useMemo(
@@ -101,17 +85,17 @@ function CashChart({
           daily: data.daily.map((r) => ({
             date: r.date,
             orderCount: r.paymentCount,
-            salesAmount: r[metric],
+            salesAmount: r.receiptsAmount,
           })),
           comparisonDaily: data.comparisonDaily.map((r) => ({
             date: r.date,
             orderCount: r.paymentCount,
-            salesAmount: r[metric],
+            salesAmount: r.receiptsAmount,
           })),
         },
         'amount',
       ),
-    [data, metric],
+    [data],
   );
   const openPoint = useCallback(
     (p: AnalyticsChartPoint) =>
@@ -119,14 +103,8 @@ function CashChart({
         view: 'ledger',
         dateFrom: p.dateFrom,
         dateTo: p.dateTo,
-        direction:
-          metric === 'receiptsAmount'
-            ? 'receipt'
-            : metric === 'refundsAmount'
-              ? 'refund'
-              : undefined,
       }),
-    [open, metric],
+    [open],
   );
   const shape = useCallback(
     (props: unknown) => {
@@ -146,7 +124,7 @@ function CashChart({
           width={width}
           height={Math.abs(height)}
           rx={3}
-          fill={metric === 'refundsAmount' ? '#bb7954' : '#326b5b'}
+          fill="#326b5b"
           role="button"
           tabIndex={0}
           aria-label={`Платежи за ${analyticsRange(point.dateFrom, point.dateTo)}: ${analyticsMoney(point.salesAmount)}`}
@@ -163,17 +141,14 @@ function CashChart({
         />
       );
     },
-    [points, metric, openPoint],
+    [points, openPoint],
   );
   const hover = ({
     active,
     payload,
   }: TooltipContentProps<TooltipValueType, string | number>) =>
     active && payload?.[0] ? (
-      <CashTooltip
-        point={payload[0].payload as AnalyticsChartPoint}
-        metric={metric}
-      />
+      <CashTooltip point={payload[0].payload as AnalyticsChartPoint} />
     ) : null;
   return (
     <Card
@@ -184,18 +159,6 @@ function CashChart({
         <Typography.Text type="secondary">
           По дате платежа, включая заказы прошлых периодов.
         </Typography.Text>
-        <Segmented
-          aria-label="Показатель динамики платежей"
-          value={metric}
-          onChange={(v) => {
-            setMetric(v as CashMetric);
-            setFocused(null);
-          }}
-          options={Object.entries(CASH_METRICS).map(([value, label]) => ({
-            value,
-            label: value === 'netReceiptsAmount' ? 'Чистые' : label,
-          }))}
-        />
       </div>
       {!data.summary.paymentCount && !data.comparisonSummary?.paymentCount ? (
         <Empty description="Нет платежей за выбранный период" />
@@ -252,7 +215,7 @@ function CashChart({
           </ResponsiveContainer>
           {focused && (
             <div className="analytics-bar-focus" id="analytics-cash-tooltip">
-              <CashTooltip point={focused} metric={metric} />
+              <CashTooltip point={focused} />
             </div>
           )}
         </div>
@@ -292,7 +255,7 @@ function CashChart({
               ),
             },
             {
-              title: CASH_METRICS[metric],
+              title: 'Поступления',
               dataIndex: 'salesAmount',
               render: analyticsMoney,
             },
@@ -492,7 +455,12 @@ export function AnalyticsPayments({
   const [selection, setSelection] = useState<PaymentSelection | null>(null);
   const [history, setHistory] = useState<PaymentRow | null>(null);
   const mobile = Grid.useBreakpoint().md === false;
-  const cashCards = Object.entries(CASH_METRICS) as [CashMetric, string][];
+  const cashChange = analyticsChange(
+    data.summary.receiptsAmount,
+    data.comparisonSummary?.receiptsAmount ?? null,
+    true,
+  );
+
   const exposure = [
     {
       view: 'balance' as const,
@@ -528,34 +496,16 @@ export function AnalyticsPayments({
         </Typography.Title>
       </div>
       <div className="analytics-cash-kpis">
-        {cashCards.map(([key, label]) => {
-          const change = analyticsChange(
-            data.summary[key],
-            data.comparisonSummary?.[key] ?? null,
-            true,
-          );
-          return (
-            <Card
-              key={key}
-              className={
-                key === 'netReceiptsAmount'
-                  ? 'analytics-cash-net'
-                  : key === 'refundsAmount'
-                    ? 'analytics-cash-refunds'
-                    : ''
-              }
-            >
-              <span>{label}</span>
-              <strong>{analyticsMoney(data.summary[key])}</strong>
-              {change && (
-                <div className="analytics-cash-change">
-                  <span>{change.badge}</span>
-                  <small>{change.absolute}</small>
-                </div>
-              )}
-            </Card>
-          );
-        })}
+        <Card>
+          <span>Поступления</span>
+          <strong>{analyticsMoney(data.summary.receiptsAmount)}</strong>
+          {cashChange && (
+            <div className="analytics-cash-change">
+              <span>{cashChange.badge}</span>
+              <small>{cashChange.absolute}</small>
+            </div>
+          )}
+        </Card>
       </div>
       <CashChart data={data} open={setSelection} />
       <section

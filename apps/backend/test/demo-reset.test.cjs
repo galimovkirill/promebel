@@ -44,12 +44,8 @@ test('reset demo data supports both roles and representative application reads',
     assert.equal(await prisma.order.count(), 72);
     assert.equal(await prisma.customer.count(), 40);
     assert.equal(await prisma.showroom.count(), 4);
-    assert.ok(
-      await prisma.contractPayment.count({ where: { direction: 'receipt' } }),
-    );
-    assert.ok(
-      await prisma.contractPayment.count({ where: { direction: 'refund' } }),
-    );
+    assert.ok(await prisma.contractPayment.count());
+    assert.ok(await prisma.installmentPaymentAllocation.count());
     assert.ok(await prisma.installmentPlan.count());
     assert.ok(await prisma.installmentScheduleItem.count());
     for (const email of [
@@ -105,6 +101,67 @@ test('reset demo data supports both roles and representative application reads',
         expected.filter(({ status }) => status === 'pending').length,
       );
       await agent.get('/api/v1/users').expect(role === 'admin' ? 200 : 403);
+      if (role === 'admin') {
+        const year = Number(
+          new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Europe/Moscow',
+            year: 'numeric',
+          }).format(new Date()),
+        );
+        const period = `dateFrom=${year}-01-01&dateTo=${year}-12-31&comparison=none`;
+        const payments = await prisma.contractPayment.aggregate({
+          where: {
+            receivedAt: {
+              gte: new Date(`${year}-01-01T00:00:00+03:00`),
+              lt: new Date(`${year + 1}-01-01T00:00:00+03:00`),
+            },
+          },
+          _sum: { amount: true },
+          _count: true,
+        });
+        const expectedAmount = payments._sum.amount?.toFixed(2) ?? '0.00';
+        const base = '/api/v1/statistics/company';
+        const overview = (
+          await agent.get(`${base}/overview?${period}`).expect(200)
+        ).body;
+        const cash = (await agent.get(`${base}/payments?${period}`).expect(200))
+          .body;
+        const ledger = (
+          await agent
+            .get(`${base}/payment-details?${period}&view=ledger`)
+            .expect(200)
+        ).body;
+        const detail = (
+          await agent.get(`${base}/details?${period}&view=payments`).expect(200)
+        ).body;
+        assert.equal(overview.summary.receiptsAmount, expectedAmount);
+        assert.equal(cash.summary.receiptsAmount, expectedAmount);
+        assert.equal(cash.summary.paymentCount, payments._count);
+        assert.equal(ledger.totalAmount, expectedAmount);
+        assert.equal(ledger.total, payments._count);
+        assert.equal(detail.totalAmount, expectedAmount);
+        assert.ok(
+          !('refundsAmount' in cash.summary) &&
+            !('netReceiptsAmount' in cash.summary),
+        );
+        assert.ok(
+          [...ledger.data, ...detail.data].every(
+            (row) => !('direction' in row),
+          ),
+        );
+        for (const view of ['balance', 'overdue', 'dueToday', 'upcoming']) {
+          await agent
+            .get(`${base}/payment-details?${period}&view=${view}`)
+            .expect(200);
+        }
+        await agent
+          .get(`${base}/payment-details?${period}&direction=refund`)
+          .expect(400);
+        const csv = await agent
+          .get(`${base}/payment-details.csv?${period}`)
+          .expect(200);
+        assert.ok(!csv.text.includes('"Операция"'));
+      }
     }
   } finally {
     await app.close();

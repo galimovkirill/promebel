@@ -30,8 +30,6 @@ export type PaymentView = (typeof PAYMENT_VIEWS)[number];
 export class CompanyCashSummaryDto {
   @ApiProperty() paymentCount!: number;
   @ApiProperty() receiptsAmount!: string;
-  @ApiProperty() refundsAmount!: string;
-  @ApiProperty() netReceiptsAmount!: string;
 }
 export class CompanyCashDayDto extends CompanyCashSummaryDto {
   @ApiProperty({ format: 'date' }) date!: string;
@@ -69,10 +67,6 @@ export class CompanyPaymentDetailsQueryDto extends CompanyStatisticsQueryDto {
   @IsOptional()
   @IsIn(PAYMENT_VIEWS)
   view?: PaymentView;
-  @ApiProperty({ enum: ['receipt', 'refund'], required: false })
-  @IsOptional()
-  @IsIn(['receipt', 'refund'])
-  direction?: 'receipt' | 'refund';
   @ApiProperty({ enum: AGING_BUCKETS, required: false })
   @IsOptional()
   @IsIn(AGING_BUCKETS)
@@ -107,8 +101,6 @@ export class CompanyPaymentRowDto {
   @ApiProperty({ type: String, nullable: true }) showroomName!: string | null;
   @ApiProperty() creatorName!: string;
   @ApiProperty() amount!: string;
-  @ApiProperty({ enum: ['receipt', 'refund'], type: String, nullable: true })
-  direction!: 'receipt' | 'refund' | null;
   @ApiProperty({ type: String, nullable: true }) scheduledAmount!:
     string | null;
   @ApiProperty({ type: String, nullable: true }) paidAmount!: string | null;

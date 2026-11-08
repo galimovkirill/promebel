@@ -6,8 +6,6 @@ import {
 } from './company-statistics.query';
 import type { CompanyDetailsQueryDto } from './company-overview.dto';
 
-export const signedPayment = Prisma.sql`CASE WHEN p.direction = 'refund' THEN -p.amount ELSE p.amount END`;
-
 // Every monetary fact set is reduced to its own grain before being combined.
 export function companyFacts(scope: CompanyStatisticsScopeDto) {
   return Prisma.sql`
@@ -17,13 +15,13 @@ export function companyFacts(scope: CompanyStatisticsScopeDto) {
     ), scoped_contracts AS (
       SELECT c.* FROM contracts c JOIN scoped_orders o ON o.id = c.order_id
     ), contract_paid AS (
-      SELECT p.contract_id, sum(${signedPayment}) AS paid
+      SELECT p.contract_id, sum(p.amount) AS paid
       FROM contract_payments p JOIN scoped_contracts c ON c.id = p.contract_id GROUP BY p.contract_id
     ), contract_balances AS (
       SELECT c.*, c.total_amount - COALESCE(p.paid, 0) AS balance
       FROM scoped_contracts c LEFT JOIN contract_paid p ON p.contract_id = c.id
     ), schedule_paid AS (
-      SELECT a.schedule_item_id, sum(CASE WHEN p.direction = 'refund' THEN -a.amount ELSE a.amount END) AS paid
+      SELECT a.schedule_item_id, sum(a.amount) AS paid
       FROM installment_payment_allocations a JOIN contract_payments p ON p.id = a.payment_id
       JOIN scoped_contracts c ON c.id = p.contract_id GROUP BY a.schedule_item_id
     ), schedule_balances AS (
@@ -51,8 +49,7 @@ function summary(orders: Prisma.Sql, payments: Prisma.Sql) {
   return Prisma.sql`jsonb_build_object(
     'orderCount', (SELECT count(*)::int FROM order_values WHERE ${orders}),
     'salesAmount', (SELECT COALESCE(sum(amount), 0)::text FROM order_values WHERE ${orders}),
-    'receiptsAmount', (SELECT COALESCE(sum(p.amount) FILTER (WHERE p.direction = 'receipt'), 0)::text FROM contract_payments p JOIN scoped_contracts c ON c.id = p.contract_id WHERE ${payments}),
-    'refundsAmount', (SELECT COALESCE(sum(p.amount) FILTER (WHERE p.direction = 'refund'), 0)::text FROM contract_payments p JOIN scoped_contracts c ON c.id = p.contract_id WHERE ${payments})
+    'receiptsAmount', (SELECT COALESCE(sum(p.amount), 0)::text FROM contract_payments p JOIN scoped_contracts c ON c.id = p.contract_id WHERE ${payments})
   )`;
 }
 function daily(period: Prisma.Sql) {
@@ -117,16 +114,16 @@ export function companyDetailsQuery(
   const view = input.view ?? 'orders';
   let facts: Prisma.Sql;
   if (view === 'payments') {
-    facts = Prisma.sql`SELECT p.id::text, c.order_id, c.number, (p.received_at AT TIME ZONE 'Europe/Moscow')::date AS date, ${signedPayment} AS amount, p.direction::text AS direction
+    facts = Prisma.sql`SELECT p.id::text, c.order_id, c.number, (p.received_at AT TIME ZONE 'Europe/Moscow')::date AS date, p.amount AS amount
       FROM contract_payments p JOIN scoped_contracts c ON c.id = p.contract_id WHERE ${paymentPeriod(scope.period.dateFrom, scope.period.dateTo)}`;
   } else if (view === 'balance') {
-    facts = Prisma.sql`SELECT c.id::text, c.order_id, c.number, c.contract_date AS date, c.balance AS amount, NULL::text AS direction FROM contract_balances c WHERE c.balance > 0`;
+    facts = Prisma.sql`SELECT c.id::text, c.order_id, c.number, c.contract_date AS date, c.balance AS amount FROM contract_balances c WHERE c.balance > 0`;
   } else if (view === 'overdue' || view === 'upcoming') {
     const due =
       view === 'overdue'
         ? Prisma.sql`s.due_date < ${today}::date`
         : Prisma.sql`s.due_date >= ${today}::date AND s.due_date < ${today}::date + 30`;
-    facts = Prisma.sql`SELECT s.id::text, c.order_id, c.number, s.due_date AS date, s.balance AS amount, NULL::text AS direction FROM schedule_balances s JOIN scoped_contracts c ON c.id = s.contract_id WHERE s.balance > 0 AND ${due}`;
+    facts = Prisma.sql`SELECT s.id::text, c.order_id, c.number, s.due_date AS date, s.balance AS amount FROM schedule_balances s JOIN scoped_contracts c ON c.id = s.contract_id WHERE s.balance > 0 AND ${due}`;
   } else {
     const extra =
       view === 'withoutShowroom'
@@ -151,7 +148,7 @@ export function companyDetailsQuery(
         : Prisma.empty;
     facts = Prisma.sql`SELECT o.id::text, o.id AS order_id,
       COALESCE((SELECT c.number FROM scoped_contracts c WHERE c.order_id = o.id AND c.kind = 'services' LIMIT 1), o.id::text) AS number,
-      o.order_date AS date, ${amount} AS amount, NULL::text AS direction
+      o.order_date AS date, ${amount} AS amount
       FROM scoped_orders o LEFT JOIN scoped_contracts c ON c.order_id = o.id ${kind}
       WHERE ${view === 'withoutSchedule' ? Prisma.sql`true` : orderPeriod(scope.period.dateFrom, scope.period.dateTo)} ${extra}
       ${input.kind ? Prisma.sql`AND c.id IS NOT NULL` : Prisma.empty} ${input.customerId ? Prisma.sql`AND o.customer_id=${input.customerId}::uuid` : Prisma.empty} ${serviceFilter} ${mattressFilter}
@@ -172,7 +169,7 @@ export function companyDetailsQuery(
       (SELECT COALESCE(sum(amount), 0)::text FROM facts) AS "totalAmount",
       COALESCE((SELECT jsonb_agg(detail_row ORDER BY detail_row.date DESC, detail_row.id DESC) FROM (
         SELECT f.id, f.order_id::text AS "orderId", f.number, f.date::text, s.name AS "showroomName",
-          concat_ws(' ', u.last_name, u.first_name, u.middle_name) AS "creatorName", f.amount::text, f.direction
+          concat_ws(' ', u.last_name, u.first_name, u.middle_name) AS "creatorName", f.amount::text
         FROM facts f JOIN scoped_orders o ON o.id = f.order_id
         LEFT JOIN showrooms s ON s.id = o.showroom_id JOIN users u ON u.id = o.created_by_id
         ORDER BY f.date DESC, f.id DESC LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}

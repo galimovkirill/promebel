@@ -5,6 +5,12 @@ completed migration proposals were removed from the active documentation. The
 committed SQL files under `apps/backend/prisma/migrations` remain the
 authoritative migration definitions.
 
+Prepared on 8 November 2026: `202611080001_remove_payment_reversals` removes
+payment direction and reversal links without deleting payment rows or
+allocations. It refuses databases containing refund records. Disposable
+schema/migration and API verification passed, including two demo resets; this
+migration has not been applied to the working database in this task.
+
 The running working database was migrated and inspected on 28 October 2026.
 Its Prisma ledger contained all 32 committed migrations through
 `202610280001_russian_phone_format`, with no recorded rollback.

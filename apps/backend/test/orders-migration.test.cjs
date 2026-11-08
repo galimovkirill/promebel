@@ -11,6 +11,126 @@ const testUrl = process.env.TEST_DATABASE_URL;
 if (!testUrl || !new URL(testUrl).pathname.endsWith('_test'))
   throw new Error('Use a dedicated TEST_DATABASE_URL ending in _test.');
 
+test('payment reversal removal preserves receipts and allocations and refuses existing reversals', async () => {
+  const pool = new Pool({ connectionString: testUrl });
+  const client = await pool.connect();
+  const migrations = resolve(__dirname, '../prisma/migrations');
+  const migrationName = '202611080001_remove_payment_reversals';
+  const migration = readFileSync(
+    resolve(migrations, migrationName, 'migration.sql'),
+    'utf8',
+  );
+  try {
+    for (const hasRefund of [false, true]) {
+      const schema = `payment_removal_${randomBytes(6).toString('hex')}`;
+      try {
+        await client.query(`CREATE SCHEMA ${schema}`);
+        await client.query(`SET search_path TO ${schema}`);
+        for (const name of readdirSync(migrations)
+          .filter((name) => /^\d/.test(name) && name < migrationName)
+          .sort()) {
+          await client.query(
+            readFileSync(resolve(migrations, name, 'migration.sql'), 'utf8'),
+          );
+        }
+        await client.query(`
+          BEGIN;
+          INSERT INTO users (first_name, last_name, email, password_hash, role)
+            VALUES ('Тест', 'Миграция', 'payment@migration.test', 'hash', 'admin');
+          INSERT INTO customers (id, customer_first_name, customer_last_name, phone_number)
+            VALUES ('11111111-1111-4111-8111-111111111111', 'Имя', 'Фамилия', '+79990000000');
+          INSERT INTO showrooms (id, code, name)
+            VALUES ('22222222-2222-4222-8222-222222222222', 'PAY', 'Салон');
+          INSERT INTO orders (id, created_by_id, customer_id, showroom_id, delivery_date_from, delivery_date_to)
+            SELECT '33333333-3333-4333-8333-333333333333', id,
+              '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222',
+              '2026-12-01', '2026-12-02' FROM users;
+          INSERT INTO contracts (id, order_id, kind, number, contract_date, total_amount, required_prepayment, payment_scheme)
+            VALUES ('44444444-4444-4444-8444-444444444444', '33333333-3333-4333-8333-333333333333',
+              'furniture', 'МИГ/Р', '2026-11-08', 100.00, 50.00, 'installment');
+          INSERT INTO installment_plans (contract_id, period, financed_amount, monthly_payment, first_payment_date)
+            VALUES ('44444444-4444-4444-8444-444444444444', 2, 50.00, 25.00, '2026-12-08');
+          INSERT INTO installment_schedule_items (id, contract_id, sequence, due_date, amount)
+            VALUES ('55555555-5555-4555-8555-555555555555', '44444444-4444-4444-8444-444444444444', 1, '2026-12-08', 25.00),
+              ('66666666-6666-4666-8666-666666666666', '44444444-4444-4444-8444-444444444444', 2, '2027-01-08', 25.00);
+          INSERT INTO contract_payments (id, contract_id, amount, received_at, method, purpose, recorded_by_id)
+            SELECT '77777777-7777-4777-8777-777777777777', '44444444-4444-4444-8444-444444444444',
+              25.00, '2026-11-08T12:00:00Z', 'Наличные', 'Рассрочка', id FROM users;
+          INSERT INTO installment_payment_allocations (payment_id, schedule_item_id, amount, selected)
+            VALUES ('77777777-7777-4777-8777-777777777777', '55555555-5555-4555-8555-555555555555', 25.00, true);
+          COMMIT;
+        `);
+        if (hasRefund) {
+          await client.query(`
+            BEGIN;
+            INSERT INTO contract_payments (id, contract_id, amount, direction, received_at, recorded_by_id, reverses_id)
+              SELECT '88888888-8888-4888-8888-888888888888', contract_id, amount, 'refund', received_at, recorded_by_id, id FROM contract_payments;
+            INSERT INTO installment_payment_allocations (payment_id, schedule_item_id, amount, selected)
+              VALUES ('88888888-8888-4888-8888-888888888888', '55555555-5555-4555-8555-555555555555', 25.00, true);
+            COMMIT;
+          `);
+        }
+        const before = (
+          await client.query('SELECT * FROM contract_payments ORDER BY id')
+        ).rows;
+        const allocations = (
+          await client.query(
+            'SELECT * FROM installment_payment_allocations ORDER BY payment_id',
+          )
+        ).rows;
+        if (hasRefund) {
+          await assert.rejects(
+            client.query(migration),
+            /separately approved data cleanup/,
+          );
+          await client.query('ROLLBACK');
+          assert.deepEqual(
+            (await client.query('SELECT * FROM contract_payments ORDER BY id'))
+              .rows,
+            before,
+          );
+        } else {
+          await client.query(migration);
+          assert.deepEqual(
+            (await client.query('SELECT * FROM contract_payments ORDER BY id'))
+              .rows,
+            before.map(
+              ({ direction: _d, reverses_id: _r, ...payment }) => payment,
+            ),
+          );
+          assert.equal(
+            (
+              await client.query(
+                "SELECT count(*)::int AS count FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname=current_schema() AND t.typname='contract_payment_direction'",
+              )
+            ).rows[0].count,
+            0,
+          );
+          await assert.rejects(
+            client.query('UPDATE contract_payments SET amount=-1'),
+            (error) => error.code === '23514',
+          );
+        }
+        assert.deepEqual(
+          (
+            await client.query(
+              'SELECT * FROM installment_payment_allocations ORDER BY payment_id',
+            )
+          ).rows,
+          allocations,
+        );
+      } finally {
+        await client.query('ROLLBACK');
+        await client.query('SET search_path TO public');
+        await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+      }
+    }
+  } finally {
+    client.release();
+    await pool.end();
+  }
+});
+
 test('order migration preserves historical data', async () => {
   const pool = new Pool({ connectionString: testUrl });
   const client = await pool.connect();

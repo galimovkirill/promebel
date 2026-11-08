@@ -24,7 +24,6 @@ import {
   ContractPaymentListDto,
   CreateContractPaymentDto,
   PaymentRecipientListDto,
-  ReverseContractPaymentDto,
 } from './payments.dto';
 import { PaymentsService } from './payments.service';
 
@@ -69,20 +68,5 @@ export class PaymentsController {
   @ApiOkResponse({ type: PaymentRecipientListDto })
   listRecipients() {
     return this.payments.listRecipients();
-  }
-
-  @Post('payments/:paymentId/reverse')
-  @Roles('admin')
-  @ApiCreatedResponse({ type: ContractPaymentDto })
-  reverse(
-    @Param(
-      'paymentId',
-      new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND }),
-    )
-    paymentId: string,
-    @Body() input: ReverseContractPaymentDto,
-    @Req() request: AuthenticatedRequest,
-  ) {
-    return this.payments.reverse(paymentId, input, request.currentUser.id);
   }
 }

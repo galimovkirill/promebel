@@ -226,7 +226,6 @@ export class StatisticsService {
     const asOfDate = companyStatisticsScope({}, now).period.dateTo;
     const view = input.view ?? 'ledger';
     if (
-      (input.direction && view !== 'ledger') ||
       (input.bucket && view !== 'overdue') ||
       (input.dueDate && view !== 'upcoming')
     ) {

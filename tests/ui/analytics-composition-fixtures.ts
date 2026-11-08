@@ -259,7 +259,6 @@ export function analyticsCompositionFixture(
             ? 'Администратор Алексей'
             : 'Иванова Анна Сергеевна',
         amount: amount(r),
-        direction: null,
       })),
     };
   }
