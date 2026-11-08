@@ -347,6 +347,10 @@ async function resetDemoData(email: string, password: string) {
           orders.push({
             id: orderId,
             address,
+            comment:
+              index % 3 === 0
+                ? 'Перед доставкой позвонить за час.\nУточнить время у заказчика.'
+                : null,
             floor: index % 12,
             elevator: ['none', 'passenger', 'freight'][index % 3],
             orderDate,

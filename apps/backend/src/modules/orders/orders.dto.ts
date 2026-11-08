@@ -83,6 +83,18 @@ export class MattressInputDto {
 }
 
 export class CreateOrderDto {
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    maxLength: 5000,
+  })
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  comment?: string | null;
+
   @ApiProperty({ type: Boolean, default: true, required: false })
   @IsBoolean()
   hasFurniture = true;
@@ -443,6 +455,7 @@ export class OrderShowroomDto {
 }
 
 export class OrderDto {
+  @ApiProperty({ type: String, nullable: true }) comment!: string | null;
   @ApiProperty({ type: String, nullable: true }) address!: string | null;
   @ApiProperty({ type: Number, nullable: true }) floor!: number | null;
   @ApiProperty({ type: String, nullable: true, enum: [...ELEVATOR_TYPES] })

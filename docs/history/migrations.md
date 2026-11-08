@@ -5,11 +5,10 @@ completed migration proposals were removed from the active documentation. The
 committed SQL files under `apps/backend/prisma/migrations` remain the
 authoritative migration definitions.
 
-Prepared on 8 November 2026: `202611080001_remove_payment_reversals` removes
-payment direction and reversal links without deleting payment rows or
-allocations. It refuses databases containing refund records. Disposable
-schema/migration and API verification passed, including two demo resets; this
-migration has not been applied to the working database in this task.
+Applied to the working Docker database on 8 November 2026:
+`202611080001_remove_payment_reversals`, `202611080002_service_line_cleanup`
+and `202611080003_order_comment`. See the recovery record below. Disposable
+schema/migration and API verification passed, including two demo resets.
 
 The running working database was migrated and inspected on 28 October 2026.
 Its Prisma ledger contained all 32 committed migrations through
@@ -35,7 +34,8 @@ Its Prisma ledger contained all 32 committed migrations through
 | `202611040001_remove_employee_roles`                | Pending         | Converts retired employee roles to `designer`, preserves users and historical references, and restricts roles to `admin`/`designer`. Must be applied on each target database.                                              |
 | `202611040002_blacklist_requests`                   | Pending         | Adds a separate approval queue, audit links and constraints; preserves all active blacklist entries without backfill.                                                                                                      |
 | `202611060001_required_order_assignments`           | 7 November 2026 | Makes customer and showroom links mandatory; fills only missing links with clearly named fallback records and retains existing order aggregates and files.                                                                 |
-| `202611080002_service_line_cleanup`                 | Pending         | Drops redundant service-line columns after checking null descriptions, unit quantities and equal prices/totals. Retains rows and relationships; not applied to the working database.                                       |
+| `202611080002_service_line_cleanup`                 | 8 November 2026 | Applied after explicitly approved backup, export and clearing of 159 legacy descriptions; all 192 line IDs, contract links, kinds and totals verified unchanged.                                                           |
+| `202611080003_order_comment`                        | 8 November 2026 | Adds nullable order comment text; all 64 existing orders have NULL comments.                                                                                                                                               |
 
 On 7 November 2026, the working Docker database `promebel` was backed up to
 `backups/promebel-20261107-130302.dump`, then `make db ACTION=deploy` applied
@@ -46,6 +46,25 @@ assignments remained, and no fallback customer/showroom records were created.
 Disposable `make verify SCOPE=db` passed migration/schema agreement, historical
 preservation and range-constraint tests. `make verify SCOPE=api` passed 56 API
 checks and two populated demo-reset/read-verification runs.
+
+On 8 November 2026, migration deployment first completed payment-reversal
+removal, then refused service-line cleanup because 159 of 192 service lines
+contained nonempty descriptions. That cleanup transaction rolled back. With
+explicit user approval, a full database backup was created at
+`backups/promebel-20261108-230404.dump`; the archive listing was validated.
+All 159 original rows with descriptions were exported to
+`backups/service-line-recovery-20261108-230404/descriptions.json`, with a
+snapshot of all service lines and SHA-256 manifest in the same directory.
+A guarded transaction verified that the snapshot still matched and cleared
+only those descriptions. Prisma marked the failed cleanup attempt rolled back;
+the original migration SQL was not rewritten. `make deploy SCOPE=migrations`
+then succeeded, applying service-line cleanup and order comments. Comparison
+against the snapshot confirmed all 192 line IDs, contract links, kinds and
+totals were unchanged; all 64 existing orders had NULL comments. PostgreSQL,
+backend and frontend were healthy, and backend health returned HTTP 200.
+No populated-data reset or authenticated browser mutation was performed on the
+working database. The backup was inspected but not restored as part of this
+recovery.
 
 Other committed migrations add customer email, lifting and prepayment settings,
 installment limits and calculations, UUID hardening, the order/contract

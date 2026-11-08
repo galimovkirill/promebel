@@ -137,6 +137,11 @@ function OrderDetails({
               ? `${new Intl.NumberFormat(UI_LOCALE).format(order.productionDays)} раб. дн.`
               : 'Не применяется'}
           </Descriptions.Item>
+          <Descriptions.Item label="Комментарий" span="filled">
+            <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+              {order.comment || 'Не указан'}
+            </span>
+          </Descriptions.Item>
         </Descriptions>
       </section>
 

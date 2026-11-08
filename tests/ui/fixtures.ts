@@ -64,6 +64,7 @@ export const fixtureShowroom: Showroom = {
   updatedAt: '2026-10-20T00:00:00.000Z',
 };
 export const fixtureOrder: Order = {
+  comment: null,
   address: null,
   floor: null,
   elevator: null,
@@ -2089,6 +2090,10 @@ export const test = base.extend<{ api: MockCrm }>({
             const result: Order = {
               ...fixtureOrder,
               ...body,
+              comment:
+                body.comment === undefined
+                  ? (existing?.comment ?? null)
+                  : body.comment?.trim() || null,
               address: body.address?.trim() || null,
               floor: body.floor ?? null,
               elevator: body.elevator ?? null,

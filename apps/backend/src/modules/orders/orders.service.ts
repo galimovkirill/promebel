@@ -1311,6 +1311,9 @@ export class OrdersService {
             ? input.address?.trim() || null
             : (existing?.address ?? null);
         const data = {
+          ...(input.comment !== undefined
+            ? { comment: input.comment?.trim() || null }
+            : {}),
           ...(input.address !== undefined ? { address } : {}),
           ...(input.floor !== undefined ? { floor: input.floor } : {}),
           ...(input.elevator !== undefined ? { elevator: input.elevator } : {}),

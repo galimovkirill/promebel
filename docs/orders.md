@@ -17,6 +17,12 @@ Persistence still retains contract dates, versions, audit timestamps and documen
 revision metadata. Both document-generation POST endpoints return `204` with no
 body; downloading the latest PDF uses the existing GET endpoints.
 
+Order comments are optional (`orders.comment`, nullable `TEXT`). Create/update APIs
+accept `comment` as text up to 5,000 characters or `null`; surrounding whitespace
+is trimmed and blank text becomes `NULL`. Omitting it on PATCH preserves the
+saved value. List and mutation responses include `comment`. The «Заказ» tab has
+a multiline «Комментарий» field in both creation and editing forms.
+
 ## Интерфейс и права
 
 Весь интерфейс CRM — на русском: подписи, сообщения, ошибки и средства доступности. Числа отображаются в `ru-RU`. Сырые сообщения сервера не показываются пользователю.

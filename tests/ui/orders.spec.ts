@@ -211,6 +211,7 @@ test('orders page marks installment order numbers and loads data once', async ({
     'Тип покупателя',
     'Салон',
     'Срок изготовления',
+    'Комментарий',
   ]);
   await expect(contractDetails).toContainText('Иванова Анна Сергеевна');
   await expect(contractDetails).toContainText('anna@example.test');

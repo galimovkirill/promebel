@@ -970,6 +970,7 @@ export interface components {
             installmentPlan: components["schemas"]["InstallmentPlanDto"] | null;
         };
         OrderDto: {
+            comment: string | null;
             address: string | null;
             floor: number | null;
             /** @enum {string|null} */
@@ -1043,6 +1044,7 @@ export interface components {
             requiredPrepayment: string;
         };
         CreateOrderDto: {
+            comment?: string | null;
             /** @default true */
             hasFurniture: boolean;
             address?: string | null;
@@ -1088,6 +1090,7 @@ export interface components {
             mattresses: components["schemas"]["MattressInputDto"][];
         };
         UpdateOrderDto: {
+            comment?: string | null;
             /** @default true */
             hasFurniture: boolean;
             address?: string | null;

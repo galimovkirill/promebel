@@ -313,6 +313,7 @@ export function OrderModal({
         dayjs(editing.deliveryDateTo),
       ],
       productionDays: editing.productionDays,
+      comment: editing.comment,
       address: editing.address,
       floor: editing.floor,
       elevator: editing.elevator,
@@ -354,6 +355,7 @@ export function OrderModal({
       ...fields,
       deliveryDateFrom: deliveryDateRange[0].format('YYYY-MM-DD'),
       deliveryDateTo: deliveryDateRange[1].format('YYYY-MM-DD'),
+      comment: values.comment?.trim() || null,
       address: values.address?.trim() || null,
       floor: values.floor ?? null,
       elevator: values.elevator ?? null,
@@ -655,6 +657,16 @@ export function OrderModal({
               forceRender: true,
               children: (
                 <div className="order-form-grid">
+                  <Form.Item
+                    name="comment"
+                    label="Комментарий"
+                    className="order-form-full"
+                    rules={[
+                      { max: 5000, message: 'Введите не более 5000 символов.' },
+                    ]}
+                  >
+                    <Input.TextArea rows={3} maxLength={5000} />
+                  </Form.Item>
                   {installmentScheduleLocked && (
                     <Alert
                       className="order-form-full"

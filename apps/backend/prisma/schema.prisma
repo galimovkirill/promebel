@@ -120,6 +120,7 @@ enum CustomerType {
 }
 
 model Order {
+  comment        String?
   id             String            @id @db.Uuid
   address        String?
   floor          Int?

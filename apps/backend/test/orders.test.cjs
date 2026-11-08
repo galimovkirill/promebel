@@ -1978,6 +1978,67 @@ test('employees manage orders; only administrators may delete', async (t) => {
       },
     );
     await t.test(
+      'order comments persist, validate, preserve and clear for both roles',
+      async () => {
+        for (const role of roles) {
+          const base = {
+            ...input,
+            contractNumber: `Комментарий-${suffix}-${role}`,
+          };
+          let response = await create(role, {
+            ...base,
+            comment: '  Позвонить заранее.\nКод: 123  ',
+          }).expect(201);
+          const id = response.body.id;
+          ids.push(id);
+          assert.equal(response.body.comment, 'Позвонить заранее.\nКод: 123');
+          assert.equal(
+            (await prisma.order.findUniqueOrThrow({ where: { id } })).comment,
+            response.body.comment,
+          );
+          assert.equal(
+            (await readOrder(agents[role], id)).body.comment,
+            response.body.comment,
+          );
+          response = await update(role, id, {
+            ...base,
+            version: response.body.version,
+          }).expect(200);
+          assert.equal(response.body.comment, 'Позвонить заранее.\nКод: 123');
+          for (const value of [
+            'я'.repeat(5000),
+            '  ',
+            'Заменённый комментарий',
+            null,
+          ]) {
+            response = await update(role, id, {
+              ...base,
+              version: response.body.version,
+              comment: value,
+            }).expect(200);
+            assert.equal(response.body.comment, value?.trim() || null);
+          }
+          for (const comment of ['я'.repeat(5001), 123, {}, []]) {
+            await create(role, { ...base, comment }).expect(400);
+            await update(role, id, {
+              ...base,
+              version: response.body.version,
+              comment,
+            }).expect(400);
+          }
+        }
+        for (const [index, comment] of [undefined, null, '   '].entries()) {
+          const response = await create('admin', {
+            ...input,
+            contractNumber: `Без-комментария-${suffix}-${index}`,
+            comment,
+          }).expect(201);
+          ids.push(response.body.id);
+          assert.equal(response.body.comment, null);
+        }
+      },
+    );
+    await t.test(
       'order delivery details persist independently, validate and support PATCH preservation and clearing',
       async () => {
         const basic = {

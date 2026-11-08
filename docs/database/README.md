@@ -81,6 +81,11 @@ be nonnegative and not numeric NaN. Apply during a coordinated backend restart.
 Demo reset stores only service-line totals; mattress quantities/prices remain.
 See the [approved scope](../proposals/service-line-cleanup.md).
 
+Migration `202611080003_order_comment` adds nullable `orders.comment` (`TEXT`).
+Existing rows retain all data and receive `NULL`; no backfill or default is
+needed. Adding the column briefly requires an exclusive table lock. Demo reset
+seeds both empty and multiline comments; its deletion order is unchanged.
+
 ## Standalone creation alternative
 
 Миграция `202610100003_order_date_lifting_customer_passport` добавляет дату оформления заказа (`DATE`, значение по умолчанию — текущая дата по Москве), отдельный подъём (`NUMERIC(12,2)`, 0 для старых заказов) и необязательные паспортные поля клиента (`VARCHAR(32)`/`VARCHAR(255)`, NULL у прежних клиентов). Историческая дата оформления берётся из `created_at` по Москве. См. [журнал миграций](../history/migrations.md).

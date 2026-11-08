@@ -4452,6 +4452,10 @@
       "OrderDto": {
         "type": "object",
         "properties": {
+          "comment": {
+            "type": "string",
+            "nullable": true
+          },
           "address": {
             "type": "string",
             "nullable": true
@@ -4558,6 +4562,7 @@
           }
         },
         "required": [
+          "comment",
           "address",
           "floor",
           "elevator",
@@ -4749,6 +4754,11 @@
       "CreateOrderDto": {
         "type": "object",
         "properties": {
+          "comment": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 5000
+          },
           "hasFurniture": {
             "type": "boolean",
             "default": true
@@ -4862,6 +4872,11 @@
       "UpdateOrderDto": {
         "type": "object",
         "properties": {
+          "comment": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 5000
+          },
           "hasFurniture": {
             "type": "boolean",
             "default": true
