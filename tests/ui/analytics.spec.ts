@@ -476,9 +476,12 @@ test('company analytics overview reconciles summaries and opens scoped details',
     path: info.outputPath('analytics-attention.png'),
     animations: 'disabled',
   });
-  await expect(page.locator('.analytics-overview-grid')).toContainText(
-    'Без салона',
-  );
+  await expect(
+    page.getByRole('heading', { name: 'Салоны: вклад в сумму заказов' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Все салоны', exact: true }),
+  ).toHaveCount(0);
   await page
     .getByRole('button', { name: /^Сумма оформленных заказов/ })
     .click();
@@ -542,7 +545,7 @@ test('company analytics overview reconciles summaries and opens scoped details',
   });
 });
 
-test('company analytics overview supports chart tables, all showrooms and contract-kind details', async ({
+test('company analytics overview supports chart tables and contract-kind details', async ({
   page,
   api,
 }, info) => {
@@ -561,28 +564,6 @@ test('company analytics overview supports chart tables, all showrooms and contra
   await expect(
     page.getByRole('group', { name: 'График оформленных заказов' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Все салоны', exact: true }).click();
-  const showrooms = page.getByRole('dialog', {
-    name: 'Все салоны за выбранный период',
-  });
-  await expect(showrooms).toContainText('Без салона');
-  await expect(showrooms).toContainText('Архивный салон · Архив');
-  await showrooms
-    .getByRole('button', { name: 'Салон на Ленинском', exact: true })
-    .click();
-  await expect(showrooms).not.toBeVisible();
-  await expect
-    .poll(() => api.analyticsDetailsQueries.at(-1))
-    .toContain(`showroomIds=${fixtureShowroom.id}`);
-  await expect(
-    page.getByRole('dialog', {
-      name: 'Заказы · Салон на Ленинском',
-      exact: true,
-    }),
-  ).toContainText(/Итого: 9\s800\s000,00\s₽/);
-  await page
-    .getByRole('button', { name: 'Закрыть подробности', exact: true })
-    .click();
   await page
     .locator('.analytics-mix-legend')
     .getByRole('button', { name: /^Мебель/ })

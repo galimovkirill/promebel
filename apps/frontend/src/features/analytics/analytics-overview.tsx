@@ -1,4 +1,4 @@
-import { Button, Card, Empty, Modal, Segmented, Table, Typography } from 'antd';
+import { Button, Card, Empty, Segmented, Table, Typography } from 'antd';
 import { useCallback, useMemo, useState } from 'react';
 import {
   Bar,
@@ -481,118 +481,6 @@ function Exposure({
   );
 }
 
-function Showrooms({
-  data,
-  openDetails,
-}: {
-  data: CompanyOverview;
-  openDetails: OpenDetails;
-}) {
-  const [allOpen, setAllOpen] = useState(false);
-  const rows = data.showrooms;
-  const largest = Math.max(...rows.map((row) => Number(row.salesAmount)), 0);
-  const select = (row: CompanyOverview['showrooms'][number]) => {
-    setAllOpen(false);
-    openDetails({
-      title: `Заказы · ${row.name}`,
-      view: 'orders',
-      showroomId: row.id ?? 'unassigned',
-    });
-  };
-  return (
-    <>
-      <Card
-        className="analytics-showrooms"
-        title={
-          <Typography.Title level={2}>
-            Салоны: вклад в сумму заказов
-          </Typography.Title>
-        }
-      >
-        <Typography.Paragraph type="secondary">
-          До пяти крупнейших за период. Доли рассчитаны от всей суммы заказов.
-        </Typography.Paragraph>
-        {rows.length ? (
-          <div className="analytics-showroom-bars">
-            {rows.slice(0, 5).map((row) => (
-              <button key={row.id ?? 'unassigned'} onClick={() => select(row)}>
-                <span className="analytics-showroom-name">
-                  {row.name}
-                  {row.id && !row.isActive && <small>Архив</small>}
-                </span>
-                <span className="analytics-showroom-track">
-                  <i
-                    style={{
-                      width: `${largest ? (Number(row.salesAmount) / largest) * 100 : 0}%`,
-                    }}
-                  />
-                </span>
-                <span className="analytics-showroom-amount">
-                  {analyticsMoney(row.salesAmount)}
-                  <small>
-                    {share(row.salesAmount, data.summary.salesAmount)} ·{' '}
-                    {analyticsCount(row.orderCount)} заказов
-                  </small>
-                </span>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <Empty description="Нет заказов для сравнения салонов" />
-        )}
-        <div className="analytics-card-footer">
-          <Typography.Text type="secondary">
-            Без салона и архивные салоны сохраняются в итогах.
-          </Typography.Text>
-          <Button type="link" onClick={() => setAllOpen(true)}>
-            Все салоны
-          </Button>
-        </div>
-      </Card>
-      <Modal
-        title="Все салоны за выбранный период"
-        open={allOpen}
-        onCancel={() => setAllOpen(false)}
-        footer={null}
-        width={800}
-        closable={{ 'aria-label': 'Закрыть список салонов' }}
-      >
-        <Table
-          rowKey={(row) => row.id ?? 'unassigned'}
-          size="small"
-          pagination={false}
-          dataSource={rows}
-          scroll={{ x: 500 }}
-          columns={[
-            {
-              title: 'Салон',
-              dataIndex: 'name',
-              render: (_: string, row) => (
-                <Button type="link" onClick={() => select(row)}>
-                  {row.name}
-                  {row.id && !row.isActive ? ' · Архив' : ''}
-                </Button>
-              ),
-            },
-            { title: 'Заказов', dataIndex: 'orderCount' },
-            {
-              title: 'Сумма',
-              dataIndex: 'salesAmount',
-              render: analyticsMoney,
-            },
-            {
-              title: 'Доля',
-              dataIndex: 'salesAmount',
-              key: 'share',
-              render: (value: string) => share(value, data.summary.salesAmount),
-            },
-          ]}
-        />
-      </Modal>
-    </>
-  );
-}
-
 function Mix({
   data,
   openDetails,
@@ -706,7 +594,6 @@ export function AnalyticsOverview({
       <div className="analytics-overview-grid">
         <AnalyticsTrend data={data} openDetails={openDetails} />
         <Exposure data={data} openDetails={openDetails} />
-        <Showrooms data={data} openDetails={openDetails} />
         <Mix data={data} openDetails={openDetails} />
       </div>
       <div className="analytics-action-strip">
