@@ -3,9 +3,7 @@ import {
   Alert,
   Button,
   Card,
-  Collapse,
   Drawer,
-  Empty,
   Grid,
   Skeleton,
   Space,
@@ -16,7 +14,6 @@ import { Link, useSearchParams } from 'react-router';
 import { api } from '../../api/client';
 import { queryKeys } from '../../api/query-keys';
 import type {
-  CompanyAnalyticsFoundation,
   CompanyOverview,
   CompanyTeam,
   CompanyPayments,
@@ -37,80 +34,8 @@ import {
 } from './analytics-filters';
 import type { AnalyticsFilters } from './analytics-filters';
 
-const count = (value: number) => new Intl.NumberFormat('ru-RU').format(value);
 const range = (period: { dateFrom: string; dateTo: string }) =>
   `${formatOrderDate(period.dateFrom)} — ${formatOrderDate(period.dateTo)}`;
-
-function Coverage({ data }: { data: CompanyAnalyticsFoundation }) {
-  const c = data.coverage;
-  return (
-    <>
-      <Card className="analytics-coverage" title="Проверка заполнения">
-        <Typography.Paragraph type="secondary">
-          Привязки и состав — по заказам выбранного периода. Платежи — по дате
-          платежа, включая заказы прошлых периодов.
-        </Typography.Paragraph>
-        {c.orderCount === 0 && (
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description="Для проверки заполнения нет заказов за период"
-          />
-        )}
-        <dl className="analytics-coverage-grid">
-          {[
-            [
-              'Проверено заказов',
-              count(c.orderCount),
-              `Период: ${range(data.scope.period)}`,
-            ],
-            ['Без салона', count(c.withoutShowroom), 'Остаются в общих итогах'],
-            [
-              'Без привязанного клиента',
-              count(c.withoutCustomer),
-              'Не участвуют в анализе покупателей',
-            ],
-            [
-              'Рассрочки без графика',
-              `${count(c.withoutSchedule)} из ${count(c.installmentPlanCount)}`,
-              'Не участвуют в расчёте просрочки по датам',
-            ],
-            [
-              'Расхождения в суммах услуг',
-              count(c.serviceMismatchCount),
-              'Сумма договора отличается от суммы строк',
-            ],
-            [
-              'Матрасы без подробностей',
-              count(c.mattressMissingDetailsCount),
-              'Недоступны количество и серия',
-            ],
-            [
-              'Договоры с нулевой суммой',
-              count(c.zeroValueContractCount),
-              'Нулевая сумма сама по себе не означает ошибку',
-            ],
-            [
-              'Платежи без способа оплаты',
-              `${count(c.withoutPaymentMethod)} из ${count(c.paymentCount)}`,
-              'Поступления выбранного периода',
-            ],
-          ].map(([label, value, hint]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-              <p>{hint}</p>
-            </div>
-          ))}
-        </dl>
-        <Typography.Paragraph className="analytics-history" type="secondary">
-          {c.firstOrderDate && c.lastOrderDate
-            ? `Доступная история заказов: ${formatOrderDate(c.firstOrderDate)} — ${formatOrderDate(c.lastOrderDate)}. С учётом салонов и создателей, без ограничения периодом.`
-            : 'Для выбранных салонов и создателей история заказов отсутствует.'}
-        </Typography.Paragraph>
-      </Card>
-    </>
-  );
-}
 
 export function AnalyticsPage() {
   const [params, setParams] = useSearchParams();
@@ -316,16 +241,6 @@ export function AnalyticsPage() {
               openDetails={setDetail}
             />
           )}
-          <Collapse
-            className="analytics-coverage-collapse"
-            items={[
-              {
-                key: 'coverage',
-                label: 'Полнота данных',
-                children: <Coverage data={data} />,
-              },
-            ]}
-          />
         </>
       )}
       {detail && (
@@ -336,59 +251,6 @@ export function AnalyticsPage() {
           onClose={() => setDetail(null)}
         />
       )}
-      <Collapse
-        className="analytics-methodology"
-        items={[
-          {
-            key: 'methodology',
-            label: 'Как считаем и какие данные доступны',
-            children: (
-              <div className="analytics-methodology-grid">
-                <div>
-                  <Typography.Title level={3}>
-                    Разные даты для разных вопросов
-                  </Typography.Title>
-                  <p>
-                    Сумма заказов — текущая сумма всех договоров по дате
-                    оформления заказа. Поступления — по дате платежа, в
-                    московском времени. Остатки и просрочка — на сегодня, по
-                    всем датам заказов.
-                  </p>
-                </div>
-                <div>
-                  <Typography.Title level={3}>
-                    Создатель — источник привязки
-                  </Typography.Title>
-                  <p>
-                    Результаты сотрудников относятся к создателю заказа. Он не
-                    является назначенным ответственным дизайнером. Архивные
-                    салоны и группа «Без салона» сохраняются в итогах.
-                  </p>
-                </div>
-                <div>
-                  <Typography.Title level={3}>
-                    Сравнение периодов
-                  </Typography.Title>
-                  <p>
-                    По умолчанию — предыдущий период той же длины. При сравнении
-                    с прошлым годом 29 февраля заменяется на 28 февраля.
-                    Изменение заказов может менять прошлые итоги.
-                  </p>
-                </div>
-                <div>
-                  <Typography.Title level={3}>Границы анализа</Typography.Title>
-                  <p>
-                    CRM не хранит себестоимость, прибыль, обращения, категории
-                    «кровать / шкаф» и фактическое завершение производства.
-                    Записи платежей не подтверждают сверку с банком. Нулевую
-                    цену нельзя автоматически считать отсутствующей.
-                  </p>
-                </div>
-              </div>
-            ),
-          },
-        ]}
-      />
       <Typography.Paragraph className="analytics-note" type="secondary">
         Аналитика использует текущие записи CRM. Изменение заказов может менять
         показатели прошлых периодов.

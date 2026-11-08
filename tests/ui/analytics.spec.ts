@@ -6,7 +6,7 @@ import type { CompanyPayments } from '../../apps/frontend/src/api/types';
 
 const period = 'dateFrom=2026-10-01&dateTo=2026-10-31&comparison=previous';
 
-test('company analytics foundation preserves filters and explains data coverage', async ({
+test('company analytics foundation preserves filters without supplementary blocks', async ({
   page,
   api,
 }, info) => {
@@ -17,7 +17,9 @@ test('company analytics foundation preserves filters and explains data coverage'
   await expect(
     page.getByRole('button', { name: 'Открыть разделы управления' }),
   ).toHaveClass(/active/);
-  await expect(page.getByText('Полнота данных', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+  ).toBeVisible();
   await expect(page.locator('.analytics-scope .ant-tag')).toHaveCount(0);
   await expect(page.locator('.analytics-heading')).not.toContainText(
     'Санкт-Петербург',
@@ -37,12 +39,12 @@ test('company analytics foundation preserves filters and explains data coverage'
   await expect(
     page.getByRole('navigation', { name: 'Разделы аналитики' }),
   ).toHaveText('ОбзорСалоны и сотрудникиОплаты и рассрочкиКлиенты и состав');
-  await page
-    .getByText('Как считаем и какие данные доступны', { exact: true })
-    .click();
+  await expect(page.getByText('Полнота данных', { exact: true })).toHaveCount(
+    0,
+  );
   await expect(
-    page.getByRole('heading', { name: 'Создатель — источник привязки' }),
-  ).toBeVisible();
+    page.getByText('Как считаем и какие данные доступны', { exact: true }),
+  ).toHaveCount(0);
   await expect
     .poll(() =>
       page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -136,7 +138,9 @@ test('company analytics foundation preserves filters and explains data coverage'
   });
   const appliedUrl = page.url();
   await page.reload();
-  await expect(page.getByText('Полнота данных', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+  ).toBeVisible();
   expect(page.url()).toBe(appliedUrl);
   if (info.project.name === 'mobile')
     await page.getByRole('button', { name: /^Фильтры/ }).click();
@@ -151,7 +155,9 @@ test('company analytics foundation preserves filters and explains data coverage'
     .not.toContain('showroomIds=');
   await page.goBack();
   await expect(page).toHaveURL(appliedUrl);
-  await expect(page.getByText('Полнота данных', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+  ).toBeVisible();
 });
 
 test('company analytics rejects invalid URLs and keeps changes unapplied until submitted', async ({
@@ -166,7 +172,9 @@ test('company analytics rejects invalid URLs and keeps changes unapplied until s
   await page
     .getByRole('button', { name: 'Сбросить фильтры', exact: true })
     .click();
-  await expect(page.getByText('Полнота данных', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+  ).toBeVisible();
   if (info.project.name === 'mobile')
     await page.getByRole('button', { name: /^Фильтры/ }).click();
   const previousCalls = api.analyticsQueries.length;
@@ -209,7 +217,7 @@ test('company analytics rejects invalid URLs and keeps changes unapplied until s
   );
 });
 
-test('company analytics shows loading, translated errors, retry and empty coverage', async ({
+test('company analytics shows loading, translated errors, retry and empty data', async ({
   page,
   api,
 }, info) => {
@@ -297,7 +305,9 @@ test('company analytics custom date calendar fits the viewport and applies the s
   api,
 }, info) => {
   await page.goto(`/analytics?${period}`);
-  await expect(page.getByText('Полнота данных', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+  ).toBeVisible();
   if (info.project.name === 'mobile')
     await page.getByRole('button', { name: /^Фильтры/ }).click();
   await page
@@ -346,7 +356,9 @@ test('company analytics date presets show the selected draft and restore it afte
 }, info) => {
   await page.clock.setFixedTime(new Date('2026-11-05T09:00:00Z'));
   await page.goto('/analytics');
-  await expect(page.getByText('Полнота данных', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+  ).toBeVisible();
   const openFilters = async () => {
     if (info.project.name === 'mobile')
       await page.getByRole('button', { name: /^Фильтры/ }).click();
@@ -377,7 +389,9 @@ test('company analytics date presets show the selected draft and restore it afte
     .poll(() => api.analyticsQueries.at(-1))
     .toContain('dateFrom=2026-10-01&dateTo=2026-10-31');
   await page.reload();
-  await expect(page.getByText('Полнота данных', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+  ).toBeVisible();
   await openFilters();
   await expect(previous).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Сбросить', exact: true }).click();
@@ -405,7 +419,9 @@ test('company analytics creator filter uses initials while searching full names'
     { id: '4', name: 'Смирнов', role: 'designer' },
   ];
   await page.goto(`/analytics?${period}`);
-  await expect(page.getByText('Полнота данных', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+  ).toBeVisible();
   if (info.project.name === 'mobile')
     await page.getByRole('button', { name: /^Фильтры/ }).click();
   const creators = page.getByRole('combobox', {
@@ -550,7 +566,9 @@ test('company analytics overview supports chart tables and contract-kind details
   api,
 }, info) => {
   await page.goto(`/analytics?${period}`);
-  await expect(page.getByText('Полнота данных', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+  ).toBeVisible();
   await page
     .getByRole('button', { name: 'Показать таблицу', exact: true })
     .click();
