@@ -1378,6 +1378,7 @@ export interface components {
             dateTo: string;
         };
         CompanyStatisticsScopeDto: {
+            allTime?: boolean;
             period: components["schemas"]["StatisticsPeriodDto"];
             comparisonPeriod: components["schemas"]["StatisticsPeriodDto"] | null;
             /** @enum {string} */
@@ -2825,6 +2826,8 @@ export interface operations {
             query?: {
                 dateFrom?: string;
                 dateTo?: string;
+                /** @description All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted. */
+                allTime?: boolean;
                 comparison?: "previous" | "year" | "none";
                 /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
                 showroomIds?: string[];
@@ -2885,6 +2888,8 @@ export interface operations {
             query?: {
                 dateFrom?: string;
                 dateTo?: string;
+                /** @description All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted. */
+                allTime?: boolean;
                 comparison?: "previous" | "year" | "none";
                 /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
                 showroomIds?: string[];
@@ -2939,6 +2944,8 @@ export interface operations {
             query?: {
                 dateFrom?: string;
                 dateTo?: string;
+                /** @description All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted. */
+                allTime?: boolean;
                 comparison?: "previous" | "year" | "none";
                 /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
                 showroomIds?: string[];
@@ -2993,6 +3000,8 @@ export interface operations {
             query?: {
                 dateFrom?: string;
                 dateTo?: string;
+                /** @description All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted. */
+                allTime?: boolean;
                 comparison?: "previous" | "year" | "none";
                 /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
                 showroomIds?: string[];
@@ -3046,6 +3055,8 @@ export interface operations {
             query?: {
                 dateFrom?: string;
                 dateTo?: string;
+                /** @description All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted. */
+                allTime?: boolean;
                 comparison?: "previous" | "year" | "none";
                 /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
                 showroomIds?: string[];
@@ -3096,6 +3107,8 @@ export interface operations {
             query?: {
                 dateFrom?: string;
                 dateTo?: string;
+                /** @description All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted. */
+                allTime?: boolean;
                 comparison?: "previous" | "year" | "none";
                 /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
                 showroomIds?: string[];
@@ -3137,6 +3150,8 @@ export interface operations {
             query?: {
                 dateFrom?: string;
                 dateTo?: string;
+                /** @description All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted. */
+                allTime?: boolean;
                 comparison?: "previous" | "year" | "none";
                 /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
                 showroomIds?: string[];
@@ -3183,6 +3198,8 @@ export interface operations {
             query?: {
                 dateFrom?: string;
                 dateTo?: string;
+                /** @description All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted. */
+                allTime?: boolean;
                 comparison?: "previous" | "year" | "none";
                 /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
                 showroomIds?: string[];
@@ -3224,6 +3241,8 @@ export interface operations {
             query?: {
                 dateFrom?: string;
                 dateTo?: string;
+                /** @description All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted. */
+                allTime?: boolean;
                 comparison?: "previous" | "year" | "none";
                 /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
                 showroomIds?: string[];
@@ -3270,6 +3289,8 @@ export interface operations {
             query?: {
                 dateFrom?: string;
                 dateTo?: string;
+                /** @description All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted. */
+                allTime?: boolean;
                 comparison?: "previous" | "year" | "none";
                 /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
                 showroomIds?: string[];
@@ -3311,6 +3332,8 @@ export interface operations {
             query?: {
                 dateFrom?: string;
                 dateTo?: string;
+                /** @description All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted. */
+                allTime?: boolean;
                 comparison?: "previous" | "year" | "none";
                 /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
                 showroomIds?: string[];
@@ -3352,6 +3375,8 @@ export interface operations {
             query?: {
                 dateFrom?: string;
                 dateTo?: string;
+                /** @description All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted. */
+                allTime?: boolean;
                 comparison?: "previous" | "year" | "none";
                 /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
                 showroomIds?: string[];

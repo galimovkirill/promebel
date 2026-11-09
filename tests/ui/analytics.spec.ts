@@ -410,6 +410,120 @@ test('company analytics date presets show the selected draft and restore it afte
   }
 });
 
+test('company analytics all-time preset preserves drafts, tabs, details, exports and reset', async ({
+  page,
+  api,
+}, info) => {
+  await page.clock.setFixedTime(new Date('2026-11-05T09:00:00Z'));
+  api.analytics.scope.period = { dateFrom: '2024-01-01', dateTo: '2026-11-05' };
+  await page.goto('/analytics');
+  await expect(
+    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+  ).toBeVisible();
+  const openFilters = async () => {
+    if (info.project.name === 'mobile')
+      await page.getByRole('button', { name: /^Фильтры/ }).click();
+  };
+  await openFilters();
+  const allTime = page.getByRole('button', {
+    name: 'За все время',
+    exact: true,
+  });
+  const before = api.analyticsQueries.length;
+  await allTime.click();
+  await expect(allTime).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    page.getByRole('textbox', { name: 'Период аналитики', exact: true }),
+  ).toHaveValue('За все время');
+  await expect(
+    page.getByRole('combobox', { name: 'Сравнение', exact: true }),
+  ).toBeDisabled();
+  expect(api.analyticsQueries).toHaveLength(before);
+  await page.locator('form').screenshot({
+    path: info.outputPath('analytics-all-time-filter.png'),
+    animations: 'disabled',
+  });
+  await page.getByRole('button', { name: 'Применить', exact: true }).click();
+  await expect
+    .poll(() => api.analyticsQueries.at(-1))
+    .toBe('allTime=true&comparison=none');
+  await expect(page.locator('.analytics-scope')).toHaveText('Без сравнения');
+  await page
+    .locator('.analytics-trend')
+    .first()
+    .screenshot({
+      path: info.outputPath('analytics-all-time-chart.png'),
+      animations: 'disabled',
+    });
+  await page.reload();
+  await expect(
+    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+  ).toBeVisible();
+  await openFilters();
+  await expect(allTime).toHaveAttribute('aria-pressed', 'true');
+  if (info.project.name === 'mobile')
+    await page
+      .getByRole('button', { name: 'Закрыть фильтры', exact: true })
+      .click();
+  await page
+    .getByRole('button', { name: /^Сумма оформленных заказов/ })
+    .click();
+  await expect
+    .poll(() => api.analyticsDetailsQueries.at(-1))
+    .toContain('allTime=true');
+  const download = page.waitForEvent('download');
+  await page
+    .getByRole('button', { name: 'Экспорт списка заказов CSV' })
+    .click();
+  await download;
+  expect(api.analyticsCsvQueries.at(-1)).toContain(
+    'allTime=true&comparison=none',
+  );
+  await page
+    .getByRole('button', { name: 'Закрыть подробности', exact: true })
+    .click();
+  const firstBar = page.getByRole('button', { name: /^Заказы за/ }).first();
+  await firstBar.focus();
+  await expect(page.locator('.analytics-bar-focus:visible')).toContainText(
+    '01.01.2024',
+  );
+  await firstBar.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect
+    .poll(() => api.analyticsDetailsQueries.at(-1))
+    .toContain('dateFrom=2024-01-01&dateTo=2024-01-31&comparison=none');
+  expect(api.analyticsDetailsQueries.at(-1)).not.toContain('allTime');
+  await page
+    .getByRole('button', { name: 'Закрыть подробности', exact: true })
+    .click();
+  for (const [name, queries] of [
+    ['Салоны и сотрудники', api.analyticsTeamQueries],
+    ['Рассрочки', api.analyticsPaymentsQueries],
+    ['Клиенты и состав', api.analyticsCompositionQueries],
+  ] as const) {
+    await page.getByRole('link', { name, exact: true }).click();
+    await expect
+      .poll(() => queries.at(-1))
+      .toBe('allTime=true&comparison=none');
+  }
+  await expect(page.getByText(/Повторные — покупали до/)).toContainText(
+    '01.01.2024',
+  );
+  await openFilters();
+  await expect(allTime).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Этот месяц', exact: true }).click();
+  await expect(
+    page.getByRole('combobox', { name: 'Сравнение', exact: true }),
+  ).toBeEnabled();
+  await allTime.click();
+  await page.getByRole('button', { name: 'Сбросить', exact: true }).click();
+  await expect(page).not.toHaveURL(/allTime/);
+  await openFilters();
+  await expect(
+    page.getByRole('button', { name: 'Этот месяц', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('company analytics creator filter uses initials while searching full names', async ({
   page,
   api,

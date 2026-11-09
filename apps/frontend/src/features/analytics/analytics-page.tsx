@@ -96,6 +96,10 @@ export function AnalyticsPage() {
           ? teamResult
           : overviewResult;
   const data = result.data;
+  const resolvedFilters =
+    filters.allTime && data && !result.isPlaceholderData
+      ? { ...filters, ...data.scope.period }
+      : filters;
   const apply = (next: AnalyticsFilters) => {
     setDetail(null);
     const nextParams = analyticsSearchParams(next);
@@ -218,27 +222,27 @@ export function AnalyticsPage() {
             <AnalyticsComposition
               key={query}
               data={data as CompanyComposition}
-              filters={filters}
+              filters={resolvedFilters}
               openDetails={setDetail}
             />
           ) : view === 'payments' ? (
             <AnalyticsPayments
               key={query}
               data={data as CompanyPayments}
-              filters={filters}
+              filters={resolvedFilters}
               openDetails={setDetail}
             />
           ) : view === 'team' ? (
             <AnalyticsTeam
               key={query}
               data={data as CompanyTeam}
-              filters={filters}
+              filters={resolvedFilters}
               openDetails={setDetail}
             />
           ) : (
             <AnalyticsOverview
               paymentTrend={
-                <AnalyticsPaymentTrend key={query} filters={filters} />
+                <AnalyticsPaymentTrend key={query} filters={resolvedFilters} />
               }
               data={data as CompanyOverview}
               openDetails={setDetail}
@@ -250,7 +254,7 @@ export function AnalyticsPage() {
         <AnalyticsDetails
           key={`${query}:${JSON.stringify(detail)}`}
           selection={detail}
-          filters={filters}
+          filters={resolvedFilters}
           onClose={() => setDetail(null)}
         />
       )}

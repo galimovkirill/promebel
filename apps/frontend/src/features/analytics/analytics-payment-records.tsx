@@ -59,6 +59,7 @@ export function PaymentRecords({
   const mobile = Grid.useBreakpoint().md === false;
   const params = analyticsSearchParams({
     ...filters,
+    allTime: selection.dateFrom || selection.dateTo ? false : filters.allTime,
     dateFrom: selection.dateFrom ?? filters.dateFrom,
     dateTo: selection.dateTo ?? filters.dateTo,
   });

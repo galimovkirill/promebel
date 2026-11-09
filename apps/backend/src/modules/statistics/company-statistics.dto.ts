@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsIn,
   IsOptional,
   IsString,
@@ -17,6 +18,19 @@ const asArray = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? [value] : value;
 
 export class CompanyStatisticsQueryDto extends MyStatisticsQueryDto {
+  @ApiProperty({
+    type: Boolean,
+    required: false,
+    description:
+      'All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted.',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  allTime?: boolean;
+
   @ApiProperty({ enum: COMPARISON_MODES, required: false, default: 'previous' })
   @IsOptional()
   @IsIn(COMPARISON_MODES)
@@ -56,6 +70,7 @@ export class CompanyStatisticsQueryDto extends MyStatisticsQueryDto {
 }
 
 export class CompanyStatisticsScopeDto {
+  @ApiProperty({ type: Boolean, required: false }) allTime?: boolean;
   @ApiProperty({ type: StatisticsPeriodDto }) period!: StatisticsPeriodDto;
   @ApiProperty({ type: StatisticsPeriodDto, nullable: true })
   comparisonPeriod!: StatisticsPeriodDto | null;

@@ -57,6 +57,7 @@ export function AnalyticsDetails({
   const screens = Grid.useBreakpoint();
   const params = analyticsSearchParams({
     ...filters,
+    allTime: selection.dateFrom || selection.dateTo ? false : filters.allTime,
     dateFrom: selection.dateFrom ?? filters.dateFrom,
     dateTo: selection.dateTo ?? filters.dateTo,
     creatorIds: selection.creatorId

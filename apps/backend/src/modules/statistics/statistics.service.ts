@@ -115,6 +115,23 @@ function dateRange(input: MyStatisticsQueryDto) {
 export class StatisticsService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
+  private async resolveCompanyScope(
+    input: CompanyStatisticsQueryDto,
+    now = new Date(),
+  ) {
+    const scope = companyStatisticsScope(input, now);
+    if (!input.allTime) return scope;
+    const [row] = await this.prisma.$queryRaw<
+      { dateFrom: string }[]
+    >(Prisma.sql`
+      SELECT LEAST(${scope.period.dateTo}::date,
+        (SELECT min(order_date) FROM orders),
+        (SELECT min((received_at AT TIME ZONE 'Europe/Moscow')::date) FROM contract_payments)
+      )::text AS "dateFrom"
+    `);
+    return companyStatisticsScope(input, now, row.dateFrom);
+  }
+
   private validateCompanySelections(
     scope: ReturnType<typeof companyStatisticsScope>,
     row: Pick<OptionsRow, 'options'>,
@@ -180,7 +197,7 @@ export class StatisticsService {
 
   async companyComposition(input: CompanyStatisticsQueryDto) {
     const now = new Date(),
-      scope = companyStatisticsScope(input, now);
+      scope = await this.resolveCompanyScope(input, now);
     const [row] = await this.prisma.$queryRaw<CompositionRow[]>(
       companyCompositionQuery(scope),
     );
@@ -188,7 +205,7 @@ export class StatisticsService {
     return presentCompanyComposition(row, scope);
   }
   async companyBuyers(input: CompanyBuyersQueryDto) {
-    const scope = companyStatisticsScope(input);
+    const scope = await this.resolveCompanyScope(input);
     const [row] = await this.prisma.$queryRaw<
       {
         options: OptionsRow['options'];
@@ -210,7 +227,7 @@ export class StatisticsService {
 
   async companyPayments(input: CompanyStatisticsQueryDto) {
     const now = new Date();
-    const scope = companyStatisticsScope(input, now);
+    const scope = await this.resolveCompanyScope(input, now);
     const today = companyStatisticsScope({}, now).period.dateTo;
     const [row] = await this.prisma.$queryRaw<PaymentsRow[]>(
       companyPaymentsQuery(scope, today),
@@ -221,7 +238,7 @@ export class StatisticsService {
 
   async companyPaymentDetails(input: CompanyPaymentDetailsQueryDto) {
     const now = new Date();
-    const scope = companyStatisticsScope(input, now);
+    const scope = await this.resolveCompanyScope(input, now);
     const asOfDate = companyStatisticsScope({}, now).period.dateTo;
     const view = input.view ?? 'ledger';
     if (
@@ -264,7 +281,7 @@ export class StatisticsService {
 
   async companyTeam(input: CompanyStatisticsQueryDto) {
     const now = new Date();
-    const scope = companyStatisticsScope(input, now);
+    const scope = await this.resolveCompanyScope(input, now);
     const [row] = await this.prisma.$queryRaw<TeamRow[]>(
       companyTeamQuery(scope),
     );
@@ -274,7 +291,7 @@ export class StatisticsService {
 
   async companyOverview(input: CompanyStatisticsQueryDto) {
     const now = new Date();
-    const scope = companyStatisticsScope(input, now);
+    const scope = await this.resolveCompanyScope(input, now);
     const today = companyStatisticsScope({}, now).period.dateTo;
     const [row] = await this.prisma.$queryRaw<OverviewRow[]>(
       companyOverviewQuery(scope, today),
@@ -287,7 +304,7 @@ export class StatisticsService {
     input: CompanyDetailsQueryDto,
   ): Promise<CompanyDetailsDto> {
     const now = new Date();
-    const scope = companyStatisticsScope(input, now);
+    const scope = await this.resolveCompanyScope(input, now);
     const asOfDate = companyStatisticsScope({}, now).period.dateTo;
     const view = input.view ?? 'orders';
     if (

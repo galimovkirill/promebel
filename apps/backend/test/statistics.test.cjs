@@ -201,6 +201,8 @@ test('company analytics validates scopes and restricts aggregate reads to admini
     },
     $queryRaw: async (query) => {
       queries.push(query);
+      if (query.sql.includes('SELECT LEAST'))
+        return [{ dateFrom: '2020-01-01' }];
       return [
         {
           coverage,
@@ -278,6 +280,9 @@ test('company analytics validates scopes and restricts aggregate reads to admini
       'dateFrom=2026-10-01',
       'dateFrom=2026-10-01&dateTo=2026-09-01',
       'dateFrom=2025-01-01&dateTo=2026-01-02',
+      'allTime=invalid',
+      'allTime=true&comparison=year',
+      'allTime=true&dateFrom=2020-01-01&dateTo=2026-01-01',
       'comparison=other',
       'creatorIds=0',
       'creatorIds=-1',
@@ -302,6 +307,18 @@ test('company analytics validates scopes and restricts aggregate reads to admini
       .set('x-test-user', '1')
       .expect(200);
     assert.equal(noComparison.body.scope.comparisonPeriod, null);
+    const allTime = await request(server)
+      .get(`${base}?allTime=true`)
+      .set('x-test-user', '1')
+      .expect(200);
+    assert.equal(allTime.body.scope.allTime, true);
+    assert.equal(allTime.body.scope.period.dateFrom, '2020-01-01');
+    assert.equal(allTime.body.scope.comparison, 'none');
+    assert.equal(allTime.body.scope.comparisonPeriod, null);
+    assert.ok(allTime.body.daily.length > 366);
+    assert.ok(queries.at(-1).values.includes('2020-01-01'));
+    assert.match(queries.at(-2).sql, /min\(order_date\)/);
+    assert.match(queries.at(-2).sql, /Europe\/Moscow/);
   } finally {
     await app.close();
   }

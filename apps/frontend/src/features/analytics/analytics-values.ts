@@ -148,6 +148,11 @@ export function analyticsChartPoints(
       dateTo: rows.at(-1)!.date,
       label: new Intl.DateTimeFormat('ru-RU', {
         timeZone: 'UTC',
+        year:
+          data.scope.period.dateFrom.slice(0, 4) !==
+          data.scope.period.dateTo.slice(0, 4)
+            ? 'numeric'
+            : undefined,
         day: resolution === 'month' ? undefined : 'numeric',
         month: 'short',
       }).format(new Date(`${dateFrom}T00:00:00Z`)),

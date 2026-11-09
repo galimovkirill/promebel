@@ -747,6 +747,7 @@ export const test = base.extend<{ api: MockCrm }>({
                 });
               };
               const keys = [
+                'allTime',
                 'dateFrom',
                 'dateTo',
                 'comparison',
@@ -798,8 +799,13 @@ export const test = base.extend<{ api: MockCrm }>({
                 searchParams.set('pageSize', '10001');
               }
               const result = structuredClone(api.analytics);
-              const dateFrom = searchParams.get('dateFrom')!;
-              const dateTo = searchParams.get('dateTo')!;
+              const allTime = searchParams.get('allTime') === 'true';
+              const dateFrom = allTime
+                ? result.scope.period.dateFrom
+                : searchParams.get('dateFrom')!;
+              const dateTo = allTime
+                ? result.scope.period.dateTo
+                : searchParams.get('dateTo')!;
               const comparison = (searchParams.get('comparison') ??
                 'previous') as CompanyAnalyticsContext['scope']['comparison'];
               const from = Date.parse(`${dateFrom}T00:00:00Z`);
@@ -814,6 +820,7 @@ export const test = base.extend<{ api: MockCrm }>({
                 return d.toISOString().slice(0, 10);
               };
               result.scope = {
+                ...(allTime ? { allTime: true } : {}),
                 period: { dateFrom, dateTo },
                 comparison,
                 comparisonPeriod:

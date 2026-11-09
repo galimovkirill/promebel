@@ -185,13 +185,29 @@ returning to «Обзор» retains the applied company filters. Attribution is
 explicitly «По создателю заказа», includes administrators and uses today's role;
 it is not historical role, assigned responsibility or employee productivity.
 
+The «За все время» preset selects an explicit `allTime=true` mode from the
+first stored order date or Moscow payment date through today in Moscow, with
+comparison disabled. The boundary is global, so showroom/creator selections
+retain the same period. With no historical records, the period is today.
+Future-dated records are outside this period. The date control displays
+«За все время»; selecting another preset restores manual date selection.
+All analytics tabs, full-period details and CSV exports retain the mode;
+chart drilldowns use their selected interval instead. Each request resolves
+the boundary with a separate read before its existing aggregate query, so
+concurrent edits between those reads can change the available history.
+Ordinary explicit ranges remain limited to 366 days. The API accepts the
+optional boolean `allTime`; when true, date parameters and comparisons other
+than `none` are rejected. Omitted comparison resolves to `none`. Responses
+include `scope.allTime=true` and concrete resolved dates. Older requests and
+response shapes for ordinary ranges are preserved.
+
 Filters include a 1–366-day date range, comparison mode, multiple showrooms
 and multiple order creators. They apply together with «Применить» and are
 saved in the URL, including browser back/forward navigation. Presets change
 the draft; they do not fetch new data until applied. The matching preset is
 highlighted and exposes `aria-pressed`; a custom range matching no preset
 clears the highlight. Matching URL/restored dates also restore the highlight.
-If multiple presets have identical dates, the most recently clicked one wins
+The all-time preset is matched by its explicit mode. If multiple date presets have identical dates, the most recently clicked one wins
 while editing; otherwise the first match in displayed order is selected.
 «Сбросить» returns to the
 current Moscow month through today, all showrooms/creators and the preceding

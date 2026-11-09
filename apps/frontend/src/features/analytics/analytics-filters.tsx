@@ -1,4 +1,4 @@
-import { Button, DatePicker, Form, Select, Space } from 'antd';
+import { Button, DatePicker, Form, Input, Select, Space } from 'antd';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 import { useState } from 'react';
@@ -6,6 +6,7 @@ import type { CompanyAnalyticsContext } from '../../api/types';
 import { currentOrderDate } from '../orders/order-date';
 
 export type AnalyticsFilters = {
+  allTime?: boolean;
   dateFrom: string;
   dateTo: string;
   comparison: 'previous' | 'year' | 'none';
@@ -43,7 +44,7 @@ function validateAnalyticsFilters(filters: AnalyticsFilters) {
     !validDate(filters.dateTo) ||
     !Number.isInteger(days) ||
     days < 1 ||
-    days > 366
+    (!filters.allTime && days > 366)
   )
     return 'Выберите период от 1 до 366 дней. Начало не должно быть позже окончания.';
   if (!['previous', 'year', 'none'].includes(filters.comparison))
@@ -69,13 +70,27 @@ export function readAnalyticsFilters(
   params: URLSearchParams,
 ): AnalyticsFilters {
   const defaults = defaultAnalyticsFilters();
+  if (
+    params.has('allTime') &&
+    !['true', 'false'].includes(params.get('allTime')!)
+  )
+    throw new Error('Проверьте выбранный период.');
+  const allTime = params.get('allTime') === 'true';
+  if (
+    allTime &&
+    (params.has('dateFrom') ||
+      params.has('dateTo') ||
+      (params.has('comparison') && params.get('comparison') !== 'none'))
+  )
+    throw new Error('Для периода за всё время не задавайте даты и сравнение.');
   if (Boolean(params.get('dateFrom')) !== Boolean(params.get('dateTo')))
     throw new Error('Укажите обе даты периода или сбросьте фильтры.');
   const filters: AnalyticsFilters = {
+    ...(allTime ? { allTime: true } : {}),
     dateFrom: params.get('dateFrom') ?? defaults.dateFrom,
     dateTo: params.get('dateTo') ?? defaults.dateTo,
     comparison: (params.get('comparison') ??
-      'previous') as AnalyticsFilters['comparison'],
+      (allTime ? 'none' : 'previous')) as AnalyticsFilters['comparison'],
     showroomIds: [
       ...new Set(params.getAll('showroomIds').map((id) => id.toLowerCase())),
     ].sort(),
@@ -87,11 +102,15 @@ export function readAnalyticsFilters(
 }
 
 export function analyticsSearchParams(filters: AnalyticsFilters) {
-  const params = new URLSearchParams({
-    dateFrom: filters.dateFrom,
-    dateTo: filters.dateTo,
-    comparison: filters.comparison,
-  });
+  const params = new URLSearchParams(
+    filters.allTime
+      ? { allTime: 'true', comparison: 'none' }
+      : {
+          dateFrom: filters.dateFrom,
+          dateTo: filters.dateTo,
+          comparison: filters.comparison,
+        },
+  );
   for (const id of [...new Set(filters.showroomIds)].sort())
     params.append('showroomIds', id);
   for (const id of [...new Set(filters.creatorIds)].sort())
@@ -106,7 +125,7 @@ type FormValues = {
   creatorIds: string[];
 };
 
-type DatePreset = 'month' | 'previous' | 'quarter' | 'year';
+type DatePreset = 'month' | 'previous' | 'quarter' | 'year' | 'all';
 
 function shortCreatorName(name: string) {
   const [lastName, ...otherNames] = name.trim().split(/\s+/);
@@ -128,6 +147,7 @@ export function AnalyticsFilterForm({
   onReset: () => void;
 }) {
   const [form] = Form.useForm<FormValues>();
+  const [allTime, setAllTime] = useState(initial.allTime ?? false);
   const [preferredPreset, setPreferredPreset] = useState<DatePreset | null>(
     null,
   );
@@ -155,8 +175,11 @@ export function AnalyticsFilterForm({
     { kind: 'previous', label: 'Прошлый месяц' },
     { kind: 'quarter', label: 'Квартал' },
     { kind: 'year', label: 'Год' },
+    { kind: 'all', label: 'За все время' },
   ];
   const matchesPeriod = (kind: DatePreset) => {
+    if (kind === 'all') return allTime;
+    if (allTime) return false;
     const range = presetRange(kind);
     return (
       draftPeriod?.[0]?.isSame(range[0], 'day') &&
@@ -209,6 +232,7 @@ export function AnalyticsFilterForm({
       onFinish={(values) => {
         if (!values.period) return;
         const filters = {
+          ...(allTime ? { allTime: true } : {}),
           dateFrom: values.period[0].format('YYYY-MM-DD'),
           dateTo: values.period[1].format('YYYY-MM-DD'),
           comparison: values.comparison,
@@ -224,7 +248,17 @@ export function AnalyticsFilterForm({
       }}
     >
       <div className="analytics-filter-grid">
+        {allTime && (
+          <Form.Item label="Период">
+            <Input
+              aria-label="Период аналитики"
+              value="За все время"
+              readOnly
+            />
+          </Form.Item>
+        )}
         <Form.Item
+          hidden={allTime}
           name="period"
           label="Период"
           rules={[
@@ -235,12 +269,14 @@ export function AnalyticsFilterForm({
             classNames={{ popup: { root: 'analytics-date-popup' } }}
             format="DD.MM.YYYY"
             allowClear={false}
+            disabled={allTime}
             placeholder={['Начало периода', 'Окончание периода']}
             aria-label="Период аналитики"
           />
         </Form.Item>
         <Form.Item name="comparison" label="Сравнение">
           <Select
+            disabled={allTime}
             options={[
               { value: 'previous', label: 'Предыдущий равный период' },
               { value: 'year', label: 'Тот же период год назад' },
@@ -287,7 +323,15 @@ export function AnalyticsFilterForm({
               aria-pressed={activePreset === kind}
               onClick={() => {
                 setPreferredPreset(kind);
-                form.setFieldValue('period', presetRange(kind));
+                setAllTime(kind === 'all');
+                if (kind === 'all') {
+                  form.setFieldsValue({
+                    comparison: 'none',
+                    period: [dayjs(initial.dateFrom), dayjs(initial.dateTo)],
+                  });
+                } else {
+                  form.setFieldValue('period', presetRange(kind));
+                }
               }}
             >
               {label}
@@ -299,6 +343,7 @@ export function AnalyticsFilterForm({
             onClick={() => {
               const defaults = defaultAnalyticsFilters();
               setPreferredPreset('month');
+              setAllTime(false);
               form.resetFields();
               form.setFieldsValue({
                 period: [dayjs(defaults.dateFrom), dayjs(defaults.dateTo)],

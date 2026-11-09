@@ -2035,6 +2035,15 @@
             }
           },
           {
+            "name": "allTime",
+            "required": false,
+            "in": "query",
+            "description": "All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "comparison",
             "required": false,
             "in": "query",
@@ -2238,6 +2247,15 @@
             }
           },
           {
+            "name": "allTime",
+            "required": false,
+            "in": "query",
+            "description": "All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "comparison",
             "required": false,
             "in": "query",
@@ -2392,6 +2410,15 @@
             }
           },
           {
+            "name": "allTime",
+            "required": false,
+            "in": "query",
+            "description": "All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "comparison",
             "required": false,
             "in": "query",
@@ -2540,6 +2567,15 @@
             }
           },
           {
+            "name": "allTime",
+            "required": false,
+            "in": "query",
+            "description": "All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "comparison",
             "required": false,
             "in": "query",
@@ -2684,6 +2720,15 @@
             }
           },
           {
+            "name": "allTime",
+            "required": false,
+            "in": "query",
+            "description": "All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "comparison",
             "required": false,
             "in": "query",
@@ -2791,6 +2836,15 @@
             }
           },
           {
+            "name": "allTime",
+            "required": false,
+            "in": "query",
+            "description": "All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "comparison",
             "required": false,
             "in": "query",
@@ -2877,6 +2931,15 @@
             "schema": {
               "format": "date",
               "type": "string"
+            }
+          },
+          {
+            "name": "allTime",
+            "required": false,
+            "in": "query",
+            "description": "All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted.",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -3024,6 +3087,15 @@
             }
           },
           {
+            "name": "allTime",
+            "required": false,
+            "in": "query",
+            "description": "All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "comparison",
             "required": false,
             "in": "query",
@@ -3110,6 +3182,15 @@
             "schema": {
               "format": "date",
               "type": "string"
+            }
+          },
+          {
+            "name": "allTime",
+            "required": false,
+            "in": "query",
+            "description": "All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted.",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -3263,6 +3344,15 @@
             }
           },
           {
+            "name": "allTime",
+            "required": false,
+            "in": "query",
+            "description": "All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "comparison",
             "required": false,
             "in": "query",
@@ -3352,6 +3442,15 @@
             }
           },
           {
+            "name": "allTime",
+            "required": false,
+            "in": "query",
+            "description": "All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "comparison",
             "required": false,
             "in": "query",
@@ -3438,6 +3537,15 @@
             "schema": {
               "format": "date",
               "type": "string"
+            }
+          },
+          {
+            "name": "allTime",
+            "required": false,
+            "in": "query",
+            "description": "All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted.",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -5884,6 +5992,9 @@
       "CompanyStatisticsScopeDto": {
         "type": "object",
         "properties": {
+          "allTime": {
+            "type": "boolean"
+          },
           "period": {
             "$ref": "#/components/schemas/StatisticsPeriodDto"
           },
