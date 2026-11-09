@@ -293,18 +293,7 @@ export class MockCrm {
       mattress: '1160000.00',
       services: '1837500.00',
     },
-    exposure: {
-      asOfDate: '2026-11-05',
-      balanceAmount: '7320000.00',
-      balanceOrderCount: 27,
-      overdueAmount: '840000.00',
-      overdueOrderCount: 8,
-      upcomingAmount: '1920000.00',
-      upcomingOrderCount: 12,
-      withoutSchedule: 9,
-      installmentPlanCount: 13,
-      overpaidContractCount: 0,
-    },
+    overdueOrderCount: 8,
   };
   analytics: CompanyAnalyticsContext = {
     scope: {
@@ -1116,37 +1105,19 @@ export const test = base.extend<{ api: MockCrm }>({
                       amount: api.analyticsOverview.summary.receiptsAmount,
                     },
                   ] as typeof rows;
-                else if (['balance', 'overdue', 'upcoming'].includes(view)) {
-                  const total =
-                    view === 'balance' ? 27 : view === 'overdue' ? 8 : 12;
-                  const amount =
-                    view === 'balance'
-                      ? 7320000
-                      : view === 'overdue'
-                        ? 840000
-                        : 1920000;
+                else if (view === 'overdue') {
+                  const total = 8;
+                  const amount = 840000;
                   rows = rows.slice(0, total).map((row, i) => ({
                     ...row,
                     amount: (i === total - 1
                       ? amount - Math.floor(amount / total) * (total - 1)
                       : Math.floor(amount / total)
                     ).toFixed(2),
-                    date:
-                      view === 'overdue'
-                        ? '2026-11-01'
-                        : view === 'upcoming'
-                          ? '2026-11-12'
-                          : row.date,
+                    date: '2026-11-01',
                   }));
                 }
-                if (
-                  ![
-                    'balance',
-                    'overdue',
-                    'upcoming',
-                    'withoutSchedule',
-                  ].includes(view)
-                )
+                if (!['overdue', 'withoutSchedule'].includes(view))
                   rows = rows.filter(
                     (row) =>
                       view === 'payments' ||
@@ -1209,13 +1180,8 @@ export const test = base.extend<{ api: MockCrm }>({
                   json: {
                     scope: result.scope,
                     view,
-                    asOfDate: api.analyticsOverview.exposure.asOfDate,
-                    basis: [
-                      'balance',
-                      'overdue',
-                      'upcoming',
-                      'withoutSchedule',
-                    ].includes(view)
+                    asOfDate: '2026-11-05',
+                    basis: ['overdue', 'withoutSchedule'].includes(view)
                       ? 'current'
                       : view === 'payments'
                         ? 'paymentDate'

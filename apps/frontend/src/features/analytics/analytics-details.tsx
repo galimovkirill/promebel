@@ -94,10 +94,9 @@ export function AnalyticsDetails({
     itemRender: russianPaginationItemRender,
     showTotal: (total: number) => `Всего: ${analyticsCount(total)}`,
   };
-  const dateTitle = ['overdue', 'upcoming'].includes(selection.view)
-    ? 'Срок платежа'
-    : selection.view === 'balance'
-      ? 'Дата договора'
+  const dateTitle =
+    selection.view === 'overdue'
+      ? 'Срок платежа'
       : selection.view === 'payments'
         ? 'Дата платежа'
         : 'Дата заказа';
@@ -202,12 +201,7 @@ export function AnalyticsDetails({
                   },
                   { title: 'Создатель', dataIndex: 'creatorName' },
                   {
-                    title:
-                      selection.view === 'balance' ||
-                      selection.view === 'overdue' ||
-                      selection.view === 'upcoming'
-                        ? 'Остаток'
-                        : 'Сумма',
+                    title: selection.view === 'overdue' ? 'Остаток' : 'Сумма',
                     dataIndex: 'amount',
                     align: 'right' as const,
                     render: analyticsMoney,

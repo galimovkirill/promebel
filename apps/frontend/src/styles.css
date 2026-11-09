@@ -1650,7 +1650,6 @@ a {
   border-color: #adc3af;
 }
 .analytics-kpi:focus-visible,
-.analytics-exposure-row:focus-visible,
 .analytics-mix-legend button:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 4px;
@@ -1724,6 +1723,7 @@ a {
   margin-bottom: 22px;
   align-items: stretch;
 }
+.analytics-overview-grid > .analytics-mix,
 .analytics-overview-grid > .analytics-trend,
 .analytics-overview-grid > .analytics-cash-chart {
   grid-column: 1 / -1;
@@ -1804,66 +1804,6 @@ a {
 .analytics-previous-mark {
   width: 18px;
   border-top: 2px dashed #889c80;
-}
-.analytics-today {
-  display: inline-block;
-  padding: 5px 9px;
-  font-size: 11px;
-  color: #69796b;
-  background: #f0f3ec;
-  border-radius: 6px;
-}
-.analytics-exposure-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  padding: 16px 0;
-  font: inherit;
-  color: #52675a;
-  text-align: left;
-  border: 0;
-  border-bottom: 1px solid #e7ece3;
-  background: transparent;
-  cursor: pointer;
-}
-.analytics-exposure-row > span {
-  font-size: 12px;
-}
-.analytics-exposure-row small {
-  display: block;
-  margin-top: 5px;
-  color: #7a877d;
-  font-size: 11px;
-}
-.analytics-exposure-row strong {
-  color: var(--color-primary);
-  font-size: clamp(18px, 1.7vw, 25px);
-  font-variant-numeric: tabular-nums;
-}
-.analytics-overdue.has-overdue {
-  margin: 12px 0;
-  padding: 14px;
-  border: none;
-  border-radius: 9px;
-  background: #fcf0e9;
-}
-.analytics-overdue.has-overdue strong,
-.analytics-overdue.has-overdue > span {
-  color: #a6553b;
-}
-.analytics-exposure-warning {
-  margin: 12px 0 0;
-  color: #856136;
-  font-size: 11px;
-  line-height: 1.65;
-}
-.analytics-exposure-warning .ant-btn {
-  height: auto;
-  padding: 0 4px;
-  font-size: 11px;
 }
 .analytics-mix.ant-card {
   display: flex;
@@ -2034,9 +1974,6 @@ a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-  }
-  .analytics-exposure-row strong {
-    font-size: 22px;
   }
   .analytics-action-strip {
     padding: 16px;

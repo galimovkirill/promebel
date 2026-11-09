@@ -36,18 +36,6 @@ export class CompanyMixDto {
   @ApiProperty() mattress!: string;
   @ApiProperty() services!: string;
 }
-export class CompanyExposureDto {
-  @ApiProperty({ format: 'date' }) asOfDate!: string;
-  @ApiProperty() balanceAmount!: string;
-  @ApiProperty() balanceOrderCount!: number;
-  @ApiProperty() overdueAmount!: string;
-  @ApiProperty() overdueOrderCount!: number;
-  @ApiProperty() upcomingAmount!: string;
-  @ApiProperty() upcomingOrderCount!: number;
-  @ApiProperty() withoutSchedule!: number;
-  @ApiProperty() installmentPlanCount!: number;
-  @ApiProperty() overpaidContractCount!: number;
-}
 export class CompanyOverviewDto extends CompanyAnalyticsContextDto {
   @ApiProperty({ type: CompanySummaryDto }) summary!: CompanySummaryDto;
   @ApiProperty({ type: CompanySummaryDto, nullable: true })
@@ -55,15 +43,13 @@ export class CompanyOverviewDto extends CompanyAnalyticsContextDto {
   @ApiProperty({ type: [CompanyDailyDto] }) daily!: CompanyDailyDto[];
   @ApiProperty({ type: [CompanyDailyDto] }) comparisonDaily!: CompanyDailyDto[];
   @ApiProperty({ type: CompanyMixDto }) mix!: CompanyMixDto;
-  @ApiProperty({ type: CompanyExposureDto }) exposure!: CompanyExposureDto;
+  @ApiProperty() overdueOrderCount!: number;
 }
 
 export const DETAIL_VIEWS = [
   'orders',
   'payments',
-  'balance',
   'overdue',
-  'upcoming',
   'withoutShowroom',
   'withoutCustomer',
   'withoutSchedule',

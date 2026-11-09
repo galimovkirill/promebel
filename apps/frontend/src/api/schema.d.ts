@@ -1607,19 +1607,6 @@ export interface components {
             mattress: string;
             services: string;
         };
-        CompanyExposureDto: {
-            /** Format: date */
-            asOfDate: string;
-            balanceAmount: string;
-            balanceOrderCount: number;
-            overdueAmount: string;
-            overdueOrderCount: number;
-            upcomingAmount: string;
-            upcomingOrderCount: number;
-            withoutSchedule: number;
-            installmentPlanCount: number;
-            overpaidContractCount: number;
-        };
         CompanyOverviewDto: {
             scope: components["schemas"]["CompanyStatisticsScopeDto"];
             options: components["schemas"]["AnalyticsFilterOptionsDto"];
@@ -1628,7 +1615,7 @@ export interface components {
             daily: components["schemas"]["CompanyDailyDto"][];
             comparisonDaily: components["schemas"]["CompanyDailyDto"][];
             mix: components["schemas"]["CompanyMixDto"];
-            exposure: components["schemas"]["CompanyExposureDto"];
+            overdueOrderCount: number;
         };
         CompanyDetailRowDto: {
             id: string;
@@ -1643,7 +1630,7 @@ export interface components {
         CompanyDetailsDto: {
             scope: components["schemas"]["CompanyStatisticsScopeDto"];
             /** @enum {string} */
-            view: "orders" | "payments" | "balance" | "overdue" | "upcoming" | "withoutShowroom" | "withoutCustomer" | "withoutSchedule";
+            view: "orders" | "payments" | "overdue" | "withoutShowroom" | "withoutCustomer" | "withoutSchedule";
             /** Format: date */
             asOfDate: string;
             /** @enum {string} */
@@ -2833,7 +2820,7 @@ export interface operations {
                 showroomIds?: string[];
                 /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
                 creatorIds?: string[];
-                view?: "orders" | "payments" | "balance" | "overdue" | "upcoming" | "withoutShowroom" | "withoutCustomer" | "withoutSchedule";
+                view?: "orders" | "payments" | "overdue" | "withoutShowroom" | "withoutCustomer" | "withoutSchedule";
                 /** @description Only supported for the orders view; amounts include this kind only. */
                 kind?: "furniture" | "mattress" | "services";
                 /** @description Furniture order details only; cabinetFurniture includes legacy orders without a product type. */
@@ -3382,7 +3369,7 @@ export interface operations {
                 showroomIds?: string[];
                 /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
                 creatorIds?: string[];
-                view?: "orders" | "payments" | "balance" | "overdue" | "upcoming" | "withoutShowroom" | "withoutCustomer" | "withoutSchedule";
+                view?: "orders" | "payments" | "overdue" | "withoutShowroom" | "withoutCustomer" | "withoutSchedule";
                 /** @description Only supported for the orders view; amounts include this kind only. */
                 kind?: "furniture" | "mattress" | "services";
                 /** @description Furniture order details only; cabinetFurniture includes legacy orders without a product type. */

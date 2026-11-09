@@ -14,12 +14,6 @@ export function companyFacts(scope: CompanyStatisticsScopeDto) {
       FROM orders o ${companyOrderWhere(scope)}
     ), scoped_contracts AS (
       SELECT c.* FROM contracts c JOIN scoped_orders o ON o.id = c.order_id
-    ), contract_paid AS (
-      SELECT p.contract_id, sum(p.amount) AS paid
-      FROM contract_payments p JOIN scoped_contracts c ON c.id = p.contract_id GROUP BY p.contract_id
-    ), contract_balances AS (
-      SELECT c.*, c.total_amount - COALESCE(p.paid, 0) AS balance
-      FROM scoped_contracts c LEFT JOIN contract_paid p ON p.contract_id = c.id
     ), schedule_paid AS (
       SELECT a.schedule_item_id, sum(a.amount) AS paid
       FROM installment_payment_allocations a JOIN contract_payments p ON p.id = a.payment_id
@@ -57,21 +51,6 @@ function daily(period: Prisma.Sql) {
     FROM (SELECT order_date::text AS date, count(*)::int AS count, sum(amount)::text AS amount FROM order_values WHERE ${period} GROUP BY order_date) d), '[]'::jsonb)`;
 }
 
-export function companyExposure(today: string) {
-  return Prisma.sql`jsonb_build_object(
-        'asOfDate', ${today}::text,
-        'balanceAmount', (SELECT COALESCE(sum(balance), 0)::text FROM contract_balances WHERE balance > 0),
-        'balanceOrderCount', (SELECT count(DISTINCT order_id)::int FROM contract_balances WHERE balance > 0),
-        'overpaidContractCount', (SELECT count(*)::int FROM contract_balances WHERE balance < 0),
-        'overdueAmount', (SELECT COALESCE(sum(balance), 0)::text FROM schedule_balances WHERE due_date < ${today}::date),
-        'overdueOrderCount', (SELECT count(DISTINCT order_id)::int FROM schedule_balances WHERE due_date < ${today}::date AND balance > 0),
-        'upcomingAmount', (SELECT COALESCE(sum(balance), 0)::text FROM schedule_balances WHERE due_date >= ${today}::date AND due_date < ${today}::date + 30),
-        'upcomingOrderCount', (SELECT count(DISTINCT order_id)::int FROM schedule_balances WHERE due_date >= ${today}::date AND due_date < ${today}::date + 30 AND balance > 0),
-        'installmentPlanCount', (SELECT count(*)::int FROM installment_plans p JOIN scoped_contracts c ON c.id = p.contract_id),
-        'withoutSchedule', (SELECT count(*)::int FROM installment_plans p JOIN scoped_contracts c ON c.id = p.contract_id WHERE NOT EXISTS (SELECT 1 FROM installment_schedule_items s WHERE s.contract_id = p.contract_id))
-      )`;
-}
-
 export function companyOverviewQuery(
   scope: CompanyStatisticsScopeDto,
   today: string,
@@ -98,7 +77,7 @@ export function companyOverviewQuery(
       ${scope.comparisonPeriod ? summary(previous, paymentPeriod(scope.comparisonPeriod.dateFrom, scope.comparisonPeriod.dateTo)) : Prisma.sql`NULL::jsonb`} AS "comparisonSummary",
       ${daily(current)} AS daily, ${daily(previous)} AS "comparisonDaily",
       (SELECT jsonb_build_object('furniture', COALESCE(sum(furniture), 0)::text, 'cabinetFurniture', COALESCE(sum(cabinet_furniture), 0)::text, 'bed', COALESCE(sum(bed), 0)::text, 'mattress', COALESCE(sum(mattress), 0)::text, 'services', COALESCE(sum(services), 0)::text) FROM order_values WHERE ${current}) AS mix,
-      ${companyExposure(today)} AS exposure
+      (SELECT count(DISTINCT order_id)::int FROM schedule_balances WHERE due_date < ${today}::date AND balance > 0) AS "overdueOrderCount"
     FROM foundation
   `;
 }
@@ -113,14 +92,8 @@ export function companyDetailsQuery(
   if (view === 'payments') {
     facts = Prisma.sql`SELECT p.id::text, c.order_id, c.number, (p.received_at AT TIME ZONE 'Europe/Moscow')::date AS date, p.amount AS amount
       FROM contract_payments p JOIN scoped_contracts c ON c.id = p.contract_id WHERE ${paymentPeriod(scope.period.dateFrom, scope.period.dateTo)}`;
-  } else if (view === 'balance') {
-    facts = Prisma.sql`SELECT c.id::text, c.order_id, c.number, c.contract_date AS date, c.balance AS amount FROM contract_balances c WHERE c.balance > 0`;
-  } else if (view === 'overdue' || view === 'upcoming') {
-    const due =
-      view === 'overdue'
-        ? Prisma.sql`s.due_date < ${today}::date`
-        : Prisma.sql`s.due_date >= ${today}::date AND s.due_date < ${today}::date + 30`;
-    facts = Prisma.sql`SELECT s.id::text, c.order_id, c.number, s.due_date AS date, s.balance AS amount FROM schedule_balances s JOIN scoped_contracts c ON c.id = s.contract_id WHERE s.balance > 0 AND ${due}`;
+  } else if (view === 'overdue') {
+    facts = Prisma.sql`SELECT s.id::text, c.order_id, c.number, s.due_date AS date, s.balance AS amount FROM schedule_balances s JOIN scoped_contracts c ON c.id = s.contract_id WHERE s.balance > 0 AND s.due_date < ${today}::date`;
   } else {
     const extra =
       view === 'withoutShowroom'

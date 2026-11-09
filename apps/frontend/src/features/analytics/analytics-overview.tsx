@@ -26,7 +26,6 @@ import {
   share,
 } from './analytics-values';
 import type { AnalyticsChartPoint } from './analytics-values';
-import { formatOrderDate } from '../orders/order-date';
 
 const mixKinds = [
   { kind: 'cabinetFurniture', label: 'Корпусная мебель', color: '#326b5b' },
@@ -392,97 +391,6 @@ function Summary({
   );
 }
 
-function Exposure({
-  data,
-  openDetails,
-}: {
-  data: CompanyOverview;
-  openDetails: OpenDetails;
-}) {
-  const e = data.exposure;
-  return (
-    <Card
-      className="analytics-exposure"
-      title={
-        <Typography.Title level={2}>Оплаты под контролем</Typography.Title>
-      }
-      extra={<span className="analytics-today">На сегодня</span>}
-    >
-      <Typography.Paragraph type="secondary">
-        {formatOrderDate(e.asOfDate)} · по всем датам заказов, с учётом салонов
-        и создателей.
-      </Typography.Paragraph>
-      <button
-        className="analytics-exposure-row"
-        onClick={() =>
-          openDetails({
-            title: 'Остаток к оплате · на сегодня',
-            view: 'balance',
-          })
-        }
-      >
-        <span>
-          Остаток к оплате
-          <small>{analyticsCount(e.balanceOrderCount)} заказов</small>
-        </span>
-        <strong>{analyticsMoney(e.balanceAmount)}</strong>
-      </button>
-      <button
-        className={`analytics-exposure-row analytics-overdue${e.overdueOrderCount ? ' has-overdue' : ''}`}
-        onClick={() =>
-          openDetails({
-            title: 'Просрочка по рассрочкам · на сегодня',
-            view: 'overdue',
-          })
-        }
-      >
-        <span>
-          Просрочка по рассрочкам
-          <small>{analyticsCount(e.overdueOrderCount)} заказов</small>
-        </span>
-        <strong>{analyticsMoney(e.overdueAmount)}</strong>
-      </button>
-      <button
-        className="analytics-exposure-row"
-        onClick={() =>
-          openDetails({ title: 'По графику на 30 дней', view: 'upcoming' })
-        }
-      >
-        <span>
-          По графику на 30 дней
-          <small>
-            {analyticsCount(e.upcomingOrderCount)} заказов · остаток по графикам
-          </small>
-        </span>
-        <strong>{analyticsMoney(e.upcomingAmount)}</strong>
-      </button>
-      {e.withoutSchedule > 0 && (
-        <div className="analytics-exposure-warning">
-          В расчёте по датам не учтены {e.withoutSchedule} из{' '}
-          {e.installmentPlanCount} рассрочек без графика.
-          <Button
-            type="link"
-            onClick={() =>
-              openDetails({
-                title: 'Рассрочки без графика · все даты заказов',
-                view: 'withoutSchedule',
-              })
-            }
-          >
-            Посмотреть заказы
-          </Button>
-        </div>
-      )}
-      {e.overpaidContractCount > 0 && (
-        <p className="analytics-exposure-warning">
-          Договоров с переплатой: {e.overpaidContractCount}. Они не уменьшают
-          остатки по другим договорам.
-        </p>
-      )}
-    </Card>
-  );
-}
-
 function Mix({
   data,
   openDetails,
@@ -603,7 +511,6 @@ export function AnalyticsOverview({
       <Summary data={data} openDetails={openDetails} />
       <div className="analytics-overview-grid">
         <Mix data={data} openDetails={openDetails} />
-        <Exposure data={data} openDetails={openDetails} />
         <AnalyticsTrend data={data} openDetails={openDetails} />
         {paymentTrend}
       </div>
@@ -617,7 +524,7 @@ export function AnalyticsOverview({
             })
           }
         >
-          Просроченные рассрочки · {data.exposure.overdueOrderCount}
+          Просроченные рассрочки · {data.overdueOrderCount}
         </Button>
       </div>
     </>

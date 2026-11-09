@@ -218,11 +218,7 @@ test('company analytics validates scopes and restricts aggregate reads to admini
             mattress: '0',
             services: '0',
           },
-          exposure: {
-            balanceAmount: '0',
-            overdueAmount: '0',
-            upcomingAmount: '0',
-          },
+          overdueOrderCount: 0,
         },
       ];
     },
@@ -376,18 +372,7 @@ test('company overview keeps exact aggregate money, independent cash dates and p
       mattress: '0',
       services: '10.10',
     },
-    exposure: {
-      asOfDate: '2026-11-05',
-      balanceAmount: '10.10',
-      balanceOrderCount: 2,
-      overdueAmount: '2.05',
-      overdueOrderCount: 1,
-      upcomingAmount: '3.1',
-      upcomingOrderCount: 1,
-      withoutSchedule: 1,
-      installmentPlanCount: 2,
-      overpaidContractCount: 1,
-    },
+    overdueOrderCount: 1,
   };
   const queries = [];
   let selectionValid = true;
@@ -482,7 +467,10 @@ test('company overview keeps exact aggregate money, independent cash dates and p
       { date: '2026-10-02', orderCount: 0, salesAmount: '0.00' },
       { date: '2026-10-03', orderCount: 0, salesAmount: '0.00' },
     ]);
-    assert.equal(result.body.exposure.upcomingAmount, '3.10');
+    assert.equal('exposure' in result.body, false);
+    assert.equal(result.body.overdueOrderCount, 1);
+    assert.ok(!queries[0].sql.includes('contract_balances'));
+    assert.ok(!queries[0].sql.includes('upcomingAmount'));
     assert.equal(result.body.mix.cabinetFurniture, '9007199254740982.14');
     assert.equal(result.body.mix.bed, '1.01');
     assert.equal('showrooms' in result.body, false);
@@ -500,7 +488,7 @@ test('company overview keeps exact aggregate money, independent cash dates and p
     assert.equal(details.body.page, 2);
     assert.equal(details.body.total, 51);
     assert.equal('selectionValid' in details.body, false);
-    for (const view of ['balance', 'overdue', 'upcoming', 'withoutSchedule']) {
+    for (const view of ['overdue', 'withoutSchedule']) {
       const response = await request(server)
         .get(`${base}/details?view=${view}`)
         .set('x-test-user', '1')
@@ -509,6 +497,8 @@ test('company overview keeps exact aggregate money, independent cash dates and p
     }
     const beforeInvalid = queries.length;
     for (const params of [
+      'view=balance',
+      'view=upcoming',
       'view=unknown',
       'view=payments&kind=furniture',
       'view=orders&kind=services&serviceKind=lifting',

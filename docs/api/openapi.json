@@ -2091,9 +2091,7 @@
               "enum": [
                 "orders",
                 "payments",
-                "balance",
                 "overdue",
-                "upcoming",
                 "withoutShowroom",
                 "withoutCustomer",
                 "withoutSchedule"
@@ -3596,9 +3594,7 @@
               "enum": [
                 "orders",
                 "payments",
-                "balance",
                 "overdue",
-                "upcoming",
                 "withoutShowroom",
                 "withoutCustomer",
                 "withoutSchedule"
@@ -6965,54 +6961,6 @@
           "services"
         ]
       },
-      "CompanyExposureDto": {
-        "type": "object",
-        "properties": {
-          "asOfDate": {
-            "type": "string",
-            "format": "date"
-          },
-          "balanceAmount": {
-            "type": "string"
-          },
-          "balanceOrderCount": {
-            "type": "number"
-          },
-          "overdueAmount": {
-            "type": "string"
-          },
-          "overdueOrderCount": {
-            "type": "number"
-          },
-          "upcomingAmount": {
-            "type": "string"
-          },
-          "upcomingOrderCount": {
-            "type": "number"
-          },
-          "withoutSchedule": {
-            "type": "number"
-          },
-          "installmentPlanCount": {
-            "type": "number"
-          },
-          "overpaidContractCount": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "asOfDate",
-          "balanceAmount",
-          "balanceOrderCount",
-          "overdueAmount",
-          "overdueOrderCount",
-          "upcomingAmount",
-          "upcomingOrderCount",
-          "withoutSchedule",
-          "installmentPlanCount",
-          "overpaidContractCount"
-        ]
-      },
       "CompanyOverviewDto": {
         "type": "object",
         "properties": {
@@ -7049,8 +6997,8 @@
           "mix": {
             "$ref": "#/components/schemas/CompanyMixDto"
           },
-          "exposure": {
-            "$ref": "#/components/schemas/CompanyExposureDto"
+          "overdueOrderCount": {
+            "type": "number"
           }
         },
         "required": [
@@ -7061,7 +7009,7 @@
           "daily",
           "comparisonDaily",
           "mix",
-          "exposure"
+          "overdueOrderCount"
         ]
       },
       "CompanyDetailRowDto": {
@@ -7112,9 +7060,7 @@
             "enum": [
               "orders",
               "payments",
-              "balance",
               "overdue",
-              "upcoming",
               "withoutShowroom",
               "withoutCustomer",
               "withoutSchedule"

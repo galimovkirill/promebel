@@ -1,15 +1,36 @@
 import { Prisma } from '../../generated/prisma/client';
 import type { CompanyStatisticsScopeDto } from './company-statistics.dto';
 import { companyOptionsQuery } from './company-statistics.query';
-import {
-  companyExposure,
-  companyFacts,
-  paymentPeriod,
-} from './company-overview.query';
+import { companyFacts, paymentPeriod } from './company-overview.query';
 import type {
   AgingBucket,
   CompanyPaymentDetailsQueryDto,
 } from './company-payments.dto';
+
+function companyPaymentFacts(scope: CompanyStatisticsScopeDto) {
+  return Prisma.sql`${companyFacts(scope)}, contract_paid AS (
+    SELECT p.contract_id, sum(p.amount) AS paid
+    FROM contract_payments p JOIN scoped_contracts c ON c.id = p.contract_id GROUP BY p.contract_id
+  ), contract_balances AS (
+    SELECT c.*, c.total_amount - COALESCE(p.paid, 0) AS balance
+    FROM scoped_contracts c LEFT JOIN contract_paid p ON p.contract_id = c.id
+  )`;
+}
+
+function companyPaymentExposure(today: string) {
+  return Prisma.sql`jsonb_build_object(
+        'asOfDate', ${today}::text,
+        'balanceAmount', (SELECT COALESCE(sum(balance), 0)::text FROM contract_balances WHERE balance > 0),
+        'balanceOrderCount', (SELECT count(DISTINCT order_id)::int FROM contract_balances WHERE balance > 0),
+        'overpaidContractCount', (SELECT count(*)::int FROM contract_balances WHERE balance < 0),
+        'overdueAmount', (SELECT COALESCE(sum(balance), 0)::text FROM schedule_balances WHERE due_date < ${today}::date),
+        'overdueOrderCount', (SELECT count(DISTINCT order_id)::int FROM schedule_balances WHERE due_date < ${today}::date AND balance > 0),
+        'upcomingAmount', (SELECT COALESCE(sum(balance), 0)::text FROM schedule_balances WHERE due_date >= ${today}::date AND due_date < ${today}::date + 30),
+        'upcomingOrderCount', (SELECT count(DISTINCT order_id)::int FROM schedule_balances WHERE due_date >= ${today}::date AND due_date < ${today}::date + 30 AND balance > 0),
+        'installmentPlanCount', (SELECT count(*)::int FROM installment_plans p JOIN scoped_contracts c ON c.id = p.contract_id),
+        'withoutSchedule', (SELECT count(*)::int FROM installment_plans p JOIN scoped_contracts c ON c.id = p.contract_id WHERE NOT EXISTS (SELECT 1 FROM installment_schedule_items s WHERE s.contract_id = p.contract_id))
+      )`;
+}
 
 export function agingCondition(today: string, bucket: AgingBucket) {
   const [min, max] = {
@@ -43,14 +64,14 @@ export function companyPaymentsQuery(
       COALESCE(sum(p.amount),0)::text AS receipts
       FROM scoped_payments p WHERE ${where} GROUP BY (p.received_at AT TIME ZONE 'Europe/Moscow')::date) d),'[]'::jsonb)`;
   return Prisma.sql`
-    WITH foundation AS (${companyOptionsQuery()}), ${companyFacts(scope)},
+    WITH foundation AS (${companyOptionsQuery()}), ${companyPaymentFacts(scope)},
     scoped_payments AS (SELECT p.* FROM contract_payments p JOIN scoped_contracts c ON c.id=p.contract_id),
     aging_groups(bucket,first_day,last_day) AS (VALUES ('1-7',1,7),('8-30',8,30),('31-60',31,60),('61+',61,NULL::int))
     SELECT foundation.*,
       ${summary(current)} AS summary,
       ${scope.comparisonPeriod ? summary(previous) : Prisma.sql`NULL::jsonb`} AS "comparisonSummary",
       ${daily(current)} AS daily, ${daily(previous)} AS "comparisonDaily",
-      (${companyExposure(today)} || jsonb_build_object(
+      (${companyPaymentExposure(today)} || jsonb_build_object(
         'dueTodayAmount',(SELECT COALESCE(sum(balance),0)::text FROM schedule_balances WHERE due_date=${today}::date),
         'dueTodayOrderCount',(SELECT count(DISTINCT order_id)::int FROM schedule_balances WHERE due_date=${today}::date AND balance>0)
       )) AS exposure,
@@ -108,7 +129,7 @@ export function companyPaymentDetailsQuery(
     view === 'ledger'
       ? Prisma.sql`date DESC,id DESC`
       : Prisma.sql`date ASC,id ASC`;
-  return Prisma.sql`WITH ${companyFacts(scope)},facts AS (${facts})
+  return Prisma.sql`WITH ${companyPaymentFacts(scope)},facts AS (${facts})
     SELECT (${validShowrooms} AND ${validCreators}) AS "selectionValid",(SELECT count(*)::int FROM facts) AS total,
       (SELECT COALESCE(sum(amount),0)::text FROM facts) AS "totalAmount",
       COALESCE((SELECT jsonb_agg(to_jsonb(r) ORDER BY ${order}) FROM (

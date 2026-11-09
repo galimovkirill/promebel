@@ -10,8 +10,16 @@ restriction independently.
 ## Available interface
 
 The «Обзор» tab contains four KPI cards, order and payment dynamics,
-current payment exposure, showroom rankings and the furniture/mattress/services
-value mix. In «Обзор», furniture is split by the order's `productType` into
+the furniture/mattress/services value mix and an overdue-installment action.
+The «Оплаты под контролем» card and its overview-only detail modes
+`balance`/`upcoming` have been removed. Those modes now return 400 on
+`details` and `details.csv`; the separate payment-detail endpoints retain them.
+The overview no longer calculates or returns `exposure`; it returns only
+`overdueOrderCount` for «Требует внимания». Contract balance and full exposure
+calculations belong to the payments query/DTO and remain available in
+«Рассрочки». Deploy the updated frontend with this deliberately narrowed API
+contract. Schema, stored records and demo-reset data/deletion order are unchanged.
+In «Обзор», furniture is split by the order's `productType` into
 «Корпусная мебель» and «Кровати». Legacy NULL types count as cabinet furniture
 for analytics only; stored orders remain unchanged. Mattress and services totals
 remain separate. Each category opens its matching contract amounts and CSV
@@ -139,7 +147,8 @@ The current section deliberately uses all order dates and today's Moscow date:
   30 days, which span today through today + 29 days. The upcoming chart and
   table open the remaining items for the selected due date.
 - Partial/advance allocations reduce only their allocated schedule items. The query
-  reuses the overview's current contract/schedule facts and exposure definitions.
+  uses shared scoped order/contract/schedule facts and payment-specific
+  balance/exposure calculations.
 - Missing schedules are disclosed and excluded from date-based calculations.
   The warning opens the existing all-date list of affected orders. Overpaid
   contracts are disclosed separately and never offset another contract's debt.

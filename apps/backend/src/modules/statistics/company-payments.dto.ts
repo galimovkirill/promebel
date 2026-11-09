@@ -14,7 +14,6 @@ import {
   CompanyStatisticsQueryDto,
   CompanyStatisticsScopeDto,
 } from './company-statistics.dto';
-import { CompanyExposureDto } from './company-overview.dto';
 
 export const AGING_BUCKETS = ['1-7', '8-30', '31-60', '61+'] as const;
 export type AgingBucket = (typeof AGING_BUCKETS)[number];
@@ -34,7 +33,18 @@ export class CompanyCashSummaryDto {
 export class CompanyCashDayDto extends CompanyCashSummaryDto {
   @ApiProperty({ format: 'date' }) date!: string;
 }
-export class CompanyPaymentExposureDto extends CompanyExposureDto {
+export class CompanyPaymentExposureDto {
+  @ApiProperty({ format: 'date' }) asOfDate!: string;
+  @ApiProperty() balanceAmount!: string;
+  @ApiProperty() balanceOrderCount!: number;
+  @ApiProperty() overdueAmount!: string;
+  @ApiProperty() overdueOrderCount!: number;
+  @ApiProperty() upcomingAmount!: string;
+  @ApiProperty() upcomingOrderCount!: number;
+  @ApiProperty() withoutSchedule!: number;
+  @ApiProperty() installmentPlanCount!: number;
+  @ApiProperty() overpaidContractCount!: number;
+
   @ApiProperty() dueTodayAmount!: string;
   @ApiProperty() dueTodayOrderCount!: number;
 }

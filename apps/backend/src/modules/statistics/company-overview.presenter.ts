@@ -2,7 +2,6 @@ import { Prisma } from '../../generated/prisma/client';
 import type { OptionsRow } from './company-statistics.query';
 import type {
   CompanyDailyDto,
-  CompanyExposureDto,
   CompanyMixDto,
   CompanySummaryDto,
 } from './company-overview.dto';
@@ -20,7 +19,7 @@ export type OverviewRow = OptionsRow & {
   daily: CompanyDailyDto[];
   comparisonDaily: CompanyDailyDto[];
   mix: CompanyMixDto;
-  exposure: CompanyExposureDto;
+  overdueOrderCount: number;
 };
 export const analyticsMoney = (value: string) =>
   new AnalyticsDecimal(value).toFixed(2);
@@ -90,11 +89,6 @@ export function presentCompanyOverview(
       mattress: analyticsMoney(row.mix.mattress),
       services: analyticsMoney(row.mix.services),
     },
-    exposure: {
-      ...row.exposure,
-      balanceAmount: analyticsMoney(row.exposure.balanceAmount),
-      overdueAmount: analyticsMoney(row.exposure.overdueAmount),
-      upcomingAmount: analyticsMoney(row.exposure.upcomingAmount),
-    },
+    overdueOrderCount: row.overdueOrderCount,
   };
 }

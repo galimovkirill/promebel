@@ -598,7 +598,9 @@ test('company analytics overview reconciles summaries and opens scoped details',
   await expect(
     page.getByRole('heading', { name: 'Состав суммы заказов' }),
   ).toBeVisible();
-  await expect(page.locator('.analytics-exposure')).toContainText('9 из 13');
+  await expect(
+    page.getByRole('heading', { name: 'Оплаты под контролем', exact: true }),
+  ).toHaveCount(0);
   const attention = page.locator('.analytics-action-strip');
   await expect(attention.getByRole('button')).toHaveCount(1);
   await expect(attention.getByRole('button')).toHaveText(
@@ -654,14 +656,13 @@ test('company analytics overview reconciles summaries and opens scoped details',
   await page
     .getByRole('button', { name: 'Закрыть подробности', exact: true })
     .click();
-  await page.getByRole('button', { name: /^Остаток к оплате/ }).click();
+  await attention
+    .getByRole('button', { name: 'Просроченные рассрочки · 8', exact: true })
+    .click();
   await expect
     .poll(() => api.analyticsDetailsQueries.at(-1))
-    .toContain('view=balance');
+    .toContain('view=overdue');
   await expect(page.getByRole('dialog')).toContainText('По всем датам заказов');
-  await expect(page.getByRole('dialog')).toContainText(
-    /Итого: 7\s320\s000,00\s₽/,
-  );
   await page
     .getByRole('button', { name: 'Закрыть подробности', exact: true })
     .click();

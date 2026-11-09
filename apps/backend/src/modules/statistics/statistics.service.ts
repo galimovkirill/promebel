@@ -339,9 +339,7 @@ export class StatisticsService {
       scope,
       asOfDate,
       view,
-      basis: ['balance', 'overdue', 'upcoming', 'withoutSchedule'].includes(
-        view,
-      )
+      basis: ['overdue', 'withoutSchedule'].includes(view)
         ? 'current'
         : view === 'payments'
           ? 'paymentDate'
