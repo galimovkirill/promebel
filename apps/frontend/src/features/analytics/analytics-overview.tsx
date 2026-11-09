@@ -501,10 +501,12 @@ export function AnalyticsOverview({
   data,
   openDetails,
   paymentTrend,
+  showrooms,
 }: {
   data: CompanyOverview;
   openDetails: OpenDetails;
   paymentTrend: ReactNode;
+  showrooms: ReactNode;
 }) {
   return (
     <>
@@ -514,6 +516,7 @@ export function AnalyticsOverview({
         <AnalyticsTrend data={data} openDetails={openDetails} />
         {paymentTrend}
       </div>
+      {showrooms}
     </>
   );
 }

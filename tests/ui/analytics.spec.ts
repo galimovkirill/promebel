@@ -38,7 +38,7 @@ test('company analytics foundation preserves filters without supplementary block
   ).toBeVisible();
   await expect(
     page.getByRole('navigation', { name: 'Разделы аналитики' }),
-  ).toHaveText('ОбзорСалоны и сотрудникиРассрочкиКлиенты и состав');
+  ).toHaveText('ОбзорСотрудникиРассрочкиКлиенты и состав');
   await expect(page.getByText('Полнота данных', { exact: true })).toHaveCount(
     0,
   );
@@ -128,7 +128,9 @@ test('company analytics foundation preserves filters without supplementary block
   expect(api.analyticsQueries.at(-1)).not.toContain('unassigned');
   expect(api.analyticsQueries.at(-1)).toContain('creatorIds=2');
   await expect(
-    page.getByText('Без сравнения', { exact: true }).last(),
+    page
+      .locator('.analytics-scope')
+      .getByText('Без сравнения', { exact: true }),
   ).toBeVisible();
   await expect
     .poll(() =>
@@ -497,7 +499,7 @@ test('company analytics all-time preset preserves drafts, tabs, details, exports
     .getByRole('button', { name: 'Закрыть подробности', exact: true })
     .click();
   for (const [name, queries] of [
-    ['Салоны и сотрудники', api.analyticsTeamQueries],
+    ['Сотрудники', api.analyticsTeamQueries],
     ['Рассрочки', api.analyticsPaymentsQueries],
     ['Клиенты и состав', api.analyticsCompositionQueries],
   ] as const) {
@@ -815,6 +817,56 @@ test('company analytics overview handles zero comparison and incoming payment de
   });
 });
 
+test('company analytics showrooms load independently in overview and retry failed reads', async ({
+  page,
+  api,
+}, info) => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/statistics/company/team?**', async (route) => {
+    await gate;
+    await route.fallback();
+  });
+  api.fail('GET', '/api/v1/statistics/company/team', {
+    status: 500,
+    message: 'Database unavailable.',
+  });
+  await page.goto(`/analytics?${period}`);
+  await expect(
+    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+  ).toBeVisible();
+  await expect(
+    page.getByLabel('Загрузка показателей салонов', { exact: true }),
+  ).toBeVisible();
+  release();
+  const section = page.getByRole('region', {
+    name: 'Показатели салонов',
+    exact: true,
+  });
+  await expect(section.getByRole('alert')).toContainText(
+    'Не удалось загрузить показатели салонов',
+  );
+  await expect(page.locator('.analytics-kpi')).toHaveCount(4);
+  await section.screenshot({
+    path: info.outputPath('analytics-showrooms-error.png'),
+    animations: 'disabled',
+  });
+  api.recover('GET', '/api/v1/statistics/company/team');
+  await section
+    .getByRole('button', { name: 'Повторить загрузку салонов', exact: true })
+    .click();
+  await expect(
+    section.getByRole('heading', { name: 'Показатели салонов', exact: true }),
+  ).toBeVisible();
+  await expect(section.locator('tbody tr.ant-table-row')).toHaveCount(3);
+  await section.screenshot({
+    path: info.outputPath('analytics-showrooms-loaded.png'),
+    animations: 'disabled',
+  });
+});
+
 test('company analytics team reconciles showroom metrics and drills into creators and orders', async ({
   page,
   api,
@@ -832,13 +884,6 @@ test('company analytics team reconciles showroom metrics and drills into creator
       role: 'designer',
     });
   await page.goto(`/analytics?${period}`);
-  await page
-    .getByRole('link', { name: 'Салоны и сотрудники', exact: true })
-    .click();
-  await expect(page).toHaveURL(/view=team/);
-  await expect(
-    page.getByRole('link', { name: 'Салоны и сотрудники', exact: true }),
-  ).toHaveAttribute('aria-current', 'page');
   await expect(
     page.locator('.analytics-team > .analytics-team-summary'),
   ).toHaveCount(0);
@@ -864,10 +909,15 @@ test('company analytics team reconciles showroom metrics and drills into creator
     )
     .toBe(true);
   await page.screenshot({
-    path: info.outputPath('analytics-team.png'),
+    path: info.outputPath('analytics-showrooms-overview.png'),
     fullPage: true,
     animations: 'disabled',
   });
+  await page.getByRole('link', { name: 'Сотрудники', exact: true }).click();
+  await expect(page).toHaveURL(/view=team/);
+  await expect(
+    page.getByRole('heading', { name: 'Показатели салонов', exact: true }),
+  ).toHaveCount(0);
   const creators = page.locator('.analytics-team-creators').first();
   await expect(creators).toContainText('Администратор Алексей');
   await creators
@@ -877,6 +927,7 @@ test('company analytics team reconciles showroom metrics and drills into creator
   await creators
     .getByRole('button', { name: 'Предыдущая страница', exact: true })
     .click();
+  await page.getByRole('link', { name: 'Обзор', exact: true }).click();
   await showrooms
     .getByRole('button', { name: fixtureShowroom.name, exact: true })
     .click();
@@ -926,11 +977,12 @@ test('company analytics team reconciles showroom metrics and drills into creator
   await expect(orders).toContainText(/Итого: 9\s690\s000,00\s₽/);
   await orders.getByRole('button', { name: 'Закрыть подробности' }).click();
   await drawer.getByRole('button', { name: 'Закрыть анализ салона' }).click();
+  await page.getByRole('link', { name: 'Сотрудники', exact: true }).click();
   await page.getByRole('link', { name: 'Обзор', exact: true }).click();
   await expect(page).not.toHaveURL(/view=team/);
   await page.goBack();
   await expect(
-    page.getByRole('heading', { name: 'Вклад в общие результаты' }),
+    page.getByRole('heading', { name: 'Вклад сотрудников в общие результаты' }),
   ).toBeVisible();
   expect(api.analyticsTeamQueries[0]).toContain(period);
 });
@@ -939,7 +991,7 @@ test('company analytics team preserves multiple showroom and creator filters wit
   page,
   api,
 }, info) => {
-  const query = `${period.replace('comparison=previous', 'comparison=none')}&view=team&showroomIds=${fixtureShowroom.id}&showroomIds=10000000-0000-4000-8000-000000000002&creatorIds=2`;
+  const query = `${period.replace('comparison=previous', 'comparison=none')}&showroomIds=${fixtureShowroom.id}&showroomIds=10000000-0000-4000-8000-000000000002&creatorIds=2`;
   await page.goto(`/analytics?${query}`);
   await expect(page.locator('.analytics-team-showrooms')).toContainText(
     /7\s290\s000,00\s₽/,
@@ -948,8 +1000,6 @@ test('company analytics team preserves multiple showroom and creator filters wit
     page.locator('.analytics-team-showrooms tbody tr.ant-table-row'),
   ).toHaveCount(2);
   const creators = page.locator('.analytics-team-creators');
-  await expect(creators).toContainText('Иванова Анна Сергеевна');
-  await expect(creators).not.toContainText('Администратор Алексей');
   await expect(page.locator('.analytics-team-showrooms')).not.toContainText(
     'Изменение суммы',
   );
@@ -960,6 +1010,9 @@ test('company analytics team preserves multiple showroom and creator filters wit
   await expect(table.locator('tbody tr.ant-table-row').first()).toContainText(
     fixtureShowroom.name,
   );
+  await page.getByRole('link', { name: 'Сотрудники', exact: true }).click();
+  await expect(creators).toContainText('Иванова Анна Сергеевна');
+  await expect(creators).not.toContainText('Администратор Алексей');
   await creators
     .getByRole('textbox', { name: 'Поиск создателя в таблице' })
     .fill('Нет такого');
@@ -1002,7 +1055,11 @@ test('company analytics team recovers from errors and retains zero activity rows
   api.recover('GET', '/api/v1/statistics/company/team');
   await page.getByRole('button', { name: 'Повторить', exact: true }).click();
   await expect(
-    page.getByRole('heading', { name: 'Вклад в общие результаты' }),
+    page.getByRole('heading', { name: 'Вклад сотрудников в общие результаты' }),
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'Обзор', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Показатели салонов', exact: true }),
   ).toBeVisible();
   api.fail('GET', '/api/v1/statistics/company/team', {
     status: 500,
@@ -1026,15 +1083,21 @@ test('company analytics team recovers from errors and retains zero activity rows
   );
   await drawer.getByRole('button', { name: 'Закрыть анализ салона' }).click();
   await page.goto(
-    '/analytics?dateFrom=2027-01-01&dateTo=2027-01-31&comparison=none&view=team',
-  );
-  await expect(page.getByRole('alert')).toContainText(
-    'Нет заказов за выбранный период',
+    '/analytics?dateFrom=2027-01-01&dateTo=2027-01-31&comparison=none',
   );
   await expect(
     page.locator('.analytics-team-showrooms tbody tr.ant-table-row'),
   ).toHaveCount(2);
   await expect(page.locator('.analytics-team-showrooms')).toContainText('0,00');
+  await page.screenshot({
+    path: info.outputPath('analytics-showrooms-empty.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+  await page.getByRole('link', { name: 'Сотрудники', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText(
+    'Нет заказов за выбранный период',
+  );
   await expect(page.locator('.analytics-team-creators')).toContainText(
     'Администратор Алексей',
   );
@@ -1141,9 +1204,7 @@ test('company analytics payments reconcile cash charts and the paginated payment
   await expect(
     chart.getByRole('columnheader', { name: 'Операций всего', exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole('link', { name: 'Салоны и сотрудники', exact: true })
-    .click();
+  await page.getByRole('link', { name: 'Сотрудники', exact: true }).click();
   await expect(page).toHaveURL(/dateFrom=2026-10-01/);
   await page.goBack();
   await expect(page).not.toHaveURL(/view=payments/);
@@ -1782,7 +1843,7 @@ test('company analytics CSV retains showroom sorting, creator search and applied
   api,
 }, info) => {
   await page.goto(
-    `/analytics?${period}&view=team&showroomIds=${fixtureShowroom.id}&showroomIds=10000000-0000-4000-8000-000000000002&creatorIds=2`,
+    `/analytics?${period}&showroomIds=${fixtureShowroom.id}&showroomIds=10000000-0000-4000-8000-000000000002&creatorIds=2`,
   );
   const showrooms = page.locator('.analytics-team-showrooms');
   await showrooms
@@ -1801,6 +1862,7 @@ test('company analytics CSV retains showroom sorting, creator search and applied
   expect(sorting.get('direction')).toBe('asc');
   expect(sorting.getAll('showroomIds')).toHaveLength(2);
   expect(sorting.get('creatorIds')).toBe('2');
+  await page.getByRole('link', { name: 'Сотрудники', exact: true }).click();
   const creators = page.locator('.analytics-team-creators');
   await creators
     .getByRole('textbox', { name: 'Поиск создателя в таблице' })

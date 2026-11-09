@@ -10,7 +10,7 @@ restriction independently.
 ## Available interface
 
 The «Обзор» tab contains four KPI cards, order and payment dynamics,
-and the furniture/mattress/services value mix.
+the furniture/mattress/services value mix and the «Показатели салонов» table.
 The «Оплаты под контролем» card and its overview-only detail modes
 `balance`/`upcoming` have been removed. The overview-only `overdue` detail
 mode has also been retired after moving «Требует внимания» to «Рассрочки». Those modes now return 400 on
@@ -171,12 +171,16 @@ remain deferred pending their own definitions/data audit.
 
 ### Showrooms and employees
 
-«Салоны и сотрудники» is available at `/analytics?view=team`, alongside the
+«Сотрудники» is available at `/analytics?view=team`, alongside the
 shared filter parameters. Switching tabs, applying/resetting filters and browser
 back/forward preserve the active tab and applied filter scope. Draft filters
 still apply only through «Применить».
 
-Company summary KPI cards remain in «Обзор». The tab contains a sortable showroom table and a searchable creator table.
+Company summary KPI cards and the sortable «Показатели салонов» table appear
+in «Обзор». The showroom table loads independently with its own loading/retry
+state, uses the applied shared filters, and retains sorting, CSV export and
+showroom drilldowns. The «Сотрудники» tab contains the searchable creator table.
+Both use the existing team API and retain `view=team` for employee-tab URLs.
 The comparative showroom ranking chart has been removed; showroom rows still
 open their scoped analysis. Creator lists paginate locally; on phones they use
 compact records. Wide showroom tables scroll inside their own container.

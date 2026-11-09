@@ -20,7 +20,7 @@ import type {
   CompanyComposition,
 } from '../../api/types';
 import { AnalyticsOverview } from './analytics-overview';
-import { AnalyticsTeam } from './analytics-team';
+import { AnalyticsShowrooms, AnalyticsTeam } from './analytics-team';
 import { AnalyticsPayments, AnalyticsPaymentTrend } from './analytics-payments';
 import { AnalyticsComposition } from './analytics-composition';
 import { AnalyticsDetails } from './analytics-details';
@@ -69,7 +69,7 @@ export function AnalyticsPage() {
   const teamResult = useQuery<CompanyTeam>({
     queryKey: queryKeys.companyAnalyticsTeam(query),
     queryFn: () => api(`/statistics/company/team?${query}`),
-    enabled: !urlError && view === 'team',
+    enabled: !urlError && (view === 'team' || view === 'overview'),
     retry: false,
     placeholderData: (previous) => previous,
   });
@@ -177,7 +177,7 @@ export function AnalyticsPage() {
         {(
           [
             { id: 'overview', label: 'Обзор' },
-            { id: 'team', label: 'Салоны и сотрудники' },
+            { id: 'team', label: 'Сотрудники' },
             { id: 'payments', label: 'Рассрочки' },
             { id: 'composition', label: 'Клиенты и состав' },
           ] as const
@@ -241,6 +241,40 @@ export function AnalyticsPage() {
             />
           ) : (
             <AnalyticsOverview
+              showrooms={
+                <section
+                  className="analytics-showrooms"
+                  aria-label="Показатели салонов"
+                >
+                  {teamResult.isError ? (
+                    <Alert
+                      type="error"
+                      showIcon
+                      message="Не удалось загрузить показатели салонов"
+                      description={
+                        <Button onClick={() => void teamResult.refetch()}>
+                          Повторить загрузку салонов
+                        </Button>
+                      }
+                    />
+                  ) : teamResult.isPending || teamResult.isPlaceholderData ? (
+                    <Card aria-label="Загрузка показателей салонов">
+                      <Skeleton active paragraph={{ rows: 5 }} />
+                    </Card>
+                  ) : (
+                    <AnalyticsShowrooms
+                      key={query}
+                      data={teamResult.data}
+                      filters={
+                        filters.allTime
+                          ? { ...filters, ...teamResult.data.scope.period }
+                          : filters
+                      }
+                      openDetails={setDetail}
+                    />
+                  )}
+                </section>
+              }
               paymentTrend={
                 <AnalyticsPaymentTrend key={query} filters={resolvedFilters} />
               }

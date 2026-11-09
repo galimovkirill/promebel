@@ -884,6 +884,7 @@ a {
 .analytics-payments h2.ant-typography,
 .analytics-composition h2.ant-typography,
 .analytics-team h2.ant-typography,
+.analytics-showrooms h2.ant-typography,
 .analytics-team-drawer h2.ant-typography {
   font-size: 18px;
   margin: 0;
@@ -1431,6 +1432,10 @@ a {
 /* Analytics: team */
 .analytics-team-scroll-note {
   display: none;
+}
+.analytics-showrooms {
+  min-width: 0;
+  margin-bottom: 22px;
 }
 .analytics-team {
   display: grid;

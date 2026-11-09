@@ -355,7 +355,7 @@ function ShowroomDrilldown({
   );
 }
 
-export function AnalyticsTeam({
+export function AnalyticsShowrooms({
   data,
   filters,
   openDetails,
@@ -376,29 +376,7 @@ export function AnalyticsTeam({
     </>
   );
   return (
-    <div className="analytics-team">
-      <div className="analytics-team-intro">
-        <div>
-          <span className="eyebrow">САЛОНЫ И СОТРУДНИКИ</span>
-          <Typography.Title level={2}>
-            Вклад в общие результаты
-          </Typography.Title>
-          <Typography.Paragraph type="secondary">
-            Заказы по дате оформления. Все показатели учитывают выбранные
-            фильтры.
-          </Typography.Paragraph>
-        </div>
-        <span className="analytics-team-period">
-          {analyticsRange(filters.dateFrom, filters.dateTo)}
-        </span>
-      </div>
-      {data.summary.orderCount === 0 && (
-        <Alert
-          type="info"
-          message="Нет заказов за выбранный период"
-          description="Салоны и сотрудники остаются в списках с нулевыми показателями. Сравнение доступно, если за предыдущий период есть данные."
-        />
-      )}
+    <>
       <Card
         className="analytics-team-showrooms"
         extra={
@@ -505,7 +483,6 @@ export function AnalyticsTeam({
           />
         </div>
       </Card>
-      <Creators data={data} openDetails={openDetails} />
       {focused && (
         <ShowroomDrilldown
           key={focused.id ?? 'unassigned'}
@@ -515,6 +492,44 @@ export function AnalyticsTeam({
           onClose={() => setFocused(null)}
         />
       )}
+    </>
+  );
+}
+
+export function AnalyticsTeam({
+  data,
+  filters,
+  openDetails,
+}: {
+  data: CompanyTeam;
+  filters: AnalyticsFilters;
+  openDetails: OpenDetails;
+}) {
+  return (
+    <div className="analytics-team">
+      <div className="analytics-team-intro">
+        <div>
+          <span className="eyebrow">СОТРУДНИКИ</span>
+          <Typography.Title level={2}>
+            Вклад сотрудников в общие результаты
+          </Typography.Title>
+          <Typography.Paragraph type="secondary">
+            Заказы по дате оформления. Все показатели учитывают выбранные
+            фильтры.
+          </Typography.Paragraph>
+        </div>
+        <span className="analytics-team-period">
+          {analyticsRange(filters.dateFrom, filters.dateTo)}
+        </span>
+      </div>
+      {data.summary.orderCount === 0 && (
+        <Alert
+          type="info"
+          message="Нет заказов за выбранный период"
+          description="Сотрудники остаются в списке с нулевыми показателями. Сравнение доступно, если за предыдущий период есть данные."
+        />
+      )}
+      <Creators data={data} openDetails={openDetails} />
     </div>
   );
 }
