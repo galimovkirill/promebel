@@ -42,6 +42,10 @@ test('reset demo data supports both roles and representative application reads',
       requests.find(({ status }) => status === 'rejected').rejectionReason,
     );
     assert.equal(await prisma.order.count(), 72);
+    for (const productType of ['cabinetFurniture', 'bed']) {
+      assert.ok(await prisma.order.count({ where: { productType } }));
+    }
+    assert.equal(await prisma.order.count({ where: { productType: null } }), 0);
     assert.equal(await prisma.customer.count(), 40);
     assert.equal(await prisma.showroom.count(), 4);
     assert.ok(await prisma.contractPayment.count());

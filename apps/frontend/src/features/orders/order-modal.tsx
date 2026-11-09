@@ -295,6 +295,7 @@ export function OrderModal({
       contractNumber: editing.contractNumber
         .toUpperCase()
         .replace(/(?:\/Р|\/ЮР)+$/u, ''),
+      productType: editing.productType ?? undefined,
       hasFurniture: editing.hasFurniture,
       hasInstallment: editing.hasInstallment,
       installmentPeriod: editing.installmentPeriod,
@@ -657,6 +658,25 @@ export function OrderModal({
               forceRender: true,
               children: (
                 <div className="order-form-grid">
+                  <Form.Item
+                    name="productType"
+                    label="Тип изделия"
+                    rules={[
+                      { required: true, message: 'Выберите тип изделия' },
+                    ]}
+                    className="order-form-full"
+                  >
+                    <Select
+                      placeholder="Выберите тип изделия"
+                      options={[
+                        {
+                          value: 'cabinetFurniture',
+                          label: 'Корпусная мебель',
+                        },
+                        { value: 'bed', label: 'Кровать' },
+                      ]}
+                    />
+                  </Form.Item>
                   <Form.Item
                     name="comment"
                     label="Комментарий"

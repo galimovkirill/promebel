@@ -572,37 +572,39 @@ export function AnalyticsComposition({
           }
         >
           <div className="analytics-composition-bars">
-            {data.services.map((r) => (
-              <button
-                key={r.kind}
-                onClick={() =>
-                  openDetails({
-                    title: `Услуги · ${SERVICES[r.kind]}`,
-                    view: 'orders',
-                    kind: 'services',
-                    serviceKind: r.kind,
-                  })
-                }
-              >
-                <div>
-                  <span>{SERVICES[r.kind]}</span>
-                  <strong>{analyticsMoney(r.amount)}</strong>
-                </div>
-                <div className="analytics-composition-track">
-                  <i
-                    style={{
-                      width: `${barWidth(r.amount, data.serviceCoverage.lineAmount)}%`,
-                      background: '#92ac7e',
-                    }}
-                  />
-                </div>
-                <small>
-                  Заказов с ненулевой суммой: {analyticsCount(r.orderCount)} из{' '}
-                  {analyticsCount(s.orderCount)} ·{' '}
-                  {ratio(r.orderCount, s.orderCount)}
-                </small>
-              </button>
-            ))}
+            {data.services
+              .filter((r) => r.kind !== 'other')
+              .map((r) => (
+                <button
+                  key={r.kind}
+                  onClick={() =>
+                    openDetails({
+                      title: `Услуги · ${SERVICES[r.kind]}`,
+                      view: 'orders',
+                      kind: 'services',
+                      serviceKind: r.kind,
+                    })
+                  }
+                >
+                  <div>
+                    <span>{SERVICES[r.kind]}</span>
+                    <strong>{analyticsMoney(r.amount)}</strong>
+                  </div>
+                  <div className="analytics-composition-track">
+                    <i
+                      style={{
+                        width: `${barWidth(r.amount, data.serviceCoverage.lineAmount)}%`,
+                        background: '#92ac7e',
+                      }}
+                    />
+                  </div>
+                  <small>
+                    Заказов с ненулевой суммой: {analyticsCount(r.orderCount)}{' '}
+                    из {analyticsCount(s.orderCount)} ·{' '}
+                    {ratio(r.orderCount, s.orderCount)}
+                  </small>
+                </button>
+              ))}
           </div>
         </Card>
       </div>

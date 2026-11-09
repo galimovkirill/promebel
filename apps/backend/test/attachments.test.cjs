@@ -68,6 +68,7 @@ test('authenticated employees upload, list, rename and download order attachment
         contractNumber: `Файлы-${suffix}`,
         productCost: '100000.00',
         prepayment: '50000.00',
+        productType: 'cabinetFurniture',
         deliveryDateFrom: '2026-11-08',
         deliveryDateTo: '2026-11-15',
         deliveryCost: '1000.00',

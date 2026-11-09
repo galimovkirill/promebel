@@ -2106,6 +2106,19 @@
             }
           },
           {
+            "name": "productType",
+            "required": false,
+            "in": "query",
+            "description": "Furniture order details only; cabinetFurniture includes legacy orders without a product type.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cabinetFurniture",
+                "bed"
+              ]
+            }
+          },
+          {
             "name": "customerId",
             "required": false,
             "in": "query",
@@ -3500,6 +3513,19 @@
             }
           },
           {
+            "name": "productType",
+            "required": false,
+            "in": "query",
+            "description": "Furniture order details only; cabinetFurniture includes legacy orders without a product type.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cabinetFurniture",
+                "bed"
+              ]
+            }
+          },
+          {
             "name": "customerId",
             "required": false,
             "in": "query",
@@ -4452,6 +4478,14 @@
       "OrderDto": {
         "type": "object",
         "properties": {
+          "productType": {
+            "type": "string",
+            "enum": [
+              "cabinetFurniture",
+              "bed"
+            ],
+            "nullable": true
+          },
           "comment": {
             "type": "string",
             "nullable": true
@@ -4562,6 +4596,7 @@
           }
         },
         "required": [
+          "productType",
           "comment",
           "address",
           "floor",
@@ -4754,6 +4789,13 @@
       "CreateOrderDto": {
         "type": "object",
         "properties": {
+          "productType": {
+            "type": "string",
+            "enum": [
+              "cabinetFurniture",
+              "bed"
+            ]
+          },
           "comment": {
             "type": "string",
             "nullable": true,
@@ -4860,6 +4902,7 @@
           }
         },
         "required": [
+          "productType",
           "deliveryDateFrom",
           "deliveryDateTo",
           "customerId",
@@ -4872,6 +4915,13 @@
       "UpdateOrderDto": {
         "type": "object",
         "properties": {
+          "productType": {
+            "type": "string",
+            "enum": [
+              "cabinetFurniture",
+              "bed"
+            ]
+          },
           "comment": {
             "type": "string",
             "nullable": true,
@@ -4980,6 +5030,7 @@
           }
         },
         "required": [
+          "productType",
           "contractNumber",
           "deliveryCost",
           "assemblyCost",
@@ -6785,6 +6836,12 @@
           "furniture": {
             "type": "string"
           },
+          "cabinetFurniture": {
+            "type": "string"
+          },
+          "bed": {
+            "type": "string"
+          },
           "mattress": {
             "type": "string"
           },
@@ -6794,6 +6851,8 @@
         },
         "required": [
           "furniture",
+          "cabinetFurniture",
+          "bed",
           "mattress",
           "services"
         ]

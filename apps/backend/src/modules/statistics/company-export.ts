@@ -70,6 +70,7 @@ const LABELS: Record<string, string> = {
   view: 'Список',
   direction: 'Порядок сортировки',
   kind: 'Вид договора',
+  productType: 'Тип изделия',
   serviceKind: 'Услуга',
   customerId: 'Покупатель (ID)',
   mattressSeries: 'Серия матрасов',
@@ -84,6 +85,8 @@ const LABELS: Record<string, string> = {
 };
 const VALUES: Record<string, string> = {
   furniture: 'Мебель',
+  cabinetFurniture: 'Корпусная мебель',
+  bed: 'Кровати',
   mattress: 'Матрасы',
   services: 'Услуги',
   delivery: 'Доставка',
@@ -204,6 +207,7 @@ export function companyCsvReport(report: CsvReport) {
           [
             'view',
             'kind',
+            'productType',
             'serviceKind',
             'mattressDetails',
             'direction',

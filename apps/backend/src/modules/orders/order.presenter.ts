@@ -180,6 +180,7 @@ export function publicOrder(order: StoredOrder) {
       name: userDisplayName(order.createdBy),
       role: order.createdBy.role,
     },
+    productType: order.productType,
     comment: order.comment,
     address: order.address,
     floor: order.floor,

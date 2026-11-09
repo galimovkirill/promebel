@@ -209,7 +209,13 @@ test('company analytics validates scopes and restricts aggregate reads to admini
           comparisonSummary: null,
           daily: [],
           comparisonDaily: [],
-          mix: { furniture: '0', mattress: '0', services: '0' },
+          mix: {
+            furniture: '0',
+            cabinetFurniture: '0',
+            bed: '0',
+            mattress: '0',
+            services: '0',
+          },
           exposure: {
             balanceAmount: '0',
             overdueAmount: '0',
@@ -346,7 +352,13 @@ test('company overview keeps exact aggregate money, independent cash dates and p
         salesAmount: '9007199254740993.25',
       },
     ],
-    mix: { furniture: '9007199254740983.15', mattress: '0', services: '10.10' },
+    mix: {
+      furniture: '9007199254740983.15',
+      cabinetFurniture: '9007199254740982.14',
+      bed: '1.01',
+      mattress: '0',
+      services: '10.10',
+    },
     exposure: {
       asOfDate: '2026-11-05',
       balanceAmount: '10.10',
@@ -454,6 +466,8 @@ test('company overview keeps exact aggregate money, independent cash dates and p
       { date: '2026-10-03', orderCount: 0, salesAmount: '0.00' },
     ]);
     assert.equal(result.body.exposure.upcomingAmount, '3.10');
+    assert.equal(result.body.mix.cabinetFurniture, '9007199254740982.14');
+    assert.equal(result.body.mix.bed, '1.01');
     assert.equal('showrooms' in result.body, false);
     assert.ok(!JSON.stringify(result.body).includes('private'));
     assert.ok(queries[0].values.includes('2026-10-01'));
@@ -480,6 +494,10 @@ test('company overview keeps exact aggregate money, independent cash dates and p
     for (const params of [
       'view=unknown',
       'view=payments&kind=furniture',
+      'kind=furniture&productType=unknown',
+      'kind=mattress&productType=bed',
+      'productType=bed',
+      'view=balance&kind=furniture&productType=bed',
       'page=0',
       'pageSize=101',
       'pageSize=1.5',

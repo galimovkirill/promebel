@@ -1581,3 +1581,49 @@ test('delivery date migration backfills historical orders and enforces valid ran
     await pool.end();
   }
 });
+
+test('product type migration preserves legacy rows and restricts known types', async () => {
+  const pool = new Pool({ connectionString: testUrl });
+  const client = await pool.connect();
+  const schema = `product_type_${randomBytes(6).toString('hex')}`;
+  try {
+    await client.query(`CREATE SCHEMA ${schema}`);
+    await client.query(`SET search_path TO ${schema}`);
+    await client.query(
+      'CREATE TABLE orders (id TEXT PRIMARY KEY, comment TEXT)',
+    );
+    await client.query(
+      "INSERT INTO orders VALUES ('legacy', 'Сохранить комментарий')",
+    );
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202611080004_order_product_type/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    assert.deepEqual((await client.query('SELECT * FROM orders')).rows, [
+      { id: 'legacy', comment: 'Сохранить комментарий', product_type: null },
+    ]);
+    for (const value of ['cabinetFurniture', 'bed']) {
+      await client.query('UPDATE orders SET product_type=$1', [value]);
+      assert.equal(
+        (await client.query('SELECT product_type FROM orders')).rows[0]
+          .product_type,
+        value,
+      );
+    }
+    await assert.rejects(
+      client.query("UPDATE orders SET product_type='unknown'"),
+      (error) => error.code === '23514',
+    );
+  } finally {
+    await client.query('ROLLBACK');
+    await client.query('SET search_path TO public');
+    await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+    client.release();
+    await pool.end();
+  }
+});

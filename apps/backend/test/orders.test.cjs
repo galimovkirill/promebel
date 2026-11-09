@@ -123,6 +123,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
     contractNumber: `Договор-${suffix}`,
     productCost: '125000.50',
     prepayment: '62500.25',
+    productType: 'cabinetFurniture',
     deliveryDateFrom: '2026-11-08',
     deliveryDateTo: '2026-11-15',
     deliveryCost: '1250.99',
@@ -255,6 +256,147 @@ test('employees manage orders; only administrators may delete', async (t) => {
       },
     );
     await t.test(
+      'product types persist and legacy orders require selection on edit',
+      async () => {
+        const created = await create('admin', {
+          ...input,
+          contractNumber: `Тип-${suffix}`,
+          productType: 'bed',
+        }).expect(201);
+        ids.push(created.body.id);
+        assert.equal(created.body.productType, 'bed');
+        assert.equal(
+          (
+            await prisma.order.findUniqueOrThrow({
+              where: { id: created.body.id },
+            })
+          ).productType,
+          'bed',
+        );
+        await prisma.order.update({
+          where: { id: created.body.id },
+          data: { productType: null },
+        });
+        assert.equal(
+          (await readOrder(agents.admin, created.body.id)).body.productType,
+          null,
+        );
+        await update('designer', created.body.id, {
+          ...input,
+          contractNumber: created.body.number,
+          productType: undefined,
+          version: 0,
+        }).expect(400);
+        const updated = await update('designer', created.body.id, {
+          ...input,
+          contractNumber: created.body.number,
+          productType: 'cabinetFurniture',
+          version: 0,
+        }).expect(200);
+        assert.equal(updated.body.productType, 'cabinetFurniture');
+        assert.equal(
+          (
+            await prisma.order.findUniqueOrThrow({
+              where: { id: created.body.id },
+            })
+          ).productType,
+          'cabinetFurniture',
+        );
+      },
+    );
+    await t.test(
+      'overview furniture mix and detail exports reconcile product types including legacy orders',
+      async () => {
+        const types = ['cabinetFurniture', 'bed', null];
+        for (const [index, productType] of types.entries()) {
+          const productCost = ['100.01', '200.02', '300.03'][index];
+          const created = await create('admin', {
+            ...input,
+            contractNumber: `Аналитика-тип-${suffix}-${index}`,
+            orderDate: '2001-01-15',
+            productType: productType ?? 'cabinetFurniture',
+            productCost,
+            prepayment: productCost,
+            deliveryCost: '10',
+            assemblyCost: '0',
+            liftingCost: '0',
+            mattresses: [
+              {
+                series: 'Тест',
+                widthMm: 900,
+                lengthMm: 2000,
+                cover: 'Тест',
+                quantity: 1,
+                unitPrice: '50',
+                requiredPrepayment: '50',
+              },
+            ],
+          }).expect(201);
+          ids.push(created.body.id);
+          if (productType === null)
+            await prisma.order.update({
+              where: { id: created.body.id },
+              data: { productType: null },
+            });
+        }
+        const params = new URLSearchParams({
+          dateFrom: '2001-01-15',
+          dateTo: '2001-01-15',
+          comparison: 'none',
+          creatorIds: users.admin.id.toString(),
+          showroomIds: assignments.showroomId,
+        });
+        const base = '/api/v1/statistics/company';
+        const overview = (
+          await agents.admin.get(`${base}/overview?${params}`).expect(200)
+        ).body;
+        assert.deepEqual(overview.mix, {
+          furniture: '600.06',
+          cabinetFurniture: '400.04',
+          bed: '200.02',
+          mattress: '150.00',
+          services: '30.00',
+        });
+        assert.equal(overview.summary.salesAmount, '780.06');
+        for (const [productType, total, count] of [
+          ['cabinetFurniture', '400.04', 2],
+          ['bed', '200.02', 1],
+        ]) {
+          const filter = `${params}&view=orders&kind=furniture&productType=${productType}`;
+          const details = (
+            await agents.admin.get(`${base}/details?${filter}`).expect(200)
+          ).body;
+          assert.equal(details.totalAmount, total);
+          assert.equal(details.total, count);
+          assert.equal(details.data.length, count);
+          const csv = await agents.admin
+            .get(`${base}/details.csv?${filter}`)
+            .expect(200);
+          assert.ok(
+            csv.text.includes(
+              productType === 'bed' ? 'Кровати' : 'Корпусная мебель',
+            ),
+          );
+          assert.ok(csv.text.includes(total.replace('.', ',')));
+        }
+        const selected = (
+          await agents.admin
+            .get(
+              `${base}/details?${params}&view=orders&kind=furniture&productType=cabinetFurniture&pageSize=1&page=2`,
+            )
+            .expect(200)
+        ).body;
+        assert.equal(selected.totalAmount, '400.04');
+        assert.equal(selected.total, 2);
+        assert.equal(selected.data.length, 1);
+        assert.equal(
+          (await prisma.order.findUniqueOrThrow({ where: { id: ids.at(-1) } }))
+            .productType,
+          null,
+        );
+      },
+    );
+    await t.test(
       'admins and designers create orders with zero prices',
       async () => {
         for (const role of ['admin', 'designer']) {
@@ -263,6 +405,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
             contractNumber: `${input.contractNumber}-${role}`,
             productCost: '0',
             prepayment: '0',
+            productType: 'cabinetFurniture',
             deliveryDateFrom: '2026-11-08',
             deliveryDateTo: '2026-11-15',
             deliveryCost: '0',
@@ -629,6 +772,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
           hasFurniture: false,
           productCost: undefined,
           prepayment: undefined,
+          productType: 'cabinetFurniture',
           deliveryDateFrom: '2026-11-08',
           deliveryDateTo: '2026-11-15',
           deliveryCost: '0',
@@ -752,6 +896,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
         await update('admin', created.body.id, {
           ...input,
           contractNumber: created.body.number,
+          productType: 'cabinetFurniture',
           deliveryDateFrom: '2026-11-08',
           deliveryDateTo: '2026-11-15',
           deliveryCost: '0',
@@ -912,6 +1057,11 @@ test('employees manage orders; only administrators may delete', async (t) => {
       async () => {
         const before = await prisma.order.count();
         const invalid = [
+          { productType: undefined },
+          { productType: null },
+          { productType: '' },
+          { productType: 'Кровать' },
+          { productType: 'unknown' },
           { contractNumber: ' ' },
           { contractNumber: 'x'.repeat(256) },
           { status: 'waiting_for_assignment' },
@@ -953,6 +1103,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
           await create('admin', { ...input, ...changes }).expect(400);
         await create('admin', {
           productCost: '0',
+          productType: 'cabinetFurniture',
           deliveryDateFrom: '2026-11-08',
           deliveryDateTo: '2026-11-15',
           deliveryCost: '0',
@@ -1101,6 +1252,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
             contractNumber: historical.contracts[0].number,
             productCost: '100',
             prepayment: '0',
+            productType: 'cabinetFurniture',
             deliveryDateFrom: '2026-11-08',
             deliveryDateTo: '2026-11-15',
             deliveryCost: '1',
@@ -1112,6 +1264,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
             contractNumber: historical.contracts[0].number,
             productCost: '100',
             prepayment: '1',
+            productType: 'cabinetFurniture',
             deliveryDateFrom: '2026-11-08',
             deliveryDateTo: '2026-11-15',
             deliveryCost: '1',
@@ -1614,6 +1767,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
             contractNumber: `Правка-${suffix}-${index}`,
             hasInstallment: index === 0,
             installmentPeriod: index === 0 ? 2 : null,
+            productType: 'cabinetFurniture',
             deliveryDateFrom: '2026-11-08',
             deliveryDateTo: '2026-11-15',
             deliveryCost: '0.10',
@@ -1648,6 +1802,9 @@ test('employees manage orders; only administrators may delete', async (t) => {
           version: current.version,
         };
         for (const invalid of [
+          { productType: undefined },
+          { productType: null },
+          { productType: 'unknown' },
           { version: undefined },
           { version: -1 },
           { version: '3' },

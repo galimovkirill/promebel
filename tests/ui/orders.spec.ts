@@ -114,6 +114,136 @@ test('orders require showroom and customer selections on creation and editing', 
   expect(api.mutations).toHaveLength(2);
 });
 
+test('order product type is required, persists selections and supports legacy edits', async ({
+  page,
+  api,
+}, info) => {
+  api.allowMutations = true;
+  await page.goto('/orders');
+  await page
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  const create = page.getByRole('dialog', {
+    name: 'Создать заказ',
+    exact: true,
+  });
+  // Check the untouched form before the shared helper supplies required selections.
+  await create.getByRole('tab', { name: 'Заказ', exact: true }).click();
+  const type = create.getByRole('combobox', {
+    name: 'Тип изделия',
+    exact: true,
+  });
+  await expect(type).toHaveAttribute('aria-required', 'true');
+  await expect(
+    create
+      .locator('.ant-select-selection-item')
+      .filter({ hasText: /^(Корпусная мебель|Кровать)$/ }),
+  ).toHaveCount(0);
+  await create
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  await create.getByRole('tab', { name: 'Заказ', exact: true }).click();
+  await expect(type).toHaveAttribute('aria-invalid', 'true');
+  await expect(create.locator('#productType_help')).toHaveText(
+    'Выберите тип изделия',
+  );
+  expect(api.mutations).toHaveLength(0);
+  await create.screenshot({
+    path: info.outputPath('product-type-required.png'),
+    animations: 'disabled',
+  });
+  await selectOrderAssignments(page, create);
+  await create.getByRole('tab', { name: 'Заказ', exact: true }).click();
+  await type.press('ArrowDown');
+  for (const label of ['Корпусная мебель', 'Кровать']) {
+    await expect(
+      page
+        .locator('.ant-select-dropdown:visible')
+        .getByText(label, { exact: true }),
+    ).toBeVisible();
+  }
+  await page
+    .locator('.ant-select-dropdown:visible')
+    .getByText('Кровать', { exact: true })
+    .click();
+  await create
+    .getByRole('checkbox', { name: 'Добавить договор на изделие', exact: true })
+    .uncheck();
+  await create.getByLabel('Номер договора', { exact: true }).fill('ТИП-1');
+  await create.getByLabel('Стоимость доставки', { exact: true }).fill('0');
+  await create.getByLabel('Стоимость сборки', { exact: true }).fill('0');
+  await create.getByLabel('Стоимость подъёма', { exact: true }).fill('0');
+  api.fail('POST', '/api/v1/orders', 'network');
+  await create
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  await expect(create.getByRole('alert')).toContainText(
+    'Нет связи с сервером.',
+  );
+  await expect(
+    create.locator('.ant-select-selection-item').filter({ hasText: 'Кровать' }),
+  ).toBeVisible();
+  api.recover('POST', '/api/v1/orders');
+  await create
+    .getByRole('button', { name: 'Создать заказ', exact: true })
+    .click();
+  await expect(create).not.toBeVisible();
+  expect(api.mutations[0].body).toMatchObject({ productType: 'bed' });
+  await page
+    .getByRole('button', { name: 'Редактировать заказ ТИП-1', exact: true })
+    .click();
+  const edit = page.getByRole('dialog', {
+    name: 'Редактировать заказ',
+    exact: true,
+  });
+  await edit.getByRole('tab', { name: 'Заказ', exact: true }).click();
+  await expect(
+    edit.locator('.ant-select-selection-item').filter({ hasText: 'Кровать' }),
+  ).toBeVisible();
+  await edit
+    .getByRole('combobox', { name: 'Тип изделия', exact: true })
+    .press('ArrowDown');
+  await page
+    .locator('.ant-select-dropdown:visible')
+    .getByText('Корпусная мебель', { exact: true })
+    .click();
+  await edit.screenshot({
+    path: info.outputPath('product-type-selected.png'),
+    animations: 'disabled',
+  });
+  await edit
+    .getByRole('button', { name: 'Сохранить изменения', exact: true })
+    .click();
+  await expect(edit).not.toBeVisible();
+  expect(api.mutations[1].body).toMatchObject({
+    productType: 'cabinetFurniture',
+  });
+  api.orders[0].productType = null;
+  await page.reload();
+  await page
+    .getByRole('button', { name: 'Редактировать заказ ТИП-1', exact: true })
+    .click();
+  await edit
+    .getByRole('button', { name: 'Сохранить изменения', exact: true })
+    .click();
+  await expect(edit.locator('#productType_help')).toHaveText(
+    'Выберите тип изделия',
+  );
+  expect(api.mutations).toHaveLength(2);
+  await edit
+    .getByRole('combobox', { name: 'Тип изделия', exact: true })
+    .press('ArrowDown');
+  await page
+    .locator('.ant-select-dropdown:visible')
+    .getByText('Кровать', { exact: true })
+    .click();
+  await edit
+    .getByRole('button', { name: 'Сохранить изменения', exact: true })
+    .click();
+  await expect(edit).not.toBeVisible();
+  expect(api.mutations[2].body).toMatchObject({ productType: 'bed' });
+});
+
 test('orders page marks installment order numbers and loads data once', async ({
   page,
   api,

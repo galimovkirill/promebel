@@ -291,6 +291,8 @@ export class StatisticsService {
     const asOfDate = companyStatisticsScope({}, now).period.dateTo;
     const view = input.view ?? 'orders';
     if (
+      (input.productType &&
+        (view !== 'orders' || input.kind !== 'furniture')) ||
       (input.customerId && view !== 'orders') ||
       (input.serviceKind && (view !== 'orders' || input.kind !== 'services')) ||
       ((input.mattressSeries || input.mattressDetails) &&

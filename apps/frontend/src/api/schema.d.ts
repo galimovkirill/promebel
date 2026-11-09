@@ -970,6 +970,8 @@ export interface components {
             installmentPlan: components["schemas"]["InstallmentPlanDto"] | null;
         };
         OrderDto: {
+            /** @enum {string|null} */
+            productType: "cabinetFurniture" | "bed" | null;
             comment: string | null;
             address: string | null;
             floor: number | null;
@@ -1044,6 +1046,8 @@ export interface components {
             requiredPrepayment: string;
         };
         CreateOrderDto: {
+            /** @enum {string} */
+            productType: "cabinetFurniture" | "bed";
             comment?: string | null;
             /** @default true */
             hasFurniture: boolean;
@@ -1090,6 +1094,8 @@ export interface components {
             mattresses: components["schemas"]["MattressInputDto"][];
         };
         UpdateOrderDto: {
+            /** @enum {string} */
+            productType: "cabinetFurniture" | "bed";
             comment?: string | null;
             /** @default true */
             hasFurniture: boolean;
@@ -1595,6 +1601,8 @@ export interface components {
         };
         CompanyMixDto: {
             furniture: string;
+            cabinetFurniture: string;
+            bed: string;
             mattress: string;
             services: string;
         };
@@ -2825,6 +2833,8 @@ export interface operations {
                 view?: "orders" | "payments" | "balance" | "overdue" | "upcoming" | "withoutShowroom" | "withoutCustomer" | "withoutSchedule";
                 /** @description Only supported for the orders view; amounts include this kind only. */
                 kind?: "furniture" | "mattress" | "services";
+                /** @description Furniture order details only; cabinetFurniture includes legacy orders without a product type. */
+                productType?: "cabinetFurniture" | "bed";
                 customerId?: string;
                 serviceKind?: "delivery" | "assembly" | "lifting" | "other";
                 mattressSeries?: string;
@@ -3350,6 +3360,8 @@ export interface operations {
                 view?: "orders" | "payments" | "balance" | "overdue" | "upcoming" | "withoutShowroom" | "withoutCustomer" | "withoutSchedule";
                 /** @description Only supported for the orders view; amounts include this kind only. */
                 kind?: "furniture" | "mattress" | "services";
+                /** @description Furniture order details only; cabinetFurniture includes legacy orders without a product type. */
+                productType?: "cabinetFurniture" | "bed";
                 customerId?: string;
                 serviceKind?: "delivery" | "assembly" | "lifting" | "other";
                 mattressSeries?: string;

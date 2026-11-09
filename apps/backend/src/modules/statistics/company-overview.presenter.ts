@@ -85,6 +85,8 @@ export function presentCompanyOverview(
     ),
     mix: {
       furniture: analyticsMoney(row.mix.furniture),
+      cabinetFurniture: analyticsMoney(row.mix.cabinetFurniture),
+      bed: analyticsMoney(row.mix.bed),
       mattress: analyticsMoney(row.mix.mattress),
       services: analyticsMoney(row.mix.services),
     },

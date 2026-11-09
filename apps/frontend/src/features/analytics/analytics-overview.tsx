@@ -13,6 +13,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import type { ReactNode } from 'react';
 import type { TooltipContentProps, TooltipValueType } from 'recharts';
 import type { CompanyOverview } from '../../api/types';
 import type { AnalyticsDetailSelection } from './analytics-details';
@@ -28,7 +29,8 @@ import type { AnalyticsChartPoint } from './analytics-values';
 import { formatOrderDate } from '../orders/order-date';
 
 const mixKinds = [
-  { kind: 'furniture', label: 'Мебель', color: '#326b5b' },
+  { kind: 'cabinetFurniture', label: 'Корпусная мебель', color: '#326b5b' },
+  { kind: 'bed', label: 'Кровати', color: '#6b82a8' },
   { kind: 'mattress', label: 'Матрасы', color: '#92ac7e' },
   { kind: 'services', label: 'Услуги', color: '#d5b77c' },
 ] as const;
@@ -511,7 +513,13 @@ function Mix({
       openDetails({
         title: `${entry.label} · суммы договоров`,
         view: 'orders',
-        kind: entry.kind,
+        kind:
+          entry.kind === 'cabinetFurniture' || entry.kind === 'bed'
+            ? 'furniture'
+            : entry.kind,
+        ...(entry.kind === 'cabinetFurniture' || entry.kind === 'bed'
+          ? { productType: entry.kind }
+          : {}),
       });
   };
   return (
@@ -522,14 +530,14 @@ function Mix({
       }
     >
       <Typography.Paragraph type="secondary">
-        Мебель, матрасы и услуги — три вида договоров.
+        Корпусная мебель, кровати, матрасы и услуги — суммы договоров.
       </Typography.Paragraph>
       {Number(data.summary.salesAmount) > 0 ? (
         <div className="analytics-mix-content">
           <div
             className="analytics-donut"
             role="img"
-            aria-label="Кольцевая диаграмма суммы заказов по видам договоров"
+            aria-label="Кольцевая диаграмма суммы заказов по типам изделий и видам договоров"
           >
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -584,17 +592,20 @@ function Mix({
 export function AnalyticsOverview({
   data,
   openDetails,
+  paymentTrend,
 }: {
   data: CompanyOverview;
   openDetails: OpenDetails;
+  paymentTrend: ReactNode;
 }) {
   return (
     <>
       <Summary data={data} openDetails={openDetails} />
       <div className="analytics-overview-grid">
-        <AnalyticsTrend data={data} openDetails={openDetails} />
-        <Exposure data={data} openDetails={openDetails} />
         <Mix data={data} openDetails={openDetails} />
+        <Exposure data={data} openDetails={openDetails} />
+        <AnalyticsTrend data={data} openDetails={openDetails} />
+        {paymentTrend}
       </div>
       <div className="analytics-action-strip">
         <Typography.Text strong>Требует внимания</Typography.Text>

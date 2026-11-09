@@ -10,7 +10,7 @@ import type { CompanyDetailsQueryDto } from './company-overview.dto';
 export function companyFacts(scope: CompanyStatisticsScopeDto) {
   return Prisma.sql`
     scoped_orders AS (
-      SELECT o.id, o.order_date, o.showroom_id, o.customer_id, o.created_by_id
+      SELECT o.id, o.order_date, o.showroom_id, o.customer_id, o.created_by_id, o.product_type
       FROM orders o ${companyOrderWhere(scope)}
     ), scoped_contracts AS (
       SELECT c.* FROM contracts c JOIN scoped_orders o ON o.id = c.order_id
@@ -86,16 +86,18 @@ export function companyOverviewQuery(
     order_values AS (
       SELECT o.*, COALESCE(sum(c.total_amount), 0) AS amount,
         COALESCE(sum(c.total_amount) FILTER (WHERE c.kind = 'furniture'), 0) AS furniture,
+        COALESCE(sum(c.total_amount) FILTER (WHERE c.kind = 'furniture' AND (o.product_type = 'cabinetFurniture' OR o.product_type IS NULL)), 0) AS cabinet_furniture,
+        COALESCE(sum(c.total_amount) FILTER (WHERE c.kind = 'furniture' AND o.product_type = 'bed'), 0) AS bed,
         COALESCE(sum(c.total_amount) FILTER (WHERE c.kind = 'mattress'), 0) AS mattress,
         COALESCE(sum(c.total_amount) FILTER (WHERE c.kind = 'services'), 0) AS services
       FROM scoped_orders o LEFT JOIN scoped_contracts c ON c.order_id = o.id
-      GROUP BY o.id, o.order_date, o.showroom_id, o.customer_id, o.created_by_id
+      GROUP BY o.id, o.order_date, o.showroom_id, o.customer_id, o.created_by_id, o.product_type
     )
     SELECT foundation.*,
       ${summary(current, paymentPeriod(scope.period.dateFrom, scope.period.dateTo))} AS summary,
       ${scope.comparisonPeriod ? summary(previous, paymentPeriod(scope.comparisonPeriod.dateFrom, scope.comparisonPeriod.dateTo)) : Prisma.sql`NULL::jsonb`} AS "comparisonSummary",
       ${daily(current)} AS daily, ${daily(previous)} AS "comparisonDaily",
-      (SELECT jsonb_build_object('furniture', COALESCE(sum(furniture), 0)::text, 'mattress', COALESCE(sum(mattress), 0)::text, 'services', COALESCE(sum(services), 0)::text) FROM order_values WHERE ${current}) AS mix,
+      (SELECT jsonb_build_object('furniture', COALESCE(sum(furniture), 0)::text, 'cabinetFurniture', COALESCE(sum(cabinet_furniture), 0)::text, 'bed', COALESCE(sum(bed), 0)::text, 'mattress', COALESCE(sum(mattress), 0)::text, 'services', COALESCE(sum(services), 0)::text) FROM order_values WHERE ${current}) AS mix,
       ${companyExposure(today)} AS exposure
     FROM foundation
   `;
@@ -131,6 +133,12 @@ export function companyDetailsQuery(
     const kind = input.kind
       ? Prisma.sql`AND c.kind = ${input.kind}::contract_kind`
       : Prisma.empty;
+    const productFilter =
+      input.productType === 'cabinetFurniture'
+        ? Prisma.sql`AND (o.product_type = ${input.productType} OR o.product_type IS NULL)`
+        : input.productType
+          ? Prisma.sql`AND o.product_type = ${input.productType}`
+          : Prisma.empty;
     const amount = input.serviceKind
       ? Prisma.sql`COALESCE(sum((SELECT COALESCE(sum(l.line_total),0) FROM service_contract_lines l WHERE l.contract_id=c.id AND l.kind=${input.serviceKind}::service_kind)),0)`
       : Prisma.sql`COALESCE(sum(c.total_amount),0)`;
@@ -146,7 +154,7 @@ export function companyDetailsQuery(
       o.order_date AS date, ${amount} AS amount
       FROM scoped_orders o LEFT JOIN scoped_contracts c ON c.order_id = o.id ${kind}
       WHERE ${view === 'withoutSchedule' ? Prisma.sql`true` : orderPeriod(scope.period.dateFrom, scope.period.dateTo)} ${extra}
-      ${input.kind ? Prisma.sql`AND c.id IS NOT NULL` : Prisma.empty} ${input.customerId ? Prisma.sql`AND o.customer_id=${input.customerId}::uuid` : Prisma.empty} ${serviceFilter} ${mattressFilter}
+      ${input.kind ? Prisma.sql`AND c.id IS NOT NULL` : Prisma.empty} ${input.customerId ? Prisma.sql`AND o.customer_id=${input.customerId}::uuid` : Prisma.empty} ${serviceFilter} ${mattressFilter} ${productFilter}
       GROUP BY o.id, o.order_date`;
   }
   const page = input.page ?? 1;

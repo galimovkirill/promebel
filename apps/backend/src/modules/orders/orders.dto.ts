@@ -23,6 +23,8 @@ import { CustomerDto } from '../customers/customers.dto';
 import { SUPPORTED_ROLES } from '../../common/roles';
 import type { Role } from '../../common/roles';
 
+export const PRODUCT_TYPES = ['cabinetFurniture', 'bed'] as const;
+
 export const ELEVATOR_TYPES = ['none', 'freight', 'passenger'] as const;
 
 const trim = ({ value }: { value: unknown }) =>
@@ -83,6 +85,12 @@ export class MattressInputDto {
 }
 
 export class CreateOrderDto {
+  @ApiProperty({ type: String, enum: [...PRODUCT_TYPES] })
+  @IsIn(PRODUCT_TYPES, {
+    message: 'Выберите тип изделия: «Корпусная мебель» или «Кровать».',
+  })
+  productType!: (typeof PRODUCT_TYPES)[number];
+
   @ApiProperty({
     type: String,
     required: false,
@@ -455,6 +463,9 @@ export class OrderShowroomDto {
 }
 
 export class OrderDto {
+  @ApiProperty({ type: String, enum: [...PRODUCT_TYPES], nullable: true })
+  productType!: (typeof PRODUCT_TYPES)[number] | null;
+
   @ApiProperty({ type: String, nullable: true }) comment!: string | null;
   @ApiProperty({ type: String, nullable: true }) address!: string | null;
   @ApiProperty({ type: Number, nullable: true }) floor!: number | null;

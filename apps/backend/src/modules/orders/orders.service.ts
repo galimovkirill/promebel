@@ -1311,6 +1311,7 @@ export class OrdersService {
             ? input.address?.trim() || null
             : (existing?.address ?? null);
         const data = {
+          productType: input.productType,
           ...(input.comment !== undefined
             ? { comment: input.comment?.trim() || null }
             : {}),

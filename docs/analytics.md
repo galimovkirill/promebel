@@ -9,9 +9,17 @@ restriction independently.
 
 ## Available interface
 
-The «Обзор» tab contains four KPI cards, order dynamics,
+The «Обзор» tab contains four KPI cards, order and payment dynamics,
 current payment exposure, showroom rankings and the furniture/mattress/services
-value mix. KPI cards, chart bars, showroom rows and mix legend entries open
+value mix. In «Обзор», furniture is split by the order's `productType` into
+«Корпусная мебель» and «Кровати». Legacy NULL types count as cabinet furniture
+for analytics only; stored orders remain unchanged. Mattress and services totals
+remain separate. Each category opens its matching contract amounts and CSV
+export, with the same period/showroom/creator filters. The overview API retains
+`mix.furniture` as a compatible total and adds `mix.cabinetFurniture` and
+`mix.bed`; the displayed four parts reconcile to the full order amount.
+The «Клиенты и состав» tab retains its contract-kind breakdown.
+KPI cards, chart bars, showroom rows and mix legend entries open
 server-paginated detail drawers. The chart has an exact-value table alternative;
 «Все салоны» opens all matching showroom aggregates within the overview.
 Supplementary coverage and methodology sections and their unused API metadata
@@ -105,12 +113,13 @@ Payments represent incoming money only. The API no longer exposes refund/net
 metrics or payment-direction fields/filters; a retired `direction` query is
 rejected with 400. See the [removal and rollout plan](proposals/remove-payment-reversals.md).
 
-«Оплаты и рассрочки» is available at `/analytics?view=payments`, with the same
-applied filters and tab/history preservation. Its cash card shows incoming
-payments for the payment-date period. Comparisons use the shared resolved
+«Рассрочки» is available at `/analytics?view=payments`, with the same
+applied filters and tab/history preservation. The separate receipts card has been removed from this tab.
+The overview retains its incoming-payment KPI for the payment-date period. Comparisons use the shared resolved
 period; zero baselines do not produce misleading percentages.
 
-The payment chart shows receipts with selected-period bars and a comparison
+In «Обзор», the payment chart loads independently with the shared applied
+filters and its own loading/retry state. It shows receipts with selected-period bars and a comparison
 line. Long periods group by day/week/month as in the overview. Exact tooltip
 and table values use kopecks; only chart coordinates convert to floating point.
 Counts are labelled «Операций всего». Opening a bar selects its date interval
@@ -154,9 +163,9 @@ shared filter parameters. Switching tabs, applying/resetting filters and browser
 back/forward preserve the active tab and applied filter scope. Draft filters
 still apply only through «Применить».
 
-Company summary KPI cards remain in «Обзор». The tab contains a complete horizontal
-showroom ranking with amount/count switching, a sortable showroom table and a
-searchable creator table. Creator lists paginate locally; on phones they use
+Company summary KPI cards remain in «Обзор». The tab contains a sortable showroom table and a searchable creator table.
+The comparative showroom ranking chart has been removed; showroom rows still
+open their scoped analysis. Creator lists paginate locally; on phones they use
 compact records. Wide showroom tables scroll inside their own container.
 Both showroom and creator tables show order count, value, average order amount,
 share of the filtered company value and value change against the comparison
@@ -295,6 +304,10 @@ this is not a reconstructed historical or bank-reconciled balance.
 ### Details
 
 `GET /api/v1/statistics/company/details` accepts the shared filters plus:
+
+Overview furniture drilldowns accept `productType=cabinetFurniture|bed` only
+with `view=orders` and `kind=furniture`. Cabinet furniture includes NULL order
+types. The filter applies equally to rows, counts, full-result totals and CSV.
 
 Composition drilldowns additionally accept an optional `customerId` UUID for
 `orders`; `serviceKind=delivery|assembly|lifting|other` only with `kind=services`;

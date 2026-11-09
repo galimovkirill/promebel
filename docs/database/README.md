@@ -86,6 +86,13 @@ Existing rows retain all data and receive `NULL`; no backfill or default is
 needed. Adding the column briefly requires an exclusive table lock. Demo reset
 seeds both empty and multiline comments; its deletion order is unchanged.
 
+Migration `202611080004_order_product_type` adds nullable
+`orders.product_type` (`VARCHAR(20)`) checked against `cabinetFurniture` and
+`bed`. Existing orders keep NULL until edited; no type is inferred and no data
+is removed. The API requires an explicit type on creation and editing. Adding
+the column/constraint briefly locks the orders table; apply before restarting
+the updated backend. Demo reset seeds both types; deletion order is unchanged.
+
 ## Standalone creation alternative
 
 Миграция `202610100003_order_date_lifting_customer_passport` добавляет дату оформления заказа (`DATE`, значение по умолчанию — текущая дата по Москве), отдельный подъём (`NUMERIC(12,2)`, 0 для старых заказов) и необязательные паспортные поля клиента (`VARCHAR(32)`/`VARCHAR(255)`, NULL у прежних клиентов). Историческая дата оформления берётся из `created_at` по Москве. См. [журнал миграций](../history/migrations.md).

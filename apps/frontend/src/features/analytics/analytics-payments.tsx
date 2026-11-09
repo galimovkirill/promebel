@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import {
   Alert,
   Button,
@@ -5,6 +6,8 @@ import {
   Drawer,
   Empty,
   Grid,
+  Skeleton,
+  Space,
   Table,
   Typography,
 } from 'antd';
@@ -23,6 +26,9 @@ import {
 import type { TooltipContentProps, TooltipValueType } from 'recharts';
 import type { CompanyPayments } from '../../api/types';
 import { formatOrderDate } from '../orders/order-date';
+import { api } from '../../api/client';
+import { queryKeys } from '../../api/query-keys';
+import { analyticsSearchParams } from './analytics-filters';
 import type { AnalyticsFilters } from './analytics-filters';
 import type { AnalyticsDetailSelection } from './analytics-details';
 import {
@@ -32,7 +38,6 @@ import {
 } from './analytics-payment-records';
 import type { PaymentSelection, PaymentRow } from './analytics-payment-records';
 import {
-  analyticsChange,
   analyticsChartPoints,
   analyticsCount,
   analyticsKopecks,
@@ -68,6 +73,94 @@ function CashTooltip({ point }: { point: AnalyticsChartPoint }) {
     </div>
   );
 }
+function PaymentDrawer({
+  selection,
+  filters,
+  onClose,
+}: {
+  selection: PaymentSelection;
+  filters: AnalyticsFilters;
+  onClose: () => void;
+}) {
+  const [history, setHistory] = useState<PaymentRow | null>(null);
+  const mobile = Grid.useBreakpoint().md === false;
+  return (
+    <>
+      <Drawer
+        className="analytics-payment-drawer"
+        title={PAYMENT_TITLES[selection.view]}
+        open
+        onClose={onClose}
+        width={mobile ? '100%' : 1160}
+        closable={{ 'aria-label': 'Закрыть список платежей' }}
+      >
+        <PaymentRecords
+          key={JSON.stringify(selection)}
+          filters={filters}
+          selection={selection}
+          onHistory={setHistory}
+        />
+      </Drawer>
+      {history && (
+        <AnalyticsContractHistory
+          row={history}
+          onClose={() => setHistory(null)}
+        />
+      )}
+    </>
+  );
+}
+
+export function AnalyticsPaymentTrend({
+  filters,
+}: {
+  filters: AnalyticsFilters;
+}) {
+  const [selection, setSelection] = useState<PaymentSelection | null>(null);
+  const query = analyticsSearchParams(filters).toString();
+  const result = useQuery<CompanyPayments>({
+    queryKey: queryKeys.companyAnalyticsPayments(query),
+    queryFn: () => api(`/statistics/company/payments?${query}`),
+    retry: false,
+  });
+  if (result.isPending || result.isError) {
+    return (
+      <Card
+        className="analytics-cash-chart"
+        title={<Typography.Title level={2}>Динамика платежей</Typography.Title>}
+      >
+        {result.isPending ? (
+          <Skeleton active />
+        ) : (
+          <Alert
+            type="error"
+            showIcon
+            message="Не удалось загрузить динамику платежей"
+            description={
+              <Space direction="vertical">
+                <span>{result.error.message}</span>
+                <Button onClick={() => void result.refetch()}>Повторить</Button>
+              </Space>
+            }
+          />
+        )}
+      </Card>
+    );
+  }
+  return (
+    <>
+      <CashChart data={result.data} open={setSelection} />
+      {selection && (
+        <PaymentDrawer
+          selection={selection}
+          filters={filters}
+          onClose={() => setSelection(null)}
+        />
+      )}
+    </>
+  );
+}
+
 function CashChart({
   data,
   open,
@@ -454,13 +547,6 @@ export function AnalyticsPayments({
 }) {
   const [selection, setSelection] = useState<PaymentSelection | null>(null);
   const [history, setHistory] = useState<PaymentRow | null>(null);
-  const mobile = Grid.useBreakpoint().md === false;
-  const cashChange = analyticsChange(
-    data.summary.receiptsAmount,
-    data.comparisonSummary?.receiptsAmount ?? null,
-    true,
-  );
-
   const exposure = [
     {
       view: 'balance' as const,
@@ -489,25 +575,6 @@ export function AnalyticsPayments({
   ];
   return (
     <div className="analytics-payments">
-      <div className="analytics-payment-intro">
-        <span className="eyebrow">ОПЛАТЫ И РАССРОЧКИ</span>
-        <Typography.Title level={2}>
-          Движение денег и график оплат
-        </Typography.Title>
-      </div>
-      <div className="analytics-cash-kpis">
-        <Card>
-          <span>Поступления</span>
-          <strong>{analyticsMoney(data.summary.receiptsAmount)}</strong>
-          {cashChange && (
-            <div className="analytics-cash-change">
-              <span>{cashChange.badge}</span>
-              <small>{cashChange.absolute}</small>
-            </div>
-          )}
-        </Card>
-      </div>
-      <CashChart data={data} open={setSelection} />
       <section
         className="analytics-payment-current"
         aria-label="Текущие остатки и рассрочки"
@@ -622,21 +689,11 @@ export function AnalyticsPayments({
         />
       </Card>
       {selection && (
-        <Drawer
-          className="analytics-payment-drawer"
-          title={PAYMENT_TITLES[selection.view]}
-          open
+        <PaymentDrawer
+          selection={selection}
+          filters={filters}
           onClose={() => setSelection(null)}
-          width={mobile ? '100%' : 1160}
-          closable={{ 'aria-label': 'Закрыть список платежей' }}
-        >
-          <PaymentRecords
-            key={JSON.stringify(selection)}
-            filters={filters}
-            selection={selection}
-            onHistory={setHistory}
-          />
-        </Drawer>
+        />
       )}
       {history && (
         <AnalyticsContractHistory

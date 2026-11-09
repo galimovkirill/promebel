@@ -64,6 +64,7 @@ export const fixtureShowroom: Showroom = {
   updatedAt: '2026-10-20T00:00:00.000Z',
 };
 export const fixtureOrder: Order = {
+  productType: 'cabinetFurniture',
   comment: null,
   address: null,
   floor: null,
@@ -284,6 +285,8 @@ export class MockCrm {
     })),
     mix: {
       furniture: '15200000.00',
+      cabinetFurniture: '7340000.00',
+      bed: '7860000.00',
       mattress: '1160000.00',
       services: '2100000.00',
     },
@@ -759,6 +762,7 @@ export const test = base.extend<{ api: MockCrm }>({
                 keys.push(
                   'view',
                   'kind',
+                  'productType',
                   'page',
                   'pageSize',
                   'customerId',
@@ -1048,6 +1052,8 @@ export const test = base.extend<{ api: MockCrm }>({
                     comparison === 'none' ? null : { ...overview.summary };
                   overview.mix = {
                     furniture: '0.00',
+                    cabinetFurniture: '0.00',
+                    bed: '0.00',
                     mattress: '0.00',
                     services: '0.00',
                   };

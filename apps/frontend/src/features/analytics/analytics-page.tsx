@@ -21,7 +21,7 @@ import type {
 } from '../../api/types';
 import { AnalyticsOverview } from './analytics-overview';
 import { AnalyticsTeam } from './analytics-team';
-import { AnalyticsPayments } from './analytics-payments';
+import { AnalyticsPayments, AnalyticsPaymentTrend } from './analytics-payments';
 import { AnalyticsComposition } from './analytics-composition';
 import { AnalyticsDetails } from './analytics-details';
 import type { AnalyticsDetailSelection } from './analytics-details';
@@ -174,7 +174,7 @@ export function AnalyticsPage() {
           [
             { id: 'overview', label: 'Обзор' },
             { id: 'team', label: 'Салоны и сотрудники' },
-            { id: 'payments', label: 'Оплаты и рассрочки' },
+            { id: 'payments', label: 'Рассрочки' },
             { id: 'composition', label: 'Клиенты и состав' },
           ] as const
         ).map((tab) => {
@@ -237,6 +237,9 @@ export function AnalyticsPage() {
             />
           ) : (
             <AnalyticsOverview
+              paymentTrend={
+                <AnalyticsPaymentTrend key={query} filters={filters} />
+              }
               data={data as CompanyOverview}
               openDetails={setDetail}
             />

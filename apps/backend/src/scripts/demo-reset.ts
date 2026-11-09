@@ -346,6 +346,7 @@ async function resetDemoData(email: string, password: string) {
           const showroom = showrooms[index % showrooms.length];
           orders.push({
             id: orderId,
+            productType: index % 2 === 0 ? 'cabinetFurniture' : 'bed',
             address,
             comment:
               index % 3 === 0

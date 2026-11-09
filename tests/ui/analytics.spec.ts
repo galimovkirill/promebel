@@ -38,7 +38,7 @@ test('company analytics foundation preserves filters without supplementary block
   ).toBeVisible();
   await expect(
     page.getByRole('navigation', { name: 'Разделы аналитики' }),
-  ).toHaveText('ОбзорСалоны и сотрудникиОплаты и рассрочкиКлиенты и состав');
+  ).toHaveText('ОбзорСалоны и сотрудникиРассрочкиКлиенты и состав');
   await expect(page.getByText('Полнота данных', { exact: true })).toHaveCount(
     0,
   );
@@ -528,7 +528,7 @@ test('company analytics overview reconciles summaries and opens scoped details',
   await expect(page.locator('.analytics-bar-focus:visible')).toContainText(
     '10.10.2026',
   );
-  await page.locator('.analytics-trend-chart').screenshot({
+  await page.locator('.analytics-trend .analytics-trend-chart').screenshot({
     path: info.outputPath('analytics-focused-chart.png'),
     animations: 'disabled',
   });
@@ -586,22 +586,94 @@ test('company analytics overview supports chart tables and contract-kind details
   ).toBeVisible();
   await page
     .locator('.analytics-mix-legend')
-    .getByRole('button', { name: /^Мебель/ })
+    .getByRole('button', { name: /^Корпусная мебель/ })
     .click();
   await expect
     .poll(() => api.analyticsDetailsQueries.at(-1))
     .toContain('kind=furniture');
-  await expect(page.getByRole('dialog')).toContainText(
-    'Суммы только по выбранному виду договора',
+  expect(api.analyticsDetailsQueries.at(-1)).toContain(
+    'productType=cabinetFurniture',
   );
   await expect(page.getByRole('dialog')).toContainText(
-    /Итого: 15\s200\s000,00\s₽/,
+    'Суммы только по выбранному типу изделия',
+  );
+  await expect(page.getByRole('dialog')).toContainText(
+    /Итого: 7\s340\s000,00\s₽/,
   );
   await page.screenshot({
     path: info.outputPath('analytics-kind-details.png'),
     fullPage: true,
     animations: 'disabled',
   });
+});
+
+test('company analytics overview splits furniture by product type and scopes exports', async ({
+  page,
+  api,
+}, info) => {
+  await page.goto(`/analytics?${period}`);
+  const mix = page.locator('.analytics-mix');
+  const legend = mix.locator('.analytics-mix-legend');
+  await expect(legend.getByRole('button')).toHaveCount(4);
+  await expect(
+    legend.getByRole('button', { name: /^Корпусная мебель/ }),
+  ).toContainText(/7\s340\s000,00\s₽/);
+  await expect(legend.getByRole('button', { name: /^Кровати/ })).toContainText(
+    /7\s860\s000,00\s₽/,
+  );
+  await expect(legend.getByRole('button', { name: /^Матрасы/ })).toBeVisible();
+  await expect(legend.getByRole('button', { name: /^Услуги/ })).toBeVisible();
+  await expect(legend.getByRole('button', { name: /^Мебель/ })).toHaveCount(0);
+  await expect(
+    legend.getByRole('button', { name: /^Корпусная мебель/ }),
+  ).toContainText('39,8%');
+  await expect(legend.getByRole('button', { name: /^Кровати/ })).toContainText(
+    '42,6%',
+  );
+  await mix.screenshot({
+    path: info.outputPath('analytics-product-type-mix.png'),
+    animations: 'disabled',
+  });
+  await legend.getByRole('button', { name: /^Кровати/ }).click();
+  const details = page.getByRole('dialog', {
+    name: 'Кровати · суммы договоров',
+    exact: true,
+  });
+  await expect(details).toContainText(/Итого: 7\s860\s000,00\s₽/);
+  await expect(details).toContainText('Записей: 31');
+  expect(api.analyticsDetailsQueries.at(-1)).toContain(
+    'kind=furniture&productType=bed',
+  );
+  await readAnalyticsDownload(
+    page,
+    details.getByRole('button', {
+      name: 'Экспорт списка заказов CSV',
+      exact: true,
+    }),
+    info,
+    'analytics-bed-orders.csv',
+  );
+  expect(api.analyticsCsvQueries.at(-1)).toContain(
+    'kind=furniture&productType=bed',
+  );
+  await page
+    .getByRole('button', { name: 'Закрыть подробности', exact: true })
+    .click();
+  await legend.getByRole('button', { name: /^Корпусная мебель/ }).click();
+  const cabinet = page.getByRole('dialog', {
+    name: 'Корпусная мебель · суммы договоров',
+    exact: true,
+  });
+  await expect(cabinet).toContainText(/Итого: 7\s340\s000,00\s₽/);
+  await expect(cabinet).toContainText('Записей: 31');
+  expect(api.analyticsDetailsQueries.at(-1)).toContain(
+    'productType=cabinetFurniture',
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    )
+    .toBe(true);
 });
 
 test('company analytics overview handles zero comparison and incoming payment detail recovery', async ({
@@ -643,7 +715,7 @@ test('company analytics overview handles zero comparison and incoming payment de
   });
 });
 
-test('company analytics team reconciles rankings and drills into showroom creators and orders', async ({
+test('company analytics team reconciles showroom metrics and drills into creators and orders', async ({
   page,
   api,
 }, info) => {
@@ -670,14 +742,20 @@ test('company analytics team reconciles rankings and drills into showroom creato
   await expect(
     page.locator('.analytics-team > .analytics-team-summary'),
   ).toHaveCount(0);
-  const ranking = page.locator('.analytics-team-ranking');
-  await expect(ranking.locator('.analytics-team-bar')).toHaveCount(4);
-  await expect(ranking).toContainText('Салон без заказов');
-  await expect(ranking).toContainText('Архив');
-  await expect(ranking).toContainText('Без салона');
-  await expect(ranking.locator('.analytics-team-bar').first()).toContainText(
-    /9\s800\s000,00\s₽/,
-  );
+  await expect(
+    page.getByRole('heading', {
+      name: 'Салоны · сравнительный рейтинг',
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  const showrooms = page.locator('.analytics-team-showrooms');
+  await expect(showrooms.locator('tbody tr.ant-table-row')).toHaveCount(4);
+  await expect(showrooms).toContainText('Салон без заказов');
+  await expect(showrooms).toContainText('Архив');
+  await expect(showrooms).toContainText('Без салона');
+  await expect(
+    showrooms.locator('tbody tr.ant-table-row').first(),
+  ).toContainText(/9\s800\s000,00\s₽/);
   await expect
     .poll(() =>
       page.evaluate(
@@ -699,7 +777,9 @@ test('company analytics team reconciles rankings and drills into showroom creato
   await creators
     .getByRole('button', { name: 'Предыдущая страница', exact: true })
     .click();
-  await ranking.locator('.analytics-team-bar').first().click();
+  await showrooms
+    .getByRole('button', { name: fixtureShowroom.name, exact: true })
+    .click();
   const drawer = page.getByRole('dialog', {
     name: `Салон · ${fixtureShowroom.name}`,
     exact: true,
@@ -765,7 +845,7 @@ test('company analytics team preserves multiple showroom and creator filters wit
     /7\s400\s000,00\s₽/,
   );
   await expect(
-    page.locator('.analytics-team-bars .analytics-team-bar'),
+    page.locator('.analytics-team-showrooms tbody tr.ant-table-row'),
   ).toHaveCount(2);
   const creators = page.locator('.analytics-team-creators');
   await expect(creators).toContainText('Иванова Анна Сергеевна');
@@ -828,7 +908,10 @@ test('company analytics team recovers from errors and retains zero activity rows
     status: 500,
     message: 'Database unavailable.',
   });
-  await page.locator('.analytics-team-bar').first().click();
+  await page
+    .locator('.analytics-team-showrooms')
+    .getByRole('button', { name: fixtureShowroom.name, exact: true })
+    .click();
   const drawer = page.getByRole('dialog', {
     name: `Салон · ${fixtureShowroom.name}`,
     exact: true,
@@ -848,8 +931,10 @@ test('company analytics team recovers from errors and retains zero activity rows
   await expect(page.getByRole('alert')).toContainText(
     'Нет заказов за выбранный период',
   );
-  await expect(page.locator('.analytics-team-bar')).toHaveCount(2);
-  await expect(page.locator('.analytics-team-ranking')).toContainText('0,00');
+  await expect(
+    page.locator('.analytics-team-showrooms tbody tr.ant-table-row'),
+  ).toHaveCount(2);
+  await expect(page.locator('.analytics-team-showrooms')).toContainText('0,00');
   await expect(page.locator('.analytics-team-creators')).toContainText(
     'Администратор Алексей',
   );
@@ -865,16 +950,12 @@ test('company analytics payments reconcile cash charts and the paginated payment
   api,
 }, info) => {
   await page.goto(`/analytics?${period}`);
-  await page
-    .getByRole('link', { name: 'Оплаты и рассрочки', exact: true })
-    .click();
+  await page.getByRole('link', { name: 'Рассрочки', exact: true }).click();
   await expect(page).toHaveURL(/view=payments/);
-  await expect(page.locator('.analytics-cash-kpis')).toContainText(
-    /14\s020\s000,00\s₽/,
-  );
-  await expect(page.locator('.analytics-cash-kpis')).not.toContainText(
-    'Возвраты',
-  );
+  await expect(page.locator('.analytics-cash-kpis')).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { name: 'Динамика платежей', exact: true }),
+  ).toHaveCount(0);
   await expect(page.getByLabel('Показатель динамики платежей')).toHaveCount(0);
   const ledger = page.locator('.analytics-payment-ledger');
   await expect(ledger.locator('.analytics-detail-total')).toContainText(
@@ -918,6 +999,7 @@ test('company analytics payments reconcile cash charts and the paginated payment
   await history
     .getByRole('button', { name: 'Закрыть историю платежей' })
     .click();
+  await page.getByRole('link', { name: 'Обзор', exact: true }).click();
   const chart = page.locator('.analytics-cash-chart');
   await chart.getByRole('button', { name: /Платежи за 29.10.2026:/ }).click();
   const receipts = page.getByRole('dialog', {
@@ -964,14 +1046,17 @@ test('company analytics payments reconcile cash charts and the paginated payment
     .click();
   await expect(page).toHaveURL(/dateFrom=2026-10-01/);
   await page.goBack();
-  await expect(page).toHaveURL(/view=payments/);
+  await expect(page).not.toHaveURL(/view=payments/);
   await page.goto(
-    '/analytics?dateFrom=2026-10-28&dateTo=2026-10-31&comparison=previous&view=payments',
-  );
-  await expect(page.locator('.analytics-cash-kpis')).toContainText(
-    /960\s000,00\s₽/,
+    '/analytics?dateFrom=2026-10-28&dateTo=2026-10-31&comparison=previous',
   );
   const receiptChart = page.locator('.analytics-cash-chart');
+  await expect(
+    receiptChart.getByRole('button', {
+      name: 'Показать таблицу платежей',
+      exact: true,
+    }),
+  ).toBeVisible();
   await receiptChart.screenshot({
     path: info.outputPath('analytics-receipt-cash.png'),
     animations: 'disabled',
@@ -988,6 +1073,54 @@ test('company analytics payments reconcile cash charts and the paginated payment
       .getByRole('dialog', { name: 'Платежи за период', exact: true })
       .locator('.analytics-detail-total'),
   ).toContainText(/240\s000,00\s₽/);
+});
+
+test('company analytics overview loads payment dynamics independently and recovers without false zeros', async ({
+  page,
+  api,
+}, info) => {
+  api.fail('GET', '/api/v1/statistics/company/payments', {
+    status: 500,
+    message: 'Database unavailable.',
+  });
+  await page.goto(
+    `/analytics?${period}&creatorIds=2&showroomIds=${fixtureShowroom.id}`,
+  );
+  await expect(
+    page.getByRole('link', { name: 'Рассрочки', exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('.analytics-trend')).toBeVisible();
+  await expect(page.locator('.analytics-mix')).toBeVisible();
+  const chart = page.locator('.analytics-cash-chart');
+  await expect(chart.getByRole('alert')).toContainText(
+    'Не удалось загрузить динамику платежей',
+  );
+  await expect(
+    chart.getByRole('button', {
+      name: 'Показать таблицу платежей',
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await chart.screenshot({
+    path: info.outputPath('analytics-overview-payment-error.png'),
+    animations: 'disabled',
+  });
+  api.recover('GET', '/api/v1/statistics/company/payments');
+  await chart.getByRole('button', { name: 'Повторить', exact: true }).click();
+  await expect(
+    chart.getByRole('button', {
+      name: 'Показать таблицу платежей',
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect(api.analyticsPaymentsQueries.at(-1)).toContain('creatorIds=2');
+  expect(api.analyticsPaymentsQueries.at(-1)).toContain(
+    `showroomIds=${fixtureShowroom.id}`,
+  );
+  await chart.screenshot({
+    path: info.outputPath('analytics-overview-payment-chart.png'),
+    animations: 'disabled',
+  });
 });
 
 test('company analytics payments separate overdue aging, due today and future schedule balances', async ({
@@ -1057,9 +1190,7 @@ test('company analytics payments separate overdue aging, due today and future sc
   await page.goto(
     '/analytics?dateFrom=2027-01-01&dateTo=2027-01-31&comparison=none&view=payments',
   );
-  await expect(page.locator('.analytics-cash-chart')).toContainText(
-    'Нет платежей за выбранный период',
-  );
+  await expect(page.locator('.analytics-cash-chart')).toHaveCount(0);
   await expect(page.locator('.analytics-payment-current')).toContainText(
     /7\s320\s000,00\s₽/,
   );
@@ -1091,9 +1222,8 @@ test('company analytics payments recover summary, ledger and history errors with
   await expect(ledger.getByRole('alert')).toContainText(
     'Не удалось загрузить список платежей',
   );
-  await expect(page.locator('.analytics-cash-kpis')).toContainText(
-    /14\s020\s000,00\s₽/,
-  );
+  await expect(page.locator('.analytics-payment-current')).toBeVisible();
+  await expect(page.locator('.analytics-cash-kpis')).toHaveCount(0);
   api.recover('GET', '/api/v1/statistics/company/payment-details');
   await ledger.getByRole('button', { name: 'Повторить', exact: true }).click();
   await expect(ledger.locator('.analytics-detail-total')).toContainText(
@@ -1128,18 +1258,14 @@ test('company analytics payments show empty schedules and preserve dimension fil
   await page.goto(
     `/analytics?${period.replace('comparison=previous', 'comparison=none')}&view=payments&showroomIds=${fixtureShowroom.id}&creatorIds=2`,
   );
-  await expect(page.locator('.analytics-cash-chart')).toContainText(
-    'Нет платежей за выбранный период',
-  );
+  await expect(page.locator('.analytics-cash-chart')).toHaveCount(0);
   await expect(page.locator('.analytics-payment-upcoming')).toContainText(
     'Нет оставшихся платежей по графику на 30 дней',
   );
   await expect(page.locator('.analytics-payment-ledger')).toContainText(
     'Нет подходящих платежей',
   );
-  await expect(page.locator('.analytics-cash-kpis')).not.toContainText(
-    'Нет базы для сравнения',
-  );
+  await expect(page.locator('.analytics-cash-kpis')).toHaveCount(0);
   await page.screenshot({
     path: info.outputPath('analytics-payments-empty.png'),
     fullPage: true,
@@ -1152,6 +1278,9 @@ test('company analytics payments show empty schedules and preserve dimension fil
   await page.getByRole('link', { name: 'Обзор', exact: true }).click();
   await expect(page).toHaveURL(/creatorIds=2/);
   await expect(page).toHaveURL(new RegExp(`showroomIds=${fixtureShowroom.id}`));
+  await expect(page.locator('.analytics-cash-chart')).toContainText(
+    'Нет платежей за выбранный период',
+  );
 });
 
 test('company analytics composition reconciles buyers, contract mix and unknown mattress quantities', async ({
@@ -1328,6 +1457,14 @@ test('company analytics composition discloses service mismatches and scopes nonz
   await expect(page.locator('.analytics-contract-mix')).toContainText(
     /2\s100\s000,00\s₽/,
   );
+  await expect(
+    page.locator('.analytics-service-mix .analytics-composition-bars > button'),
+  ).toHaveCount(3);
+  await expect(
+    page
+      .locator('.analytics-service-mix')
+      .getByText('Прочие услуги', { exact: true }),
+  ).toHaveCount(0);
   await page.locator('.analytics-service-mix').screenshot({
     path: info.outputPath('analytics-services.png'),
     animations: 'disabled',
@@ -1466,9 +1603,7 @@ test('company analytics CSV downloads complete order and filtered payment datase
     animations: 'disabled',
   });
   await orders.getByRole('button', { name: 'Закрыть подробности' }).click();
-  await page
-    .getByRole('link', { name: 'Оплаты и рассрочки', exact: true })
-    .click();
+  await page.getByRole('link', { name: 'Рассрочки', exact: true }).click();
   const ledger = page.locator('.analytics-payment-ledger');
   await expect(ledger.locator('.analytics-detail-total')).toContainText(
     'Записей: 58',
@@ -1715,10 +1850,6 @@ test('company analytics year comparisons retain leap-day and final-day activity 
     '/analytics?dateFrom=2025-02-28&dateTo=2025-03-01&comparison=year',
   );
   for (const view of ['orders', 'payments']) {
-    if (view === 'payments')
-      await page
-        .getByRole('link', { name: 'Оплаты и рассрочки', exact: true })
-        .click();
     const chart = page.locator(
       view === 'orders' ? '.analytics-trend' : '.analytics-cash-chart',
     );

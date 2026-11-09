@@ -146,6 +146,7 @@ test('current order workflow and both supported employee roles', async ({
     productionDays: 25,
     productCost: '125000.50',
     prepayment: '62500.25',
+    productType: 'cabinetFurniture',
     deliveryDateFrom: '2026-11-08',
     deliveryDateTo: '2026-11-15',
     deliveryCost: '1250.99',

@@ -120,6 +120,7 @@ enum CustomerType {
 }
 
 model Order {
+  productType    String?           @map("product_type") @db.VarChar(20)
   comment        String?
   id             String            @id @db.Uuid
   address        String?

@@ -31,6 +31,8 @@ export class CompanyDailyDto {
 }
 export class CompanyMixDto {
   @ApiProperty() furniture!: string;
+  @ApiProperty() cabinetFurniture!: string;
+  @ApiProperty() bed!: string;
   @ApiProperty() mattress!: string;
   @ApiProperty() services!: string;
 }
@@ -81,6 +83,15 @@ export class CompanyDetailsQueryDto extends CompanyStatisticsQueryDto {
   @IsOptional()
   @IsIn(['furniture', 'mattress', 'services'])
   kind?: 'furniture' | 'mattress' | 'services';
+  @ApiProperty({
+    enum: ['cabinetFurniture', 'bed'],
+    required: false,
+    description:
+      'Furniture order details only; cabinetFurniture includes legacy orders without a product type.',
+  })
+  @IsOptional()
+  @IsIn(['cabinetFurniture', 'bed'])
+  productType?: 'cabinetFurniture' | 'bed';
   @ApiProperty({ required: false, format: 'uuid' })
   @IsOptional()
   @IsUUID('4')

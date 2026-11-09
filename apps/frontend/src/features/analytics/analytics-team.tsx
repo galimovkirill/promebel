@@ -13,7 +13,6 @@ import {
   Grid,
   Input,
   List,
-  Segmented,
   Skeleton,
   Table,
   Tag,
@@ -370,26 +369,6 @@ export function AnalyticsTeam({
     direction: 'desc',
   });
   const [focused, setFocused] = useState<Showroom | null>(null);
-  const [metric, setMetric] = useState<'amount' | 'count'>('amount');
-  const rows = [...data.showrooms].sort((a, b) =>
-    metric === 'amount'
-      ? moneySort(b.metrics.salesAmount, a.metrics.salesAmount)
-      : b.metrics.orderCount - a.metrics.orderCount,
-  );
-  const max = rows.reduce((n, r) => {
-    const v =
-      metric === 'amount'
-        ? analyticsKopecks(r.metrics.salesAmount)
-        : BigInt(r.metrics.orderCount);
-    return v > n ? v : n;
-  }, 0n);
-  const progress = (row: Showroom) => {
-    const v =
-      metric === 'amount'
-        ? analyticsKopecks(row.metrics.salesAmount)
-        : BigInt(row.metrics.orderCount);
-    return max > 0n ? Number((v * 10000n) / max) / 100 : 0;
-  };
   const label = (row: Showroom) => (
     <>
       <span>{row.name}</span>
@@ -420,60 +399,6 @@ export function AnalyticsTeam({
           description="Салоны и сотрудники остаются в списках с нулевыми показателями. Сравнение доступно, если за предыдущий период есть данные."
         />
       )}
-      <Card
-        className="analytics-team-ranking"
-        title={
-          <Typography.Title level={2}>
-            Салоны · сравнительный рейтинг
-          </Typography.Title>
-        }
-        extra={
-          <Segmented
-            aria-label="Показатель рейтинга салонов"
-            value={metric}
-            onChange={(v) => setMetric(v as 'amount' | 'count')}
-            options={[
-              { label: 'Сумма', value: 'amount' },
-              { label: 'Количество', value: 'count' },
-            ]}
-          />
-        }
-      >
-        <Typography.Paragraph type="secondary">
-          Все салоны, включая архивные и без заказов. Доли — от суммы заказов в
-          выборке. Нажмите на салон, чтобы открыть его анализ.
-        </Typography.Paragraph>
-        <div className="analytics-team-bars">
-          {rows.length ? (
-            rows.map((row, i) => (
-              <button
-                className="analytics-team-bar"
-                key={row.id ?? 'unassigned'}
-                onClick={() => setFocused(row)}
-              >
-                <span className="analytics-team-rank">{i + 1}</span>
-                <span className="analytics-team-bar-name">{label(row)}</span>
-                <span className="analytics-team-track">
-                  <i style={{ width: `${progress(row)}%` }} />
-                </span>
-                <span className="analytics-team-bar-value">
-                  <strong>
-                    {metric === 'amount'
-                      ? analyticsMoney(row.metrics.salesAmount)
-                      : `Заказов: ${analyticsCount(row.metrics.orderCount)}`}
-                  </strong>
-                  <small>
-                    {share(row.metrics.salesAmount, data.summary.salesAmount)}{' '}
-                    суммы · заказов: {analyticsCount(row.metrics.orderCount)}
-                  </small>
-                </span>
-              </button>
-            ))
-          ) : (
-            <Empty description="Нет салонов в выборке" />
-          )}
-        </div>
-      </Card>
       <Card
         className="analytics-team-showrooms"
         extra={

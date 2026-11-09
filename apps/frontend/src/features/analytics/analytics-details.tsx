@@ -39,6 +39,7 @@ export type AnalyticsDetailSelection = {
   mattressSeries?: string;
   mattressDetails?: 'unknown';
   kind?: 'furniture' | 'mattress' | 'services';
+  productType?: 'cabinetFurniture' | 'bed';
 };
 export function analyticsOrderLink(number: string) {
   return `/orders?${new URLSearchParams({ 'filters[0][field]': 'number', 'filters[0][operator]': 'contains', 'filters[0][value]': number })}`;
@@ -69,6 +70,7 @@ export function AnalyticsDetails({
   params.set('page', String(page));
   params.set('pageSize', '25');
   if (selection.kind) params.set('kind', selection.kind);
+  if (selection.productType) params.set('productType', selection.productType);
   if (selection.customerId) params.set('customerId', selection.customerId);
   if (selection.serviceKind) params.set('serviceKind', selection.serviceKind);
   if (selection.mattressSeries)
@@ -122,9 +124,11 @@ export function AnalyticsDetails({
             ? 'По дате платежа, включая заказы прошлых периодов.'
             : `По дате заказа: ${analyticsRange(selection.dateFrom ?? filters.dateFrom, selection.dateTo ?? filters.dateTo)}.`}{' '}
         С учётом выбранных салонов и создателей.
-        {selection.serviceKind
-          ? ' Суммы только за выбранную услугу.'
-          : selection.kind && ' Суммы только по выбранному виду договора.'}
+        {selection.productType
+          ? ' Суммы только по выбранному типу изделия.'
+          : selection.serviceKind
+            ? ' Суммы только за выбранную услугу.'
+            : selection.kind && ' Суммы только по выбранному виду договора.'}
       </Typography.Paragraph>
       {result.isPending ? (
         <Skeleton active />

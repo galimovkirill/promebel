@@ -28,6 +28,24 @@ export async function selectOrderAssignments(page: Page, dialog: Locator) {
 
 export async function fillOrderDeliveryRange(dialog: Locator) {
   await dialog.getByRole('tab', { name: 'Заказ', exact: true }).click();
+  const productType = dialog.getByRole('combobox', {
+    name: 'Тип изделия',
+    exact: true,
+  });
+  if (
+    !(await productType.inputValue()) &&
+    !(await dialog
+      .locator('.ant-select-selection-item')
+      .filter({ hasText: /^(Корпусная мебель|Кровать)$/ })
+      .count())
+  ) {
+    await productType.press('ArrowDown');
+    await dialog
+      .page()
+      .locator('.ant-select-dropdown:visible')
+      .getByText('Корпусная мебель', { exact: true })
+      .click();
+  }
   const from = dialog.getByPlaceholder('От', { exact: true });
   if (!(await from.inputValue())) {
     await from.fill('08.11.2026');

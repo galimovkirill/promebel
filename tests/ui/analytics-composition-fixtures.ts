@@ -21,6 +21,7 @@ type Row = {
   creatorId: string;
   customerId: string | null;
   amount: string;
+  productType: 'cabinetFurniture' | 'bed' | null;
   mix: Record<Kind, string>;
   lines: Record<Service, string>;
   series: string | null;
@@ -81,6 +82,12 @@ function orders(mode: Mode): Row[] {
       creatorId: i < 8 ? '1' : '2',
       customerId: i < 58 ? customerId(i % 29) : null,
       amount,
+      productType:
+        i === 0
+          ? null
+          : i % 2 === 0
+            ? ('cabinetFurniture' as const)
+            : ('bed' as const),
       mix: {
         furniture: money(cents(amount) - cents(mattress) - cents(services)),
         mattress,
@@ -220,6 +227,11 @@ export function analyticsCompositionFixture(
       rows = rows.filter((r) => r.customerId === params.get('customerId'));
     if (params.get('view') === 'withoutCustomer')
       rows = rows.filter((r) => !r.customerId);
+    if (params.get('productType'))
+      rows = rows.filter(
+        (r) =>
+          (r.productType ?? 'cabinetFurniture') === params.get('productType'),
+      );
     if (kind === 'mattress')
       rows = rows.filter((r) => cents(r.mix.mattress) > 0n);
     if (service) rows = rows.filter((r) => cents(r.lines[service]) > 0n);
