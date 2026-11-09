@@ -164,8 +164,6 @@ export function analyticsFinanceResponse(
           : view === 'overdue'
             ? overdue
             : currentMonth;
-    if (params.get('dueDate'))
-      rows = rows.filter((r) => r.date === params.get('dueDate'));
     rows = [...rows].sort((a, b) =>
       view === 'ledger'
         ? b.date.localeCompare(a.date) || b.id.localeCompare(a.id)
@@ -227,13 +225,6 @@ export function analyticsFinanceResponse(
       overpaidContractCount: 0,
     },
     currentMonthPeriod: month,
-    currentMonthDaily: Array.from({ length: 30 }, (_, i) => {
-      const date = new Date(Date.parse(month.dateFrom) + i * 86400000)
-        .toISOString()
-        .slice(0, 10);
-      const rows = currentMonth.filter((r) => r.date === date);
-      return { date, amount: sum(rows), orderCount: orderCount(rows) };
-    }),
   };
 }
 export function analyticsFinanceHistory(

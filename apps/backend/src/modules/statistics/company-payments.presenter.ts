@@ -45,7 +45,6 @@ export function presentCompanyPayments(
       : [];
   };
   const month = currentMonthPeriod(row.exposure.asOfDate);
-  const currentMonth = new Map(row.currentMonthDaily.map((r) => [r.date, r]));
   return {
     options: row.options,
     scope,
@@ -62,10 +61,5 @@ export function presentCompanyPayments(
       currentMonthAmount: analyticsMoney(row.exposure.currentMonthAmount),
     },
     currentMonthPeriod: month,
-    currentMonthDaily: dates(month.dateFrom, month.dateTo).map((date) => ({
-      date,
-      orderCount: currentMonth.get(date)?.orderCount ?? 0,
-      amount: analyticsMoney(currentMonth.get(date)?.amount ?? '0'),
-    })),
   };
 }

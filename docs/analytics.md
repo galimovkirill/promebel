@@ -46,7 +46,7 @@ are implemented, including the optional CSV export stage.
 ### CSV export
 
 CSV controls export orders and scoped detail lists, payment/current-installment
-records, showrooms, creators, buyers, contract mix, services and mattress series.
+records, showrooms, creators and mattress series.
 Exports use the applied shared and section filters, not draft changes. Creator
 search and showroom/creator table sorting are retained. Pagination is ignored:
 the download contains every matching row, up to 10,000. Larger results return
@@ -63,13 +63,13 @@ untrusted text is protected against spreadsheet-formula injection. Unknown
 mattress quantities remain unknown, rather than zero. Spreadsheet import settings
 can still affect how numeric cells are displayed.
 
-Five admin-only endpoints under `/api/v1/statistics/company/` provide downloads:
-`details.csv`, `payment-details.csv`, `buyers.csv`, `team.csv` and
-`composition.csv`. The first three reuse their JSON endpoint's validated filters
+Four admin-only endpoints under `/api/v1/statistics/company/` provide downloads:
+`details.csv`, `payment-details.csv`, `team.csv` and
+`composition.csv`. The first two reuse their JSON endpoint's validated filters
 and ignore valid pagination parameters. `team.csv` accepts `table=showrooms|creators`,
 trimmed `search` (maximum 767 characters), `sort=name|count|amount|average|showroomCount`
 and `direction=asc|desc`; showroom-count sorting is valid only for creators.
-`composition.csv` accepts `table=contracts|services|mattressSeries`. Invalid inputs
+`composition.csv` accepts only `table=mattressSeries` (also the default). Invalid inputs
 return 400, anonymous sessions 401 and designers 403. Successful responses use
 `text/csv`, an attachment filename and `Cache-Control: no-store`.
 
@@ -97,17 +97,6 @@ to historical order dates limit this classification; it is not conversion or
 customer registration analysis. Type proportions use distinct linked buyers as
 their denominator, not orders. Unlinked orders remain in company/contract totals
 and are disclosed separately.
-
-Contract amounts are aggregated once per order before customer grouping; mix
-parts sum to the selected order value. Contract-kind order counts can overlap.
-Paid-service uptake is orders with a positive services-contract total divided
-by **all selected orders**. Each service kind's uptake counts orders with a
-positive line total for that kind, using the same denominator. Delivery,
-assembly and other amounts use stored service-line totals. A separate
-reconciliation reports contract total minus line total and the number of
-mismatched contracts; differences are not silently assigned to a category.
-Service drilldowns show only the selected service's amounts and orders with a
-nonzero charge, rather than the entire services contract or order amount.
 
 Mattress units sum stored detail quantities, not contract counts. Series are
 grouped by trimmed stored names; blank/missing series use «Серия не указана».
@@ -162,9 +151,10 @@ The current section deliberately uses all order dates and today's Moscow date:
   Showroom/creator filters apply; the analytics date range does not.
   The card, detail drawer and CSV use the same resolved
   `currentMonthPeriod`. The API returns `currentMonthAmount`,
-  `currentMonthOrderCount`, and zero-filled `currentMonthDaily` (28–31 days).
+  `currentMonthOrderCount`. Unused `currentMonthDaily` aggregation is removed.
   The daily chart and its date table are removed from the installments tab.
-  `view=currentMonth` supports optional `dueDate` filtering within that month.
+  `view=currentMonth` returns the complete current-month list; the unused
+  single-day `dueDate` filter is rejected with 400.
   Retired `dueToday`/`upcoming` modes now return 400, and their amount/count/daily
   fields have been removed. CSV metadata includes the actual due-date range,
   and its filename uses that month. Deploy frontend and backend together.
@@ -264,31 +254,23 @@ codes/active flags and current role; emails/passwords/customer PII are absent.
 
 `GET /api/v1/statistics/company/overview` powers the page.
 `GET /api/v1/statistics/company/composition` independently requires `admin` and
-accepts the shared filters. It extends the shared response context with `summary`,
-nullable `comparisonSummary`, contract `mix`, service rows, `serviceCoverage`
-and `mattressSeries`. Monetary amounts are decimal strings; unknown mattress
+accepts the shared filters. It extends the shared response context with `summary`
+and `mattressSeries`. The summary contains order/customer-link counts, distinct
+first/repeat and individual/legal-entity buyer counts, and mattress-order count.
+Unused comparison summaries, contract/service breakdowns and service reconciliation
+are no longer calculated or returned. Monetary amounts are decimal strings; unknown mattress
 quantities/averages are explicitly nullable.
-
-`GET /api/v1/statistics/company/buyers` also requires `admin`. It accepts shared
-filters plus optional `segment=first|repeat`, `type=individual|legalEntity`,
-trimmed `search` (maximum 255 characters), `page` (1–1,000,000) and `pageSize`
-(1–100, default 25). It returns resolved scope, paginated rows, total buyers and
-their complete filtered order-value total. Rows include only customer ID,
-display name/type, segment, first global order date, last selected order date,
-selected order count/value and average. Names and metadata do not expose phone,
-passport, email, bank details or employee credentials. Rows/count/sum use one
-parameterized SELECT snapshot, ordered by value descending then name/ID.
 
 `GET /api/v1/statistics/company/payments` powers the finance tab. It accepts the
 shared period/comparison/showroom/creator filters and independently requires
 `admin`. Its response extends the shared context with cash `summary`, nullable
 `comparisonSummary`, zero-filled cash `daily`/`comparisonDaily`, current
 `exposure` (including current-month amount/count),
-`currentMonthPeriod` and 28–31 zero-filled `currentMonthDaily` dates. Money remains exact decimal strings.
+`currentMonthPeriod`. The removed chart has no daily schedule aggregation. Money remains exact decimal strings.
 
 `GET /api/v1/statistics/company/payment-details` accepts the same filters plus
 `view=ledger|balance|overdue|currentMonth`, `page` (1–1,000,000) and `pageSize`
-(1–100). Optional `dueDate=YYYY-MM-DD` applies only to `currentMonth`. Invalid combinations return 400 before querying. Unknown selected
+(1–100). The retired `dueDate` filter returns 400 before querying. Unknown selected
 IDs return 400; designers receive 403 and anonymous sessions 401.
 The response contains scope, view, as-of date, page, page size, total record count,
 exact full-result total amount and paginated rows. The `currentMonth` view
@@ -364,20 +346,18 @@ Overview furniture drilldowns accept `productType=cabinetFurniture|bed` only
 with `view=orders` and `kind=furniture`. Cabinet furniture includes NULL order
 types. The filter applies equally to rows, counts, full-result totals and CSV.
 
-Composition drilldowns additionally accept an optional `customerId` UUID for
-`orders`; `serviceKind=delivery|assembly|other` only with `kind=services`;
-and either `mattressSeries` (1–255 characters) or `mattressDetails=unknown` only
+Composition drilldowns accept either `mattressSeries` (1–255 characters) or `mattressDetails=unknown` only
 with `kind=mattress`. These filters are exclusive to the `orders` view. Series
 names match the normalized aggregate group. Invalid combinations return 400
 before querying. Existing consumers without these additive filters retain
 their previous behavior.
 
-| Parameter  | Values                                                                                  |
-| ---------- | --------------------------------------------------------------------------------------- |
-| `view`     | `orders` (default), `payments`, `withoutShowroom`, `withoutCustomer`, `withoutSchedule` |
-| `kind`     | Optional `furniture`, `mattress`, `services`; only valid for `orders`                   |
-| `page`     | 1–1,000,000, default 1                                                                  |
-| `pageSize` | 1–100, default 25                                                                       |
+| Parameter  | Values                                                                |
+| ---------- | --------------------------------------------------------------------- |
+| `view`     | `orders` (default), `payments`, `withoutCustomer`, `withoutSchedule`  |
+| `kind`     | Optional `furniture`, `mattress`, `services`; only valid for `orders` |
+| `page`     | 1–1,000,000, default 1                                                |
+| `pageSize` | 1–100, default 25                                                     |
 
 It returns the resolved `scope`, `view`, `basis`, `asOfDate`, `page`, `pageSize`,
 `total`, exact `totalAmount` over the complete filtered result and paginated
@@ -410,9 +390,7 @@ statistics endpoints and types remain compatible.
 Lifting is informational order data (`orders.lifting_cost`), excluded from every
 contract amount, order total, average, ranking, chart, drilldown and CSV export.
 Services contracts contain delivery and assembly only. A lifting-only order
-retains its order count with zero financial value. The service breakdown omits
-lifting; `serviceKind=lifting` returns 400. Reconciliation compares stored contract
-and service-line totals without additional subtraction.
+retains its order count with zero financial value. The removed `serviceKind` filter is rejected with 400.
 
 Migration `202611090001_informational_order_lifting` preserves lifting values on
 orders, removes their service lines, reduces affected contract totals and

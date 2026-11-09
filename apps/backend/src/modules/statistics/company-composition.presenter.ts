@@ -11,27 +11,7 @@ export function presentCompanyComposition(
   return {
     options: row.options,
     scope,
-    summary: {
-      ...row.summary,
-      salesAmount: analyticsMoney(row.summary.salesAmount),
-    },
-    comparisonSummary: row.comparisonSummary
-      ? {
-          ...row.comparisonSummary,
-          salesAmount: analyticsMoney(row.comparisonSummary.salesAmount),
-        }
-      : null,
-    mix: row.mix.map((r) => ({ ...r, amount: analyticsMoney(r.amount) })),
-    services: row.services.map((r) => ({
-      ...r,
-      amount: analyticsMoney(r.amount),
-    })),
-    serviceCoverage: {
-      ...row.serviceCoverage,
-      contractAmount: analyticsMoney(row.serviceCoverage.contractAmount),
-      lineAmount: analyticsMoney(row.serviceCoverage.lineAmount),
-      differenceAmount: analyticsMoney(row.serviceCoverage.differenceAmount),
-    },
+    summary: row.summary,
     mattressSeries: row.mattressSeries.map((r) => ({
       ...r,
       amount: analyticsMoney(r.amount),

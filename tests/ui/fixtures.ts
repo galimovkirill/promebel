@@ -250,7 +250,6 @@ export class MockCrm {
   analyticsTeamQueries: string[] = [];
   analyticsCsvQueries: string[] = [];
   analyticsCompositionQueries: string[] = [];
-  analyticsBuyerQueries: string[] = [];
   analyticsCompositionMode: 'normal' | 'empty' | 'mismatch' = 'normal';
   analyticsPaymentsQueries: string[] = [];
   analyticsPaymentDetailsQueries: string[] = [];
@@ -650,13 +649,12 @@ export const test = base.extend<{ api: MockCrm }>({
               return route.fulfill({ json: api.statistics });
             }
             const csvExport =
-              /\/company\/(?:details|payment-details|buyers|team|composition)\.csv$/.test(
+              /\/company\/(?:details|payment-details|team|composition)\.csv$/.test(
                 path,
               );
             const analyticsPath = csvExport ? path.slice(0, -4) : path;
             if (
               analyticsPath === '/api/v1/statistics/company/composition' ||
-              analyticsPath === '/api/v1/statistics/company/buyers' ||
               analyticsPath === '/api/v1/statistics/company/payments' ||
               analyticsPath === '/api/v1/statistics/company/payment-details' ||
               analyticsPath === '/api/v1/statistics/company/team' ||
@@ -676,8 +674,6 @@ export const test = base.extend<{ api: MockCrm }>({
                   total?: number;
                   showrooms?: unknown[];
                   creators?: unknown[];
-                  mix?: unknown[];
-                  services?: unknown[];
                   mattressSeries?: unknown[];
                 };
                 const table = searchParams.get('table');
@@ -687,11 +683,7 @@ export const test = base.extend<{ api: MockCrm }>({
                     ? payload.creators
                     : table === 'showrooms'
                       ? payload.showrooms
-                      : table === 'contracts'
-                        ? payload.mix
-                        : table === 'services'
-                          ? payload.services
-                          : payload.mattressSeries) ??
+                      : payload.mattressSeries) ??
                   [];
                 if (
                   analyticsPath.endsWith('/team') &&
@@ -743,13 +735,11 @@ export const test = base.extend<{ api: MockCrm }>({
                 'creatorIds',
               ];
               if (analyticsPath.endsWith('/payment-details'))
-                keys.push('view', 'dueDate', 'page', 'pageSize');
+                keys.push('view', 'page', 'pageSize');
               if (csvExport && analyticsPath.endsWith('/team'))
                 keys.push('table', 'search', 'sort', 'direction');
               if (csvExport && analyticsPath.endsWith('/composition'))
                 keys.push('table');
-              if (analyticsPath.endsWith('/buyers'))
-                keys.push('segment', 'type', 'search', 'page', 'pageSize');
               if (analyticsPath.endsWith('/details'))
                 keys.push(
                   'view',
@@ -757,8 +747,6 @@ export const test = base.extend<{ api: MockCrm }>({
                   'productType',
                   'page',
                   'pageSize',
-                  'customerId',
-                  'serviceKind',
                   'mattressSeries',
                   'mattressDetails',
                 );
@@ -769,8 +757,6 @@ export const test = base.extend<{ api: MockCrm }>({
                 api.analyticsCsvQueries.push(`${path}?${csvQuery}`);
               else if (analyticsPath.endsWith('/composition'))
                 api.analyticsCompositionQueries.push(searchParams.toString());
-              else if (analyticsPath.endsWith('/buyers'))
-                api.analyticsBuyerQueries.push(searchParams.toString());
               else if (analyticsPath.endsWith('/payments'))
                 api.analyticsPaymentsQueries.push(searchParams.toString());
               else if (analyticsPath.endsWith('/payment-details'))
@@ -826,25 +812,18 @@ export const test = base.extend<{ api: MockCrm }>({
                 showroomIds: searchParams.getAll('showroomIds'),
                 creatorIds: searchParams.getAll('creatorIds'),
               };
-              if (
-                analyticsPath.endsWith('/composition') ||
-                analyticsPath.endsWith('/buyers')
-              )
+              if (analyticsPath.endsWith('/composition'))
                 return fulfillAnalytics({
                   json: analyticsCompositionFixture(
                     result,
                     searchParams,
-                    analyticsPath.endsWith('/buyers')
-                      ? 'buyers'
-                      : 'composition',
+                    'composition',
                     api.analyticsCompositionMode,
                   ),
                 });
               if (
                 analyticsPath.endsWith('/details') &&
                 (searchParams.has('kind') ||
-                  searchParams.has('customerId') ||
-                  searchParams.has('serviceKind') ||
                   searchParams.has('mattressSeries') ||
                   searchParams.has('mattressDetails') ||
                   searchParams.get('view') === 'withoutCustomer')
@@ -1093,9 +1072,7 @@ export const test = base.extend<{ api: MockCrm }>({
                 const page = Number(searchParams.get('page') ?? 1);
                 const pageSize = Number(searchParams.get('pageSize') ?? 25);
                 let rows = analyticsOrderRows();
-                if (view === 'withoutShowroom')
-                  rows = rows.filter((row) => !row.showroomId);
-                else if (view === 'withoutCustomer') rows = rows.slice(0, 3);
+                if (view === 'withoutCustomer') rows = rows.slice(0, 3);
                 else if (view === 'withoutSchedule') rows = rows.slice(0, 9);
                 else if (view === 'payments')
                   rows = [

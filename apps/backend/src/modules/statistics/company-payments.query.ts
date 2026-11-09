@@ -70,10 +70,7 @@ export function companyPaymentsQuery(
       ${summary(current)} AS summary,
       ${scope.comparisonPeriod ? summary(previous) : Prisma.sql`NULL::jsonb`} AS "comparisonSummary",
       ${daily(current)} AS daily, ${daily(previous)} AS "comparisonDaily",
-      ${companyPaymentExposure(today)} AS exposure,
-      COALESCE((SELECT jsonb_agg(jsonb_build_object('date',date,'amount',amount,'orderCount',orders) ORDER BY date)
-        FROM (SELECT due_date::text AS date,sum(balance)::text AS amount,count(DISTINCT order_id)::int AS orders
-          FROM schedule_balances WHERE balance>0 AND ${currentMonthCondition(today)} GROUP BY due_date) d),'[]'::jsonb) AS "currentMonthDaily"
+      ${companyPaymentExposure(today)} AS exposure
     FROM foundation
   `;
 }
@@ -101,8 +98,7 @@ export function companyPaymentDetailsQuery(
         : currentMonthCondition(today);
     facts = Prisma.sql`SELECT s.id::text,c.order_id,c.id AS contract_id,c.number,s.due_date AS date,s.balance AS amount,
       s.scheduled_amount,s.paid_amount,GREATEST(${today}::date-s.due_date,0)::int AS days_overdue,NULL::text AS purpose
-      FROM schedule_balances s JOIN scoped_contracts c ON c.id=s.contract_id WHERE s.balance>0 AND ${due}
-      ${input.dueDate ? Prisma.sql`AND s.due_date=${input.dueDate}::date` : Prisma.empty}`;
+      FROM schedule_balances s JOIN scoped_contracts c ON c.id=s.contract_id WHERE s.balance>0 AND ${due}`;
   }
   const assigned = scope.showroomIds.filter((id) => id !== 'unassigned');
   const validShowrooms = assigned.length

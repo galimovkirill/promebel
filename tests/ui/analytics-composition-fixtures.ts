@@ -1,7 +1,6 @@
 import type {
   CompanyAnalyticsContext,
   CompanyComposition,
-  CompanyBuyers,
   CompanyDetails,
 } from '../../apps/frontend/src/api/types';
 const firstShowroom = '10000000-0000-4000-8000-000000000001';
@@ -124,9 +123,9 @@ function orders(mode: Mode): Row[] {
 export function analyticsCompositionFixture(
   foundation: CompanyAnalyticsContext,
   params: URLSearchParams,
-  view: 'composition' | 'buyers' | 'details',
+  view: 'composition' | 'details',
   mode: Mode,
-): CompanyComposition | CompanyBuyers | CompanyDetails {
+): CompanyComposition | CompanyDetails {
   const all = orders(mode);
   const matches = (r: Row) =>
     (!foundation.scope.showroomIds.length ||
@@ -142,7 +141,7 @@ export function analyticsCompositionFixture(
   const current = period(foundation.scope.period);
   const sum = (rows: Row[], field?: (r: Row) => string) =>
     rows.reduce((n, r) => n + cents(field ? field(r) : r.amount), 0n);
-  const buyers = (rows: Row[], from: string): CompanyBuyers['data'] =>
+  const buyers = (rows: Row[], from: string) =>
     [
       ...new Set(
         rows.map((r) => r.customerId).filter((id): id is string => !!id),
@@ -181,7 +180,6 @@ export function analyticsCompositionFixture(
       m = rows.filter((r) => cents(r.mix.mattress) > 0n);
     return {
       orderCount: rows.length,
-      salesAmount: money(sum(rows)),
       linkedOrderCount: rows.filter((r) => r.customerId).length,
       withoutCustomerOrderCount: rows.filter((r) => !r.customerId).length,
       buyerCount: b.length,
@@ -190,41 +188,11 @@ export function analyticsCompositionFixture(
       individualBuyerCount: b.filter((r) => r.type === 'individual').length,
       legalEntityBuyerCount: b.filter((r) => r.type === 'legalEntity').length,
       mattressOrderCount: m.length,
-      mattressContractCount: m.length,
-      mattressKnownQuantity: m.reduce((n, r) => n + (r.quantity ?? 0), 0),
-      mattressMissingDetailsCount: m.filter((r) => r.quantity === null).length,
-      serviceOrderCount: rows.filter((r) => cents(r.mix.services) > 0n).length,
     };
   };
-  if (view === 'buyers') {
-    const filtered = buyers(current, foundation.scope.period.dateFrom).filter(
-      (r) =>
-        (!params.get('segment') || r.segment === params.get('segment')) &&
-        (!params.get('type') || r.type === params.get('type')) &&
-        (!params.get('search') ||
-          r.name
-            .toLocaleLowerCase('ru-RU')
-            .includes(params.get('search')!.toLocaleLowerCase('ru-RU'))),
-    );
-    const page = Number(params.get('page') ?? 1),
-      pageSize = Number(params.get('pageSize') ?? 25);
-    return {
-      scope: foundation.scope,
-      total: filtered.length,
-      totalAmount: money(
-        filtered.reduce((n, r) => n + cents(r.salesAmount), 0n),
-      ),
-      page,
-      pageSize,
-      data: filtered.slice((page - 1) * pageSize, page * pageSize),
-    };
-  }
   if (view === 'details') {
     let rows = current;
-    const kind = params.get('kind') as Kind | null,
-      service = params.get('serviceKind') as Service | null;
-    if (params.get('customerId'))
-      rows = rows.filter((r) => r.customerId === params.get('customerId'));
+    const kind = params.get('kind') as Kind | null;
     if (params.get('view') === 'withoutCustomer')
       rows = rows.filter((r) => !r.customerId);
     if (params.get('productType'))
@@ -234,13 +202,11 @@ export function analyticsCompositionFixture(
       );
     if (kind === 'mattress')
       rows = rows.filter((r) => cents(r.mix.mattress) > 0n);
-    if (service) rows = rows.filter((r) => cents(r.lines[service]) > 0n);
     if (params.get('mattressSeries'))
       rows = rows.filter((r) => r.series === params.get('mattressSeries'));
     if (params.get('mattressDetails'))
       rows = rows.filter((r) => r.series === null);
-    const amount = (r: Row) =>
-      service ? r.lines[service] : kind ? r.mix[kind] : r.amount;
+    const amount = (r: Row) => (kind ? r.mix[kind] : r.amount);
     rows = [...rows].sort(
       (a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id),
     );
@@ -274,23 +240,6 @@ export function analyticsCompositionFixture(
       })),
     };
   }
-  const mix = (['furniture', 'mattress', 'services'] as const).map((kind) => {
-    const rows =
-      kind === 'mattress'
-        ? current.filter((r) => cents(r.mix.mattress) > 0n)
-        : current;
-    return {
-      kind,
-      amount: money(sum(rows, (r) => r.mix[kind])),
-      orderCount: rows.length,
-      contractCount: rows.length,
-    };
-  });
-  const services = (['delivery', 'assembly', 'other'] as const).map((kind) => ({
-    kind,
-    amount: money(sum(current, (r) => r.lines[kind])),
-    orderCount: current.filter((r) => cents(r.lines[kind]) > 0n).length,
-  }));
   const mattressRows = current.filter((r) => cents(r.mix.mattress) > 0n);
   const series = [...new Set(mattressRows.map((r) => r.series))].map(
     (series) => {
@@ -310,30 +259,9 @@ export function analyticsCompositionFixture(
       };
     },
   );
-  const contract = sum(current, (r) => r.mix.services),
-    lines = services.reduce((n, r) => n + cents(r.amount), 0n);
   return {
     ...foundation,
     summary: summary(current, foundation.scope.period.dateFrom),
-    comparisonSummary: foundation.scope.comparisonPeriod
-      ? summary(
-          period(foundation.scope.comparisonPeriod),
-          foundation.scope.comparisonPeriod.dateFrom,
-        )
-      : null,
-    mix,
-    services,
     mattressSeries: series,
-    serviceCoverage: {
-      contractAmount: money(contract),
-      lineAmount: money(lines),
-      differenceAmount: money(contract - lines),
-      mismatchContractCount: current.filter(
-        (r) =>
-          Object.entries(r.lines)
-            .filter(([kind]) => kind !== 'lifting')
-            .reduce((n, [, v]) => n + cents(v), 0n) !== cents(r.mix.services),
-      ).length,
-    },
   };
 }

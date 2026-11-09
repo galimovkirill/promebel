@@ -36,17 +36,9 @@ import type {
   CompanyPaymentRowDto,
 } from './company-payments.dto';
 
-import {
-  companyCompositionQuery,
-  companyBuyersQuery,
-} from './company-composition.query';
+import { companyCompositionQuery } from './company-composition.query';
 import { presentCompanyComposition } from './company-composition.presenter';
 import type { CompositionRow } from './company-composition.presenter';
-import type {
-  CompanyBuyersQueryDto,
-  CompanyBuyerRowDto,
-} from './company-composition.dto';
-import { analyticsOrderMetrics } from './company-overview.presenter';
 
 import type {
   CompanyTeamExportQueryDto,
@@ -56,7 +48,6 @@ import {
   COMPANY_EXPORT_MAX_ROWS,
   detailsCsv,
   paymentDetailsCsv,
-  buyersCsv,
   teamCsv,
   compositionCsv,
 } from './company-export';
@@ -175,16 +166,6 @@ export class StatisticsService {
       input,
     );
   }
-  async exportCompanyBuyers(input: CompanyBuyersQueryDto) {
-    return buyersCsv(
-      await this.companyBuyers({
-        ...input,
-        page: 1,
-        pageSize: COMPANY_EXPORT_MAX_ROWS + 1,
-      }),
-      input,
-    );
-  }
   async exportCompanyTeam(input: CompanyTeamExportQueryDto) {
     if (input.table !== 'creators' && input.sort === 'showroomCount')
       throw new BadRequestException(
@@ -205,27 +186,6 @@ export class StatisticsService {
     this.validateCompanySelections(scope, row);
     return presentCompanyComposition(row, scope);
   }
-  async companyBuyers(input: CompanyBuyersQueryDto) {
-    const scope = await this.resolveCompanyScope(input);
-    const [row] = await this.prisma.$queryRaw<
-      {
-        options: OptionsRow['options'];
-        data: CompanyBuyerRowDto[];
-        total: number;
-        totalAmount: string;
-      }[]
-    >(companyBuyersQuery(scope, input));
-    this.validateCompanySelections(scope, row);
-    return {
-      scope,
-      data: row.data.map((r) => ({ ...r, ...analyticsOrderMetrics(r) })),
-      total: row.total,
-      totalAmount: analyticsMoney(row.totalAmount),
-      page: input.page ?? 1,
-      pageSize: input.pageSize ?? 25,
-    };
-  }
-
   async companyPayments(input: CompanyStatisticsQueryDto) {
     const now = new Date();
     const scope = await this.resolveCompanyScope(input, now);
@@ -242,11 +202,6 @@ export class StatisticsService {
     const scope = await this.resolveCompanyScope(input, now);
     const asOfDate = companyStatisticsScope({}, now).period.dateTo;
     const view = input.view ?? 'ledger';
-    if (input.dueDate && view !== 'currentMonth') {
-      throw new BadRequestException(
-        'Проверьте фильтры выбранного списка платежей.',
-      );
-    }
     const [row] = await this.prisma.$queryRaw<
       {
         selectionValid: boolean;
@@ -310,8 +265,6 @@ export class StatisticsService {
     if (
       (input.productType &&
         (view !== 'orders' || input.kind !== 'furniture')) ||
-      (input.customerId && view !== 'orders') ||
-      (input.serviceKind && (view !== 'orders' || input.kind !== 'services')) ||
       ((input.mattressSeries || input.mattressDetails) &&
         (view !== 'orders' || input.kind !== 'mattress')) ||
       (input.mattressSeries && input.mattressDetails)

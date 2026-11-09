@@ -784,10 +784,6 @@ test('company payment analytics validate independent cash and current-schedule s
             installmentPlanCount: 2,
             overpaidContractCount: 1,
           },
-          currentMonthDaily: [
-            { date: '2026-11-05', amount: '10.05', orderCount: 1 },
-            { date: '2026-11-06', amount: '9.95', orderCount: 1 },
-          ],
         },
       ];
     },
@@ -837,10 +833,7 @@ test('company payment analytics validate independent cash and current-schedule s
     assert.equal('upcomingDaily' in data, false);
     assert.equal('aging' in data, false);
     assert.ok(!calls[0].sql.includes('aging_groups'));
-    assert.equal(data.currentMonthDaily.length, 30);
-    assert.equal(data.currentMonthDaily[0].date, '2026-11-01');
-    assert.equal(data.currentMonthDaily[29].date, '2026-11-30');
-    assert.equal(data.currentMonthDaily[2].amount, '0.00');
+    assert.equal(Object.hasOwn(data, 'currentMonthDaily'), false);
     assert.equal(JSON.stringify(data).includes('hidden@example.test'), false);
     const noCompare = await request(server)
       .get(`${base}/payments?comparison=none`)
@@ -872,7 +865,7 @@ test('company payment analytics validate independent cash and current-schedule s
     await request(server)
       .get(`${base}/payment-details?view=currentMonth&dueDate=2026-11-05`)
       .set('x-test-user', '1')
-      .expect(200);
+      .expect(400);
     for (const params of [
       'view=dueToday',
       'view=upcoming',
@@ -912,7 +905,7 @@ test('company payment analytics validate independent cash and current-schedule s
   }
 });
 
-test('company buyer and composition analytics protect scopes, quantities and decimal averages', async () => {
+test('company composition analytics protect scopes, quantities and decimal averages', async () => {
   const calls = [];
   const id = '30000000-0000-4000-8000-000000000001';
   const options = {
@@ -921,7 +914,6 @@ test('company buyer and composition analytics protect scopes, quantities and dec
   };
   const summary = {
     orderCount: 3,
-    salesAmount: '9007199254740993.25',
     linkedOrderCount: 2,
     withoutCustomerOrderCount: 1,
     buyerCount: 2,
@@ -930,10 +922,6 @@ test('company buyer and composition analytics protect scopes, quantities and dec
     individualBuyerCount: 1,
     legalEntityBuyerCount: 1,
     mattressOrderCount: 2,
-    mattressContractCount: 2,
-    mattressKnownQuantity: 3,
-    mattressMissingDetailsCount: 1,
-    serviceOrderCount: 2,
   };
   const prisma = {
     user: {
@@ -971,51 +959,11 @@ test('company buyer and composition analytics protect scopes, quantities and dec
             ],
           },
         ];
-      if (query.sql.includes('filtered_buyers'))
-        return [
-          {
-            options,
-            total: 2,
-            totalAmount: summary.salesAmount,
-            data: [
-              {
-                id,
-                name: 'Тестовый Покупатель',
-                type: 'individual',
-                segment: 'repeat',
-                firstOrderDate: '2025-01-01',
-                lastOrderDate: '2026-10-02',
-                orderCount: 3,
-                salesAmount: summary.salesAmount,
-              },
-            ],
-          },
-        ];
       return [
         {
           options,
           coverage: {},
           summary,
-          comparisonSummary: query.sql.includes(
-            'NULL::jsonb AS "comparisonSummary"',
-          )
-            ? null
-            : summary,
-          mix: [
-            {
-              kind: 'furniture',
-              amount: summary.salesAmount,
-              orderCount: 3,
-              contractCount: 3,
-            },
-          ],
-          services: [{ kind: 'delivery', amount: '100.12', orderCount: 2 }],
-          serviceCoverage: {
-            contractAmount: '100.10',
-            lineAmount: '100.12',
-            differenceAmount: '-0.02',
-            mismatchContractCount: 1,
-          },
           mattressSeries: [
             {
               series: 'Комфорт',
@@ -1060,7 +1008,7 @@ test('company buyer and composition analytics protect scopes, quantities and dec
     await app.init();
     const server = app.getHttpServer(),
       base = '/api/v1/statistics/company';
-    for (const endpoint of ['composition', 'buyers']) {
+    for (const endpoint of ['composition']) {
       await request(server).get(`${base}/${endpoint}`).expect(401);
       await request(server)
         .get(`${base}/${endpoint}`)
@@ -1072,12 +1020,18 @@ test('company buyer and composition analytics protect scopes, quantities and dec
       .get(`${base}/composition?dateFrom=2026-10-01&dateTo=2026-10-31`)
       .set('x-test-user', '1')
       .expect(200);
-    assert.equal(response.body.summary.salesAmount, summary.salesAmount);
+    assert.equal(response.body.summary.buyerCount, summary.buyerCount);
     assert.equal(response.body.mattressSeries[0].averageUnitAmount, '333.34');
     assert.equal(response.body.mattressSeries[1].quantity, null);
     assert.equal(response.body.mattressSeries[1].averageUnitAmount, null);
     assert.equal(response.body.mattressSeries[1].amount, '50.00');
-    assert.equal(response.body.serviceCoverage.differenceAmount, '-0.02');
+    for (const field of [
+      'mix',
+      'services',
+      'serviceCoverage',
+      'comparisonSummary',
+    ])
+      assert.equal(Object.hasOwn(response.body, field), false);
     assert.equal(
       JSON.stringify(response.body).includes('hidden@example.test'),
       false,
@@ -1086,23 +1040,8 @@ test('company buyer and composition analytics protect scopes, quantities and dec
       .get(`${base}/composition?comparison=none`)
       .set('x-test-user', '1')
       .expect(200);
-    assert.equal(none.body.comparisonSummary, null);
-    const buyer = await request(server)
-      .get(
-        `${base}/buyers?segment=repeat&type=individual&search=%20Тест%20&page=2&pageSize=1`,
-      )
-      .set('x-test-user', '1')
-      .expect(200);
-    assert.equal(buyer.body.total, 2);
-    assert.equal(buyer.body.page, 2);
-    assert.equal(buyer.body.data[0].averageOrderAmount, '3002399751580331.08');
-    assert.equal(buyer.body.data[0].segment, 'repeat');
-    assert.equal(buyer.body.data[0].firstOrderDate, '2025-01-01');
-    assert.equal(buyer.body.options, undefined);
-    assert.ok(calls.at(-1).values.includes('Тест'));
+    assert.equal(Object.hasOwn(none.body, 'comparisonSummary'), false);
     for (const params of [
-      `customerId=${id}`,
-      'kind=services&serviceKind=delivery',
       'kind=mattress&mattressSeries=Комфорт',
       'kind=mattress&mattressDetails=unknown',
     ]) {
@@ -1112,13 +1051,9 @@ test('company buyer and composition analytics protect scopes, quantities and dec
         .expect(200);
     }
     for (const [endpoint, params] of [
-      ['buyers', 'segment=other'],
-      ['buyers', 'type=company'],
-      ['buyers', 'page=0'],
-      ['buyers', 'pageSize=101'],
-      ['buyers', `search=${'a'.repeat(256)}`],
       ['composition', 'creatorIds=1;DROP'],
-      ['details', 'customerId=invalid'],
+      ['details', `customerId=${id}`],
+      ['details', 'view=withoutShowroom'],
       ['details', `view=payments&customerId=${id}`],
       ['details', 'kind=furniture&serviceKind=delivery'],
       ['details', 'serviceKind=other'],
@@ -1136,7 +1071,7 @@ test('company buyer and composition analytics protect scopes, quantities and dec
         .expect(400);
       assert.equal(calls.length, n);
     }
-    for (const endpoint of ['composition', 'buyers'])
+    for (const endpoint of ['composition'])
       await request(server)
         .get(`${base}/${endpoint}?creatorIds=999`)
         .set('x-test-user', '1')
@@ -1367,28 +1302,6 @@ test('analytics table CSV retains local search, sorting, comparisons and unknown
     '123,45',
     '',
   ]);
-  const services = parseAnalyticsCsv(
-    compositionCsv(
-      {
-        scope,
-        generatedAt: data.generatedAt,
-        summary: { orderCount: 2 },
-        services: [{ kind: 'delivery', amount: '110.00', orderCount: 2 }],
-        serviceCoverage: {
-          contractAmount: '100.00',
-          lineAmount: '110.00',
-          differenceAmount: '-10.00',
-          mismatchContractCount: 1,
-        },
-      },
-      { table: 'services' },
-    ).content,
-  );
-  assert.ok(
-    services.some(
-      (r) => r[0] === 'Разница договоры минус строки' && r[1] === '-10,00',
-    ),
-  );
 });
 
 test('company CSV downloads enforce admin access, ignore pagination and reject partial or oversized exports', async () => {
@@ -1426,24 +1339,6 @@ test('company CSV downloads enforce admin access, ignore pagination and reject p
     },
     $queryRaw: async (query) => {
       queries.push(query);
-      if (query.sql.includes('filtered_buyers'))
-        return [
-          {
-            options,
-            total: oversized ? 10001 : 3,
-            totalAmount: '600.00',
-            data: rows.map((r) => ({
-              id: r.id,
-              name: r.number,
-              type: 'individual',
-              segment: 'repeat',
-              firstOrderDate: '2025-01-01',
-              lastOrderDate: r.date,
-              orderCount: 1,
-              salesAmount: r.amount,
-            })),
-          },
-        ];
       if (query.sql.includes('creator_metrics'))
         return [
           {
@@ -1474,28 +1369,12 @@ test('company CSV downloads enforce admin access, ignore pagination and reject p
             ],
           },
         ];
-      if (query.sql.includes('service_contract_values'))
+      if (query.sql.includes('buyer_history'))
         return [
           {
             options,
             coverage: {},
             summary: metric,
-            comparisonSummary: null,
-            mix: [
-              {
-                kind: 'services',
-                amount: '100.00',
-                orderCount: 1,
-                contractCount: 1,
-              },
-            ],
-            services: [{ kind: 'delivery', amount: '100.00', orderCount: 1 }],
-            serviceCoverage: {
-              contractAmount: '100.00',
-              lineAmount: '100.00',
-              differenceAmount: '0.00',
-              mismatchContractCount: 0,
-            },
             mattressSeries: [
               {
                 series: null,
@@ -1563,7 +1442,6 @@ test('company CSV downloads enforce admin access, ignore pagination and reject p
     for (const endpoint of [
       'details',
       'payment-details',
-      'buyers',
       'team',
       'composition',
     ]) {
@@ -1574,6 +1452,13 @@ test('company CSV downloads enforce admin access, ignore pagination and reject p
         .get(`${base}/${endpoint}.csv?${period}`)
         .set('x-test-user', '2')
         .expect(403);
+    }
+    assert.equal(queries.length, 0);
+    for (const retired of ['buyers', 'buyers.csv']) {
+      await request(server)
+        .get(`${base}/${retired}`)
+        .set('x-test-user', '1')
+        .expect(404);
     }
     assert.equal(queries.length, 0);
     const response = await request(server)
@@ -1596,11 +1481,8 @@ test('company CSV downloads enforce admin access, ignore pagination and reject p
     assert.equal(response.text.includes('hidden@example.test'), false);
     for (const [endpoint, extra] of [
       ['payment-details', 'view=ledger'],
-      ['buyers', 'segment=repeat'],
       ['team', 'table=creators&sort=count&direction=asc'],
       ['composition', 'table=mattressSeries'],
-      ['composition', 'table=services'],
-      ['composition', 'table=contracts'],
     ]) {
       const before = queries.length;
       const file = await request(server)
@@ -1613,15 +1495,16 @@ test('company CSV downloads enforce admin access, ignore pagination and reject p
         assert.ok(file.text.includes('"10,12"'));
         assert.ok(file.text.includes("'=BAD()"));
       }
-      if (endpoint === 'buyers') assert.ok(file.text.includes('ЗАКАЗ-3/У'));
     }
     for (const [endpoint, extra] of [
       ['details', 'view=bad'],
       ['payment-details', 'view=overdue&direction=receipt'],
-      ['buyers', 'type=bad'],
+      ['payment-details', 'view=currentMonth&dueDate=2026-11-05'],
       ['team', 'table=other'],
       ['team', 'table=showrooms&sort=showroomCount'],
       ['composition', 'table=other'],
+      ['composition', 'table=services'],
+      ['composition', 'table=contracts'],
       ['details', 'role=admin'],
       ['details', 'pageSize=10001'],
     ]) {
@@ -1633,7 +1516,7 @@ test('company CSV downloads enforce admin access, ignore pagination and reject p
       assert.equal(queries.length, n);
     }
     oversized = true;
-    for (const endpoint of ['details', 'payment-details', 'buyers']) {
+    for (const endpoint of ['details', 'payment-details']) {
       const error = await request(server)
         .get(`${base}/${endpoint}.csv?${period}`)
         .set('x-test-user', '1')

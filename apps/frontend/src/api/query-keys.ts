@@ -31,8 +31,6 @@ export const queryKeys = {
     ['statistics', 'company', 'payments', query] as const,
   companyAnalyticsComposition: (query: string) =>
     ['statistics', 'company', 'composition', query] as const,
-  companyAnalyticsBuyers: (query: string) =>
-    ['statistics', 'company', 'buyers', query] as const,
   companyAnalyticsPaymentDetails: (query: string) =>
     ['statistics', 'company', 'payment-details', query] as const,
   companyAnalyticsTeam: (query: string) =>

@@ -81,13 +81,11 @@ export function companyDetailsQuery(
       FROM contract_payments p JOIN scoped_contracts c ON c.id = p.contract_id WHERE ${paymentPeriod(scope.period.dateFrom, scope.period.dateTo)}`;
   } else {
     const extra =
-      view === 'withoutShowroom'
-        ? Prisma.sql`AND o.showroom_id IS NULL`
-        : view === 'withoutCustomer'
-          ? Prisma.sql`AND o.customer_id IS NULL`
-          : view === 'withoutSchedule'
-            ? Prisma.sql`AND EXISTS (SELECT 1 FROM installment_plans p JOIN scoped_contracts c ON c.id = p.contract_id WHERE c.order_id = o.id AND NOT EXISTS (SELECT 1 FROM installment_schedule_items s WHERE s.contract_id = p.contract_id))`
-            : Prisma.empty;
+      view === 'withoutCustomer'
+        ? Prisma.sql`AND o.customer_id IS NULL`
+        : view === 'withoutSchedule'
+          ? Prisma.sql`AND EXISTS (SELECT 1 FROM installment_plans p JOIN scoped_contracts c ON c.id = p.contract_id WHERE c.order_id = o.id AND NOT EXISTS (SELECT 1 FROM installment_schedule_items s WHERE s.contract_id = p.contract_id))`
+          : Prisma.empty;
     const kind = input.kind
       ? Prisma.sql`AND c.kind = ${input.kind}::contract_kind`
       : Prisma.empty;
@@ -97,22 +95,16 @@ export function companyDetailsQuery(
         : input.productType
           ? Prisma.sql`AND o.product_type = ${input.productType}`
           : Prisma.empty;
-    const amount = input.serviceKind
-      ? Prisma.sql`COALESCE(sum((SELECT COALESCE(sum(l.line_total),0) FROM service_contract_lines l WHERE l.contract_id=c.id AND l.kind=${input.serviceKind}::service_kind)),0)`
-      : Prisma.sql`COALESCE(sum(c.total_amount),0)`;
-    const serviceFilter = input.serviceKind
-      ? Prisma.sql`AND EXISTS(SELECT 1 FROM scoped_contracts sc JOIN service_contract_lines l ON l.contract_id=sc.id WHERE sc.order_id=o.id AND l.kind=${input.serviceKind}::service_kind AND l.line_total>0)`
-      : Prisma.empty;
     const mattressFilter =
       input.mattressSeries || input.mattressDetails
         ? Prisma.sql`AND c.id IN (SELECT mc.id FROM scoped_contracts mc LEFT JOIN mattress_contract_details d ON d.contract_id=mc.id WHERE ${input.mattressDetails ? Prisma.sql`NULLIF(btrim(d.series),'') IS NULL` : Prisma.sql`btrim(d.series)=${input.mattressSeries}`})`
         : Prisma.empty;
     facts = Prisma.sql`SELECT o.id::text, o.id AS order_id,
       COALESCE((SELECT c.number FROM scoped_contracts c WHERE c.order_id = o.id AND c.kind = 'services' LIMIT 1), o.id::text) AS number,
-      o.order_date AS date, ${amount} AS amount
+      o.order_date AS date, COALESCE(sum(c.total_amount),0) AS amount
       FROM scoped_orders o LEFT JOIN scoped_contracts c ON c.order_id = o.id ${kind}
       WHERE ${view === 'withoutSchedule' ? Prisma.sql`true` : orderPeriod(scope.period.dateFrom, scope.period.dateTo)} ${extra}
-      ${input.kind ? Prisma.sql`AND c.id IS NOT NULL` : Prisma.empty} ${input.customerId ? Prisma.sql`AND o.customer_id=${input.customerId}::uuid` : Prisma.empty} ${serviceFilter} ${mattressFilter} ${productFilter}
+      ${input.kind ? Prisma.sql`AND c.id IS NOT NULL` : Prisma.empty} ${mattressFilter} ${productFilter}
       GROUP BY o.id, o.order_date`;
   }
   const page = input.page ?? 1;

@@ -68,6 +68,5 @@ export type CompanyTeam = components['schemas']['CompanyTeamDto'];
 
 export type CompanyPayments = components['schemas']['CompanyPaymentsDto'];
 export type CompanyComposition = components['schemas']['CompanyCompositionDto'];
-export type CompanyBuyers = components['schemas']['CompanyBuyersDto'];
 export type CompanyPaymentDetails =
   components['schemas']['CompanyPaymentDetailsDto'];

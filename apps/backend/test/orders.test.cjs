@@ -485,28 +485,11 @@ test('employees manage orders; only administrators may delete', async (t) => {
         const composition = (
           await agents.admin.get(`${base}/composition?${params}`).expect(200)
         ).body;
-        assert.equal(composition.summary.salesAmount, '1335.41');
-        assert.equal(composition.summary.serviceOrderCount, 2);
-        assert.equal(
-          composition.mix.find((row) => row.kind === 'services').amount,
-          '35.35',
-        );
-        assert.ok(composition.services.every((row) => row.kind !== 'lifting'));
-        assert.deepEqual(composition.serviceCoverage, {
-          contractAmount: '35.35',
-          lineAmount: '35.35',
-          differenceAmount: '0.00',
-          mismatchContractCount: 0,
-        });
-        const buyers = (
-          await agents.admin.get(`${base}/buyers?${params}`).expect(200)
-        ).body;
-        assert.equal(buyers.totalAmount, '1335.41');
+        assert.equal(composition.summary.orderCount, 3);
+        assert.equal(Object.hasOwn(composition.summary, 'salesAmount'), false);
         for (const [filter, expected] of [
           ['', '1335.41'],
           ['&kind=services', '35.35'],
-          ['&kind=services&serviceKind=delivery', '15.15'],
-          ['&kind=services&serviceKind=assembly', '20.20'],
         ]) {
           const detail = (
             await agents.admin
@@ -524,10 +507,9 @@ test('employees manage orders; only administrators may delete', async (t) => {
             `${base}/details?${params}&view=orders&kind=services&serviceKind=lifting`,
           )
           .expect(400);
-        const serviceCsv = await agents.admin
+        await agents.admin
           .get(`${base}/composition.csv?${params}&table=services`)
-          .expect(200);
-        assert.ok(!serviceCsv.text.includes('"Подъём"'));
+          .expect(400);
         const mine = (
           await agents.designer
             .get('/api/v1/statistics/me?dateFrom=2002-01-15&dateTo=2002-01-15')

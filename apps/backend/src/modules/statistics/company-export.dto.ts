@@ -35,11 +35,11 @@ export class CompanyTeamExportQueryDto extends CompanyStatisticsQueryDto {
 }
 export class CompanyCompositionExportQueryDto extends CompanyStatisticsQueryDto {
   @ApiProperty({
-    enum: ['contracts', 'services', 'mattressSeries'],
+    enum: ['mattressSeries'],
     required: false,
     default: 'mattressSeries',
   })
   @IsOptional()
-  @IsIn(['contracts', 'services', 'mattressSeries'])
-  table?: 'contracts' | 'services' | 'mattressSeries';
+  @IsIn(['mattressSeries'])
+  table?: 'mattressSeries';
 }

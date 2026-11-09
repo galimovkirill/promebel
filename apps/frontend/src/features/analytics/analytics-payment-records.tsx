@@ -32,7 +32,6 @@ import {
 
 export type PaymentSelection = {
   view: CompanyPaymentDetails['view'];
-  dueDate?: string;
   dateFrom?: string;
   dateTo?: string;
 };
@@ -65,7 +64,6 @@ export function PaymentRecords({
   params.set('page', String(page));
   const pageSize = mobile ? 10 : 25;
   params.set('pageSize', String(pageSize));
-  if (selection.dueDate) params.set('dueDate', selection.dueDate);
   const query = params.toString();
   const result = useQuery<CompanyPaymentDetails>({
     queryKey: queryKeys.companyAnalyticsPaymentDetails(query),
@@ -102,7 +100,6 @@ export function PaymentRecords({
           {selection.view === 'currentMonth' &&
             data?.currentMonthPeriod &&
             ` Сроки текущего месяца: ${analyticsRange(data.currentMonthPeriod.dateFrom, data.currentMonthPeriod.dateTo)}. Фильтр периода не применяется.`}
-          {selection.dueDate && ` Срок: ${formatOrderDate(selection.dueDate)}.`}
         </Typography.Paragraph>
         <div className="analytics-record-actions">
           <AnalyticsExportButton

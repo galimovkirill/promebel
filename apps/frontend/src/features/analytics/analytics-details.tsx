@@ -34,8 +34,6 @@ export type AnalyticsDetailSelection = {
   dateTo?: string;
   showroomId?: string;
   creatorId?: string;
-  customerId?: string;
-  serviceKind?: 'delivery' | 'assembly' | 'other';
   mattressSeries?: string;
   mattressDetails?: 'unknown';
   kind?: 'furniture' | 'mattress' | 'services';
@@ -72,8 +70,6 @@ export function AnalyticsDetails({
   params.set('pageSize', '25');
   if (selection.kind) params.set('kind', selection.kind);
   if (selection.productType) params.set('productType', selection.productType);
-  if (selection.customerId) params.set('customerId', selection.customerId);
-  if (selection.serviceKind) params.set('serviceKind', selection.serviceKind);
   if (selection.mattressSeries)
     params.set('mattressSeries', selection.mattressSeries);
   if (selection.mattressDetails)
@@ -122,9 +118,7 @@ export function AnalyticsDetails({
         С учётом выбранных салонов и создателей.
         {selection.productType
           ? ' Суммы только по выбранному типу изделия.'
-          : selection.serviceKind
-            ? ' Суммы только за выбранную услугу.'
-            : selection.kind && ' Суммы только по выбранному виду договора.'}
+          : selection.kind && ' Суммы только по выбранному виду договора.'}
       </Typography.Paragraph>
       {result.isPending ? (
         <Skeleton active />

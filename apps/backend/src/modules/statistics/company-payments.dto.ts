@@ -1,15 +1,7 @@
 import { StatisticsPeriodDto } from './statistics.dto';
 import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
-import {
-  IsDateString,
-  IsIn,
-  IsInt,
-  IsOptional,
-  Matches,
-  Max,
-  Min,
-} from 'class-validator';
+import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
 import {
   CompanyAnalyticsContextDto,
   CompanyStatisticsQueryDto,
@@ -43,11 +35,6 @@ export class CompanyPaymentExposureDto {
   @ApiProperty() installmentPlanCount!: number;
   @ApiProperty() overpaidContractCount!: number;
 }
-export class CompanyScheduledDayDto {
-  @ApiProperty({ format: 'date' }) date!: string;
-  @ApiProperty() amount!: string;
-  @ApiProperty() orderCount!: number;
-}
 export class CompanyPaymentsDto extends CompanyAnalyticsContextDto {
   @ApiProperty({ type: CompanyCashSummaryDto }) summary!: CompanyCashSummaryDto;
   @ApiProperty({ type: CompanyCashSummaryDto, nullable: true })
@@ -57,8 +44,6 @@ export class CompanyPaymentsDto extends CompanyAnalyticsContextDto {
   comparisonDaily!: CompanyCashDayDto[];
   @ApiProperty({ type: CompanyPaymentExposureDto })
   exposure!: CompanyPaymentExposureDto;
-  @ApiProperty({ type: [CompanyScheduledDayDto] })
-  currentMonthDaily!: CompanyScheduledDayDto[];
   @ApiProperty({ type: StatisticsPeriodDto })
   currentMonthPeriod!: StatisticsPeriodDto;
 }
@@ -67,11 +52,6 @@ export class CompanyPaymentDetailsQueryDto extends CompanyStatisticsQueryDto {
   @IsOptional()
   @IsIn(PAYMENT_VIEWS)
   view?: PaymentView;
-  @ApiProperty({ format: 'date', required: false })
-  @IsOptional()
-  @Matches(/^(?!0000)\d{4}-\d{2}-\d{2}$/)
-  @IsDateString({ strict: true })
-  dueDate?: string;
   @ApiProperty({ required: false, default: 1, minimum: 1, maximum: 1000000 })
   @IsOptional()
   @Type(() => Number)

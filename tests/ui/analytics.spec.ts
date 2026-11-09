@@ -1528,7 +1528,6 @@ test('company analytics composition reconciles buyers and unknown mattress quant
   await expect(
     page.getByRole('heading', { name: 'Покупатели за период', exact: true }),
   ).toHaveCount(0);
-  expect(api.analyticsBuyerQueries).toHaveLength(0);
   await page.screenshot({
     path: info.outputPath('analytics-composition.png'),
     fullPage: true,

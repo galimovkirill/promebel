@@ -596,22 +596,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/statistics/company/buyers.csv": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["StatisticsController_companyBuyersCsv"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/statistics/company/team.csv": {
         parameters: {
             query?: never;
@@ -652,22 +636,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["StatisticsController_companyComposition"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/statistics/company/buyers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["StatisticsController_companyBuyers"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1404,7 +1372,6 @@ export interface components {
         };
         CompanyBuyerSummaryDto: {
             orderCount: number;
-            salesAmount: string;
             linkedOrderCount: number;
             withoutCustomerOrderCount: number;
             buyerCount: number;
@@ -1413,29 +1380,6 @@ export interface components {
             individualBuyerCount: number;
             legalEntityBuyerCount: number;
             mattressOrderCount: number;
-            mattressContractCount: number;
-            mattressKnownQuantity: number;
-            mattressMissingDetailsCount: number;
-            serviceOrderCount: number;
-        };
-        CompanyContractMixDto: {
-            /** @enum {string} */
-            kind: "furniture" | "mattress" | "services";
-            amount: string;
-            orderCount: number;
-            contractCount: number;
-        };
-        CompanyServiceMixDto: {
-            /** @enum {string} */
-            kind: "delivery" | "assembly" | "other";
-            amount: string;
-            orderCount: number;
-        };
-        CompanyServiceCoverageDto: {
-            contractAmount: string;
-            lineAmount: string;
-            differenceAmount: string;
-            mismatchContractCount: number;
         };
         CompanyMattressSeriesDto: {
             series: string | null;
@@ -1451,34 +1395,7 @@ export interface components {
             scope: components["schemas"]["CompanyStatisticsScopeDto"];
             options: components["schemas"]["AnalyticsFilterOptionsDto"];
             summary: components["schemas"]["CompanyBuyerSummaryDto"];
-            comparisonSummary: components["schemas"]["CompanyBuyerSummaryDto"] | null;
-            mix: components["schemas"]["CompanyContractMixDto"][];
-            services: components["schemas"]["CompanyServiceMixDto"][];
-            serviceCoverage: components["schemas"]["CompanyServiceCoverageDto"];
             mattressSeries: components["schemas"]["CompanyMattressSeriesDto"][];
-        };
-        CompanyBuyerRowDto: {
-            id: string;
-            name: string;
-            /** @enum {string} */
-            type: "individual" | "legalEntity";
-            /** @enum {string} */
-            segment: "first" | "repeat";
-            /** Format: date */
-            firstOrderDate: string;
-            /** Format: date */
-            lastOrderDate: string;
-            orderCount: number;
-            salesAmount: string;
-            averageOrderAmount: string | null;
-        };
-        CompanyBuyersDto: {
-            scope: components["schemas"]["CompanyStatisticsScopeDto"];
-            data: components["schemas"]["CompanyBuyerRowDto"][];
-            total: number;
-            totalAmount: string;
-            page: number;
-            pageSize: number;
         };
         CompanyCashSummaryDto: {
             paymentCount: number;
@@ -1503,12 +1420,6 @@ export interface components {
             installmentPlanCount: number;
             overpaidContractCount: number;
         };
-        CompanyScheduledDayDto: {
-            /** Format: date */
-            date: string;
-            amount: string;
-            orderCount: number;
-        };
         CompanyPaymentsDto: {
             scope: components["schemas"]["CompanyStatisticsScopeDto"];
             options: components["schemas"]["AnalyticsFilterOptionsDto"];
@@ -1517,7 +1428,6 @@ export interface components {
             daily: components["schemas"]["CompanyCashDayDto"][];
             comparisonDaily: components["schemas"]["CompanyCashDayDto"][];
             exposure: components["schemas"]["CompanyPaymentExposureDto"];
-            currentMonthDaily: components["schemas"]["CompanyScheduledDayDto"][];
             currentMonthPeriod: components["schemas"]["StatisticsPeriodDto"];
         };
         CompanyPaymentRowDto: {
@@ -1621,7 +1531,7 @@ export interface components {
         CompanyDetailsDto: {
             scope: components["schemas"]["CompanyStatisticsScopeDto"];
             /** @enum {string} */
-            view: "orders" | "payments" | "withoutShowroom" | "withoutCustomer" | "withoutSchedule";
+            view: "orders" | "payments" | "withoutCustomer" | "withoutSchedule";
             /** Format: date */
             asOfDate: string;
             /** @enum {string} */
@@ -2811,13 +2721,11 @@ export interface operations {
                 showroomIds?: string[];
                 /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
                 creatorIds?: string[];
-                view?: "orders" | "payments" | "withoutShowroom" | "withoutCustomer" | "withoutSchedule";
+                view?: "orders" | "payments" | "withoutCustomer" | "withoutSchedule";
                 /** @description Only supported for the orders view; amounts include this kind only. */
                 kind?: "furniture" | "mattress" | "services";
                 /** @description Furniture order details only; cabinetFurniture includes legacy orders without a product type. */
                 productType?: "cabinetFurniture" | "bed";
-                customerId?: string;
-                serviceKind?: "delivery" | "assembly" | "other";
                 mattressSeries?: string;
                 mattressDetails?: "unknown";
                 page?: number;
@@ -2874,63 +2782,6 @@ export interface operations {
                 /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
                 creatorIds?: string[];
                 view?: "ledger" | "balance" | "overdue" | "currentMonth";
-                dueDate?: string;
-                page?: number;
-                pageSize?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description All matching records, UTF-8 CSV; pagination ignored. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/csv": string;
-                };
-            };
-            /** @description Invalid export filters. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Available only to administrators. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description More than 10,000 matching records; narrow filters. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    StatisticsController_companyBuyersCsv: {
-        parameters: {
-            query?: {
-                dateFrom?: string;
-                dateTo?: string;
-                /** @description All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted. */
-                allTime?: boolean;
-                comparison?: "previous" | "year" | "none";
-                /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
-                showroomIds?: string[];
-                /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
-                creatorIds?: string[];
-                segment?: "first" | "repeat";
-                type?: "individual" | "legalEntity";
-                search?: string;
                 page?: number;
                 pageSize?: number;
             };
@@ -3039,7 +2890,7 @@ export interface operations {
                 showroomIds?: string[];
                 /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
                 creatorIds?: string[];
-                table?: "contracts" | "services" | "mattressSeries";
+                table?: "mattressSeries";
             };
             header?: never;
             path?: never;
@@ -3122,54 +2973,6 @@ export interface operations {
             };
         };
     };
-    StatisticsController_companyBuyers: {
-        parameters: {
-            query?: {
-                dateFrom?: string;
-                dateTo?: string;
-                /** @description All recorded order/payment dates through today in Moscow. Omit dateFrom/dateTo; comparison must be none or omitted. */
-                allTime?: boolean;
-                comparison?: "previous" | "year" | "none";
-                /** @description Repeated showroomIds parameters; UUIDs or unassigned. Maximum 50. */
-                showroomIds?: string[];
-                /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
-                creatorIds?: string[];
-                segment?: "first" | "repeat";
-                type?: "individual" | "legalEntity";
-                search?: string;
-                page?: number;
-                pageSize?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompanyBuyersDto"];
-                };
-            };
-            /** @description Invalid buyer filters. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Available only to administrators. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     StatisticsController_companyPayments: {
         parameters: {
             query?: {
@@ -3226,7 +3029,6 @@ export interface operations {
                 /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
                 creatorIds?: string[];
                 view?: "ledger" | "balance" | "overdue" | "currentMonth";
-                dueDate?: string;
                 page?: number;
                 pageSize?: number;
             };
@@ -3358,13 +3160,11 @@ export interface operations {
                 showroomIds?: string[];
                 /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
                 creatorIds?: string[];
-                view?: "orders" | "payments" | "withoutShowroom" | "withoutCustomer" | "withoutSchedule";
+                view?: "orders" | "payments" | "withoutCustomer" | "withoutSchedule";
                 /** @description Only supported for the orders view; amounts include this kind only. */
                 kind?: "furniture" | "mattress" | "services";
                 /** @description Furniture order details only; cabinetFurniture includes legacy orders without a product type. */
                 productType?: "cabinetFurniture" | "bed";
-                customerId?: string;
-                serviceKind?: "delivery" | "assembly" | "other";
                 mattressSeries?: string;
                 mattressDetails?: "unknown";
                 page?: number;

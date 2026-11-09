@@ -52,10 +52,9 @@
 `GET /api/v1/statistics/company/team`,
 `GET /api/v1/statistics/company/payments`,
 `GET /api/v1/statistics/company/composition`,
-`GET /api/v1/statistics/company/buyers`,
 `GET /api/v1/statistics/company/payment-details` и
 `GET /api/v1/statistics/company/details` доступны только администратору.
-CSV-выгрузки `details.csv`, `payment-details.csv`, `buyers.csv`, `team.csv` и
+CSV-выгрузки `details.csv`, `payment-details.csv`, `team.csv` и
 `composition.csv` в том же разделе API также независимо требуют роль `admin`.
 Ограничение применяется независимо в навигации, маршруте и API.
 

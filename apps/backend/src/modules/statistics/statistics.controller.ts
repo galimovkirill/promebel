@@ -37,11 +37,7 @@ import {
   CompanyPaymentDetailsQueryDto,
 } from './company-payments.dto';
 
-import {
-  CompanyCompositionDto,
-  CompanyBuyersDto,
-  CompanyBuyersQueryDto,
-} from './company-composition.dto';
+import { CompanyCompositionDto } from './company-composition.dto';
 
 import {
   CompanyTeamExportQueryDto,
@@ -105,30 +101,6 @@ export class StatisticsController {
     response.send(file.content);
   }
 
-  @Get('company/buyers.csv')
-  @Roles('admin')
-  @ApiProduces('text/csv')
-  @ApiOkResponse({
-    description: 'All matching records, UTF-8 CSV; pagination ignored.',
-    content: { 'text/csv': { schema: { type: 'string', format: 'binary' } } },
-  })
-  @ApiBadRequestResponse({ description: 'Invalid export filters.' })
-  @ApiForbiddenResponse({ description: 'Available only to administrators.' })
-  @ApiUnprocessableEntityResponse({
-    description: 'More than 10,000 matching records; narrow filters.',
-  })
-  async companyBuyersCsv(
-    @Query() query: CompanyBuyersQueryDto,
-    @Res() response: Response,
-  ) {
-    const file = await this.statistics.exportCompanyBuyers(query);
-    response
-      .type('text/csv; charset=utf-8')
-      .attachment(file.filename)
-      .setHeader('Cache-Control', 'no-store');
-    response.send(file.content);
-  }
-
   @Get('company/team.csv')
   @Roles('admin')
   @ApiProduces('text/csv')
@@ -184,15 +156,6 @@ export class StatisticsController {
   @ApiForbiddenResponse({ description: 'Available only to administrators.' })
   companyComposition(@Query() query: CompanyStatisticsQueryDto) {
     return this.statistics.companyComposition(query);
-  }
-
-  @Get('company/buyers')
-  @Roles('admin')
-  @ApiOkResponse({ type: CompanyBuyersDto })
-  @ApiBadRequestResponse({ description: 'Invalid buyer filters.' })
-  @ApiForbiddenResponse({ description: 'Available only to administrators.' })
-  companyBuyers(@Query() query: CompanyBuyersQueryDto) {
-    return this.statistics.companyBuyers(query);
   }
 
   @Get('company/payments')

@@ -8,11 +8,7 @@ import type {
   CompanyDetailsDto,
   CompanyDetailsQueryDto,
 } from './company-overview.dto';
-import type {
-  CompanyBuyersDto,
-  CompanyBuyersQueryDto,
-  CompanyCompositionDto,
-} from './company-composition.dto';
+import type { CompanyCompositionDto } from './company-composition.dto';
 import type {
   CompanyPaymentDetailsDto,
   CompanyPaymentDetailsQueryDto,
@@ -71,13 +67,8 @@ const LABELS: Record<string, string> = {
   direction: 'Порядок сортировки',
   kind: 'Вид договора',
   productType: 'Тип изделия',
-  serviceKind: 'Услуга',
-  customerId: 'Покупатель (ID)',
   mattressSeries: 'Серия матрасов',
   mattressDetails: 'Подробности матрасов',
-  dueDate: 'Срок по графику',
-  segment: 'Покупки',
-  type: 'Тип клиента',
   search: 'Поиск',
   sort: 'Сортировка',
   table: 'Таблица',
@@ -88,14 +79,7 @@ const VALUES: Record<string, string> = {
   bed: 'Кровати',
   mattress: 'Матрасы',
   services: 'Услуги',
-  delivery: 'Доставка',
-  assembly: 'Сборка',
-  other: 'Прочие услуги',
   unknown: 'Не указаны',
-  first: 'Первичные',
-  repeat: 'Повторные',
-  individual: 'Физическое лицо',
-  legalEntity: 'Юридическое лицо',
   asc: 'По возрастанию',
   desc: 'По убыванию',
   name: 'Имя / название',
@@ -106,14 +90,12 @@ const VALUES: Record<string, string> = {
   showrooms: 'Салоны',
   creators: 'Сотрудники',
   mattressSeries: 'Серии матрасов',
-  contracts: 'Виды договоров',
   ledger: 'Платежи',
   orders: 'Заказы',
   payments: 'Платежи',
   balance: 'Остатки к оплате',
   overdue: 'Просроченные рассрочки',
   currentMonth: 'Остаток к оплате на текущий месяц',
-  withoutShowroom: 'Без салона',
   withoutCustomer: 'Без клиента',
   withoutSchedule: 'Рассрочки без графика',
 };
@@ -211,11 +193,8 @@ export function companyCsvReport(report: CsvReport) {
             'view',
             'kind',
             'productType',
-            'serviceKind',
             'mattressDetails',
             'direction',
-            'segment',
-            'type',
             'sort',
             'table',
           ].includes(key)
@@ -311,42 +290,6 @@ export function paymentDetailsCsv(
       money(r.paidAmount),
       r.daysOverdue === null ? text('') : integer(r.daysOverdue),
       text(r.purpose),
-    ]),
-  });
-}
-export function buyersCsv(
-  data: CompanyBuyersDto,
-  input: CompanyBuyersQueryDto,
-) {
-  return companyCsvReport({
-    title: 'Покупатели за период',
-    filename: 'company-buyers',
-    scope: data.scope,
-    basis: 'orderDate',
-    filters: input,
-    total: data.total,
-    totalAmount: data.totalAmount,
-    columns: [
-      'ID покупателя',
-      'Покупатель',
-      'Тип',
-      'Покупки',
-      'Первый заказ за всю историю',
-      'Последний заказ в выборке',
-      'Заказов за период',
-      'Сумма заказов, ₽',
-      'Средний чек, ₽',
-    ],
-    rows: data.data.map((r) => [
-      text(r.id),
-      text(r.name),
-      text(VALUES[r.type]),
-      text(VALUES[r.segment]),
-      text(date(r.firstOrderDate)),
-      text(date(r.lastOrderDate)),
-      integer(r.orderCount),
-      money(r.salesAmount),
-      money(r.averageOrderAmount),
     ]),
   });
 }
@@ -451,79 +394,32 @@ export function compositionCsv(
   input: CompanyCompositionExportQueryDto,
 ) {
   const table = input.table ?? 'mattressSeries';
-  if (table === 'mattressSeries')
-    return companyCsvReport({
-      title: 'Матрасы по сериям',
-      filename: 'company-mattress-series',
-      scope: data.scope,
-      basis: 'orderDate',
-      filters: { ...input, table },
-      total: data.mattressSeries.length,
-      columns: [
-        'Серия',
-        'Количество, шт.',
-        'Известное количество, шт.',
-        'Без подробностей, договоров',
-        'Договоров',
-        'Заказов',
-        'Сумма, ₽',
-        'Средняя цена за шт., ₽',
-      ],
-      rows: data.mattressSeries.map((r) => [
-        text(r.series ?? 'Серия не указана'),
-        r.quantity === null ? text('Неизвестно') : integer(r.quantity),
-        integer(r.knownQuantity),
-        integer(r.missingDetailsCount),
-        integer(r.contractCount),
-        integer(r.orderCount),
-        money(r.amount),
-        money(r.averageUnitAmount),
-      ]),
-    });
-  const rows = table === 'contracts' ? data.mix : data.services;
-  const report = companyCsvReport({
-    title: table === 'contracts' ? 'Состав суммы заказов' : 'Услуги в деталях',
-    filename: `company-${table}`,
+  return companyCsvReport({
+    title: 'Матрасы по сериям',
+    filename: 'company-mattress-series',
     scope: data.scope,
     basis: 'orderDate',
     filters: { ...input, table },
-    total: rows.length,
+    total: data.mattressSeries.length,
     columns: [
-      'Вид',
-      'Сумма, ₽',
-      'Заказов',
-      'Всего заказов в выборке',
+      'Серия',
+      'Количество, шт.',
+      'Известное количество, шт.',
+      'Без подробностей, договоров',
       'Договоров',
+      'Заказов',
+      'Сумма, ₽',
+      'Средняя цена за шт., ₽',
     ],
-    rows: rows.map((r) => [
-      text(VALUES[r.kind]),
-      money(r.amount),
+    rows: data.mattressSeries.map((r) => [
+      text(r.series ?? 'Серия не указана'),
+      r.quantity === null ? text('Неизвестно') : integer(r.quantity),
+      integer(r.knownQuantity),
+      integer(r.missingDetailsCount),
+      integer(r.contractCount),
       integer(r.orderCount),
-      integer(data.summary.orderCount),
-      'contractCount' in r ? integer(r.contractCount) : text(''),
+      money(r.amount),
+      money(r.averageUnitAmount),
     ]),
   });
-  if (table === 'services') {
-    const extra = [
-      ['Сумма договоров услуг', money(data.serviceCoverage.contractAmount)],
-      ['Сумма строк услуг', money(data.serviceCoverage.lineAmount)],
-      [
-        'Разница договоры минус строки',
-        money(data.serviceCoverage.differenceAmount),
-      ],
-      [
-        'Договоров с расхождениями',
-        integer(data.serviceCoverage.mismatchContractCount),
-      ],
-    ] as const;
-    report.content = report.content.replace(
-      '\r\n\r\n',
-      '\r\n' +
-        extra
-          .map(([label, value]) => [text(label), value].map(csvCell).join(';'))
-          .join('\r\n') +
-        '\r\n\r\n',
-    );
-  }
-  return report;
 }

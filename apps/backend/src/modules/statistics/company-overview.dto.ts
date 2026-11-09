@@ -5,7 +5,6 @@ import {
   IsInt,
   IsOptional,
   IsString,
-  IsUUID,
   MaxLength,
   MinLength,
   Max,
@@ -48,7 +47,6 @@ export class CompanyOverviewDto extends CompanyAnalyticsContextDto {
 export const DETAIL_VIEWS = [
   'orders',
   'payments',
-  'withoutShowroom',
   'withoutCustomer',
   'withoutSchedule',
 ] as const;
@@ -76,17 +74,6 @@ export class CompanyDetailsQueryDto extends CompanyStatisticsQueryDto {
   @IsOptional()
   @IsIn(['cabinetFurniture', 'bed'])
   productType?: 'cabinetFurniture' | 'bed';
-  @ApiProperty({ required: false, format: 'uuid' })
-  @IsOptional()
-  @IsUUID('4')
-  customerId?: string;
-  @ApiProperty({
-    required: false,
-    enum: ['delivery', 'assembly', 'other'],
-  })
-  @IsOptional()
-  @IsIn(['delivery', 'assembly', 'other'])
-  serviceKind?: 'delivery' | 'assembly' | 'other';
   @ApiProperty({ required: false, maxLength: 255 })
   @IsOptional()
   @IsString()
