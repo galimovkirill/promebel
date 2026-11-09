@@ -61,7 +61,6 @@ export function presentCompanyPayments(
       overdueAmount: analyticsMoney(row.exposure.overdueAmount),
       currentMonthAmount: analyticsMoney(row.exposure.currentMonthAmount),
     },
-    aging: row.aging.map((r) => ({ ...r, amount: analyticsMoney(r.amount) })),
     currentMonthPeriod: month,
     currentMonthDaily: dates(month.dateFrom, month.dateTo).map((date) => ({
       date,

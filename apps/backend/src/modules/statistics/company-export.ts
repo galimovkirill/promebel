@@ -75,7 +75,6 @@ const LABELS: Record<string, string> = {
   customerId: 'Покупатель (ID)',
   mattressSeries: 'Серия матрасов',
   mattressDetails: 'Подробности матрасов',
-  bucket: 'Интервал просрочки',
   dueDate: 'Срок по графику',
   segment: 'Покупки',
   type: 'Тип клиента',

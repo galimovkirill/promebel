@@ -14,7 +14,6 @@ import {
 import { useCallback, useMemo, useState } from 'react';
 import {
   Bar,
-  BarChart,
   CartesianGrid,
   ComposedChart,
   Line,
@@ -40,7 +39,6 @@ import type { PaymentSelection, PaymentRow } from './analytics-payment-records';
 import {
   analyticsChartPoints,
   analyticsCount,
-  analyticsKopecks,
   analyticsMoney,
   analyticsRange,
 } from './analytics-values';
@@ -370,175 +368,6 @@ function CashChart({
   );
 }
 
-function CurrentMonth({
-  data,
-  open,
-}: {
-  data: CompanyPayments;
-  open: OpenSelection;
-}) {
-  const [table, setTable] = useState(false);
-  const points = useMemo(
-    () =>
-      data.currentMonthDaily.map((p) => ({
-        ...p,
-        value: Number(p.amount),
-        label: formatOrderDate(p.date).slice(0, 5),
-      })),
-    [data.currentMonthDaily],
-  );
-  const shape = useCallback(
-    (props: unknown) => {
-      const { x, y, width, height, index } = props as {
-        x: number;
-        y: number;
-        width: number;
-        height: number;
-        index: number;
-      };
-      const p = points[index];
-      if (!p || analyticsKopecks(p.amount) === 0n) return <g />;
-      const action = () => open({ view: 'currentMonth', dueDate: p.date });
-      return (
-        <rect
-          x={x}
-          y={y}
-          width={width}
-          height={height}
-          rx={3}
-          fill="#91a77f"
-          role="button"
-          tabIndex={0}
-          aria-label={`По графику ${formatOrderDate(p.date)}: ${analyticsMoney(p.amount)}`}
-          onClick={action}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              action();
-            }
-          }}
-        />
-      );
-    },
-    [points, open],
-  );
-  const content = ({
-    active,
-    payload,
-  }: TooltipContentProps<TooltipValueType, string | number>) => {
-    const p = payload?.[0]?.payload as (typeof points)[number] | undefined;
-    return active && p ? (
-      <div className="statistics-chart-tooltip">
-        <strong>{formatOrderDate(p.date)}</strong>
-        <span>{analyticsMoney(p.amount)}</span>
-        <span>Заказов: {analyticsCount(p.orderCount)}</span>
-      </div>
-    ) : null;
-  };
-  return (
-    <Card
-      className="analytics-payment-month"
-      title={
-        <Typography.Title level={2}>
-          Остаток к оплате на текущий месяц
-        </Typography.Title>
-      }
-      extra={
-        <Typography.Text strong>
-          {analyticsMoney(data.exposure.currentMonthAmount)}
-        </Typography.Text>
-      }
-    >
-      <Typography.Paragraph type="secondary">
-        {analyticsRange(
-          data.currentMonthPeriod.dateFrom,
-          data.currentMonthPeriod.dateTo,
-        )}{' '}
-        · фактический текущий месяц, включая неоплаченные сроки ранее в этом
-        месяце.
-      </Typography.Paragraph>
-      {analyticsKopecks(data.exposure.currentMonthAmount) === 0n ? (
-        <Empty description="Нет оставшихся платежей по графику за текущий месяц" />
-      ) : (
-        <div
-          className="analytics-current-month-chart"
-          role="group"
-          aria-label="График оставшихся платежей за текущий месяц"
-        >
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={points}
-              margin={{ left: 0, right: 12, top: 14, bottom: 0 }}
-            >
-              <CartesianGrid vertical={false} stroke="#e8ede6" />
-              <XAxis
-                dataKey="label"
-                minTickGap={28}
-                tick={{ fontSize: 11, fill: '#76837b' }}
-                axisLine={false}
-                tickLine={false}
-              />
-              <YAxis
-                width={66}
-                tickFormatter={compact}
-                tick={{ fontSize: 11, fill: '#76837b' }}
-                axisLine={false}
-                tickLine={false}
-              />
-              <Tooltip content={content} />
-              <Bar
-                dataKey="value"
-                shape={shape}
-                isAnimationActive={false}
-                minPointSize={3}
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-      <div className="analytics-chart-footer">
-        <Typography.Text type="secondary">
-          По сохранённым графикам рассрочек
-        </Typography.Text>
-        <Button type="link" onClick={() => setTable(!table)}>
-          {table ? 'Скрыть даты' : 'Показать даты и суммы'}
-        </Button>
-      </div>
-      {table && (
-        <Table
-          size="small"
-          rowKey="date"
-          dataSource={data.currentMonthDaily.filter(
-            (p) => analyticsKopecks(p.amount) > 0n,
-          )}
-          pagination={false}
-          columns={[
-            {
-              title: 'Срок',
-              dataIndex: 'date',
-              render: (date: string) => (
-                <Button
-                  type="link"
-                  onClick={() => open({ view: 'currentMonth', dueDate: date })}
-                >
-                  {formatOrderDate(date)}
-                </Button>
-              ),
-            },
-            { title: 'Заказов', dataIndex: 'orderCount' },
-            {
-              title: 'Остаток',
-              dataIndex: 'amount',
-              align: 'right',
-              render: analyticsMoney,
-            },
-          ]}
-        />
-      )}
-    </Card>
-  );
-}
-
 export function AnalyticsPayments({
   data,
   filters,
@@ -549,7 +378,6 @@ export function AnalyticsPayments({
   openDetails: (selection: AnalyticsDetailSelection) => void;
 }) {
   const [selection, setSelection] = useState<PaymentSelection | null>(null);
-  const [history, setHistory] = useState<PaymentRow | null>(null);
   const exposure = [
     {
       view: 'balance' as const,
@@ -572,13 +400,6 @@ export function AnalyticsPayments({
   ];
   return (
     <div className="analytics-payments">
-      <section className="analytics-action-strip" aria-label="Требует внимания">
-        <Typography.Text strong>Требует внимания</Typography.Text>
-        <Button onClick={() => setSelection({ view: 'overdue' })}>
-          Просроченные рассрочки ·{' '}
-          {analyticsCount(data.exposure.overdueOrderCount)}
-        </Button>
-      </section>
       <section
         className="analytics-payment-current"
         aria-label="Текущие остатки и рассрочки"
@@ -630,79 +451,11 @@ export function AnalyticsPayments({
           </Typography.Paragraph>
         )}
       </section>
-      <div className="analytics-payment-grid">
-        <Card
-          className="analytics-payment-aging"
-          title={<Typography.Title level={2}>Сроки просрочки</Typography.Title>}
-        >
-          <Typography.Paragraph type="secondary">
-            Остатки по просроченным платежам рассрочек.
-          </Typography.Paragraph>
-          <div className="analytics-aging-buckets">
-            {data.aging.map((bucket) => {
-              const total = analyticsKopecks(data.exposure.overdueAmount),
-                amount = analyticsKopecks(bucket.amount);
-              return (
-                <button
-                  key={bucket.bucket}
-                  onClick={() =>
-                    setSelection({ view: 'overdue', bucket: bucket.bucket })
-                  }
-                >
-                  <div>
-                    <span>
-                      {bucket.bucket === '61+'
-                        ? '61 день и более'
-                        : `${bucket.bucket} дней`}
-                    </span>
-                    <strong>{analyticsMoney(bucket.amount)}</strong>
-                  </div>
-                  <div className="analytics-aging-track">
-                    <i
-                      style={{
-                        width: `${total > 0n ? Number((amount * 10000n) / total) / 100 : 0}%`,
-                      }}
-                    />
-                  </div>
-                  <small>
-                    Заказов: {analyticsCount(bucket.orderCount)} · платежей:{' '}
-                    {analyticsCount(bucket.itemCount)}
-                  </small>
-                </button>
-              );
-            })}
-          </div>
-          <Typography.Paragraph
-            type="secondary"
-            className="analytics-aging-note"
-          >
-            Один заказ может входить в несколько интервалов. Сегодняшние платежи
-            ещё не просрочены.
-          </Typography.Paragraph>
-        </Card>
-        <CurrentMonth data={data} open={setSelection} />
-      </div>
-      <Card
-        className="analytics-payment-ledger"
-        title={<Typography.Title level={2}>Платежи за период</Typography.Title>}
-      >
-        <PaymentRecords
-          filters={filters}
-          selection={{ view: 'ledger' }}
-          onHistory={setHistory}
-        />
-      </Card>
       {selection && (
         <PaymentDrawer
           selection={selection}
           filters={filters}
           onClose={() => setSelection(null)}
-        />
-      )}
-      {history && (
-        <AnalyticsContractHistory
-          row={history}
-          onClose={() => setHistory(null)}
         />
       )}
     </div>

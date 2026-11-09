@@ -32,7 +32,6 @@ import {
 
 export type PaymentSelection = {
   view: CompanyPaymentDetails['view'];
-  bucket?: '1-7' | '8-30' | '31-60' | '61+';
   dueDate?: string;
   dateFrom?: string;
   dateTo?: string;
@@ -66,7 +65,6 @@ export function PaymentRecords({
   params.set('page', String(page));
   const pageSize = mobile ? 10 : 25;
   params.set('pageSize', String(pageSize));
-  if (selection.bucket) params.set('bucket', selection.bucket);
   if (selection.dueDate) params.set('dueDate', selection.dueDate);
   const query = params.toString();
   const result = useQuery<CompanyPaymentDetails>({
@@ -104,8 +102,6 @@ export function PaymentRecords({
           {selection.view === 'currentMonth' &&
             data?.currentMonthPeriod &&
             ` Сроки текущего месяца: ${analyticsRange(data.currentMonthPeriod.dateFrom, data.currentMonthPeriod.dateTo)}. Фильтр периода не применяется.`}
-          {selection.bucket &&
-            ` Просрочка: ${selection.bucket === '61+' ? '61 день и более' : `${selection.bucket} дней`}.`}
           {selection.dueDate && ` Срок: ${formatOrderDate(selection.dueDate)}.`}
         </Typography.Paragraph>
         <div className="analytics-record-actions">

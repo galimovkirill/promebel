@@ -784,12 +784,6 @@ test('company payment analytics validate independent cash and current-schedule s
             installmentPlanCount: 2,
             overpaidContractCount: 1,
           },
-          aging: [
-            { bucket: '1-7', amount: '50.1', orderCount: 1, itemCount: 2 },
-            { bucket: '8-30', amount: '0', orderCount: 0, itemCount: 0 },
-            { bucket: '31-60', amount: '0', orderCount: 0, itemCount: 0 },
-            { bucket: '61+', amount: '0', orderCount: 0, itemCount: 0 },
-          ],
           currentMonthDaily: [
             { date: '2026-11-05', amount: '10.05', orderCount: 1 },
             { date: '2026-11-06', amount: '9.95', orderCount: 1 },
@@ -841,7 +835,8 @@ test('company payment analytics validate independent cash and current-schedule s
     assert.equal('dueTodayAmount' in data.exposure, false);
     assert.equal('upcomingAmount' in data.exposure, false);
     assert.equal('upcomingDaily' in data, false);
-    assert.equal(data.aging[0].amount, '50.10');
+    assert.equal('aging' in data, false);
+    assert.ok(!calls[0].sql.includes('aging_groups'));
     assert.equal(data.currentMonthDaily.length, 30);
     assert.equal(data.currentMonthDaily[0].date, '2026-11-01');
     assert.equal(data.currentMonthDaily[29].date, '2026-11-30');
@@ -865,11 +860,9 @@ test('company payment analytics validate independent cash and current-schedule s
       assert.equal(detail.body.data[0].scheduledAmount, null);
     }
     await request(server)
-      .get(`${base}/payment-details?view=overdue&bucket=8-30&creatorIds=1`)
+      .get(`${base}/payment-details?view=overdue&creatorIds=1`)
       .set('x-test-user', '1')
       .expect(200);
-    assert.ok(calls.at(-1).values.includes(8));
-    assert.ok(calls.at(-1).values.includes(30));
     assert.ok(calls.at(-1).values.includes(1n));
     assert.ok(calls.at(-1).sql.includes('sum(a.amount)'));
     await request(server)
@@ -888,6 +881,7 @@ test('company payment analytics validate independent cash and current-schedule s
       'view=balance&direction=receipt',
       'view=ledger&dueDate=2026-11-05',
       'view=overdue&bucket=0-7',
+      'view=overdue&bucket=8-30',
       'view=currentMonth&dueDate=2026-02-30',
       'page=0',
       'pageSize=101',
@@ -900,6 +894,10 @@ test('company payment analytics validate independent cash and current-schedule s
         .expect(400);
       assert.equal(calls.length, count);
     }
+    await request(server)
+      .get(`${base}/payment-details.csv?view=overdue&bucket=8-30`)
+      .set('x-test-user', '1')
+      .expect(400);
     valid = false;
     await request(server)
       .get(`${base}/payment-details?creatorIds=999`)

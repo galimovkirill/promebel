@@ -3,10 +3,7 @@ import { Prisma } from '../../generated/prisma/client';
 import type { CompanyStatisticsScopeDto } from './company-statistics.dto';
 import { companyOptionsQuery } from './company-statistics.query';
 import { companyFacts, paymentPeriod } from './company-overview.query';
-import type {
-  AgingBucket,
-  CompanyPaymentDetailsQueryDto,
-} from './company-payments.dto';
+import type { CompanyPaymentDetailsQueryDto } from './company-payments.dto';
 
 function companyPaymentFacts(scope: CompanyStatisticsScopeDto) {
   return Prisma.sql`${companyFacts(scope)}, contract_paid AS (
@@ -46,17 +43,6 @@ function companyPaymentExposure(today: string) {
       )`;
 }
 
-export function agingCondition(today: string, bucket: AgingBucket) {
-  const [min, max] = {
-    '1-7': [1, 7],
-    '8-30': [8, 30],
-    '31-60': [31, 60],
-    '61+': [61, null],
-  }[bucket];
-  return max === null
-    ? Prisma.sql`${today}::date - s.due_date >= ${min}`
-    : Prisma.sql`${today}::date - s.due_date BETWEEN ${min} AND ${max}`;
-}
 export function companyPaymentsQuery(
   scope: CompanyStatisticsScopeDto,
   today: string,
@@ -79,17 +65,12 @@ export function companyPaymentsQuery(
       FROM scoped_payments p WHERE ${where} GROUP BY (p.received_at AT TIME ZONE 'Europe/Moscow')::date) d),'[]'::jsonb)`;
   return Prisma.sql`
     WITH foundation AS (${companyOptionsQuery()}), ${companyPaymentFacts(scope)},
-    scoped_payments AS (SELECT p.* FROM contract_payments p JOIN scoped_contracts c ON c.id=p.contract_id),
-    aging_groups(bucket,first_day,last_day) AS (VALUES ('1-7',1,7),('8-30',8,30),('31-60',31,60),('61+',61,NULL::int))
+    scoped_payments AS (SELECT p.* FROM contract_payments p JOIN scoped_contracts c ON c.id=p.contract_id)
     SELECT foundation.*,
       ${summary(current)} AS summary,
       ${scope.comparisonPeriod ? summary(previous) : Prisma.sql`NULL::jsonb`} AS "comparisonSummary",
       ${daily(current)} AS daily, ${daily(previous)} AS "comparisonDaily",
       ${companyPaymentExposure(today)} AS exposure,
-      (SELECT jsonb_agg(jsonb_build_object('bucket',bucket,'amount',amount,'orderCount',orders,'itemCount',items) ORDER BY first_day)
-        FROM (SELECT b.bucket,b.first_day,COALESCE(sum(s.balance),0)::text AS amount,count(DISTINCT s.order_id)::int AS orders,count(s.id)::int AS items
-          FROM aging_groups b LEFT JOIN schedule_balances s ON s.balance>0 AND ${today}::date-s.due_date>=b.first_day AND (b.last_day IS NULL OR ${today}::date-s.due_date<=b.last_day)
-          GROUP BY b.bucket,b.first_day) a) AS aging,
       COALESCE((SELECT jsonb_agg(jsonb_build_object('date',date,'amount',amount,'orderCount',orders) ORDER BY date)
         FROM (SELECT due_date::text AS date,sum(balance)::text AS amount,count(DISTINCT order_id)::int AS orders
           FROM schedule_balances WHERE balance>0 AND ${currentMonthCondition(today)} GROUP BY due_date) d),'[]'::jsonb) AS "currentMonthDaily"
@@ -121,7 +102,6 @@ export function companyPaymentDetailsQuery(
     facts = Prisma.sql`SELECT s.id::text,c.order_id,c.id AS contract_id,c.number,s.due_date AS date,s.balance AS amount,
       s.scheduled_amount,s.paid_amount,GREATEST(${today}::date-s.due_date,0)::int AS days_overdue,NULL::text AS purpose
       FROM schedule_balances s JOIN scoped_contracts c ON c.id=s.contract_id WHERE s.balance>0 AND ${due}
-      ${input.bucket ? Prisma.sql`AND ${agingCondition(today, input.bucket)}` : Prisma.empty}
       ${input.dueDate ? Prisma.sql`AND s.due_date=${input.dueDate}::date` : Prisma.empty}`;
   }
   const assigned = scope.showroomIds.filter((id) => id !== 'unassigned');

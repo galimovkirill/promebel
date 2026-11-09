@@ -743,7 +743,7 @@ export const test = base.extend<{ api: MockCrm }>({
                 'creatorIds',
               ];
               if (analyticsPath.endsWith('/payment-details'))
-                keys.push('view', 'bucket', 'dueDate', 'page', 'pageSize');
+                keys.push('view', 'dueDate', 'page', 'pageSize');
               if (csvExport && analyticsPath.endsWith('/team'))
                 keys.push('table', 'search', 'sort', 'direction');
               if (csvExport && analyticsPath.endsWith('/composition'))

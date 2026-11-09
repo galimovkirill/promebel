@@ -16,8 +16,6 @@ import {
   CompanyStatisticsScopeDto,
 } from './company-statistics.dto';
 
-export const AGING_BUCKETS = ['1-7', '8-30', '31-60', '61+'] as const;
-export type AgingBucket = (typeof AGING_BUCKETS)[number];
 export const PAYMENT_VIEWS = [
   'ledger',
   'balance',
@@ -45,12 +43,6 @@ export class CompanyPaymentExposureDto {
   @ApiProperty() installmentPlanCount!: number;
   @ApiProperty() overpaidContractCount!: number;
 }
-export class CompanyAgingDto {
-  @ApiProperty({ enum: AGING_BUCKETS }) bucket!: AgingBucket;
-  @ApiProperty() amount!: string;
-  @ApiProperty() orderCount!: number;
-  @ApiProperty() itemCount!: number;
-}
 export class CompanyScheduledDayDto {
   @ApiProperty({ format: 'date' }) date!: string;
   @ApiProperty() amount!: string;
@@ -65,7 +57,6 @@ export class CompanyPaymentsDto extends CompanyAnalyticsContextDto {
   comparisonDaily!: CompanyCashDayDto[];
   @ApiProperty({ type: CompanyPaymentExposureDto })
   exposure!: CompanyPaymentExposureDto;
-  @ApiProperty({ type: [CompanyAgingDto] }) aging!: CompanyAgingDto[];
   @ApiProperty({ type: [CompanyScheduledDayDto] })
   currentMonthDaily!: CompanyScheduledDayDto[];
   @ApiProperty({ type: StatisticsPeriodDto })
@@ -76,10 +67,6 @@ export class CompanyPaymentDetailsQueryDto extends CompanyStatisticsQueryDto {
   @IsOptional()
   @IsIn(PAYMENT_VIEWS)
   view?: PaymentView;
-  @ApiProperty({ enum: AGING_BUCKETS, required: false })
-  @IsOptional()
-  @IsIn(AGING_BUCKETS)
-  bucket?: AgingBucket;
   @ApiProperty({ format: 'date', required: false })
   @IsOptional()
   @Matches(/^(?!0000)\d{4}-\d{2}-\d{2}$/)

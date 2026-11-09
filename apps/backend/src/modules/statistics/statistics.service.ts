@@ -242,10 +242,7 @@ export class StatisticsService {
     const scope = await this.resolveCompanyScope(input, now);
     const asOfDate = companyStatisticsScope({}, now).period.dateTo;
     const view = input.view ?? 'ledger';
-    if (
-      (input.bucket && view !== 'overdue') ||
-      (input.dueDate && view !== 'currentMonth')
-    ) {
+    if (input.dueDate && view !== 'currentMonth') {
       throw new BadRequestException(
         'Проверьте фильтры выбранного списка платежей.',
       );

@@ -17,8 +17,8 @@ mode has also been retired after moving «Требует внимания» to �
 `details` and `details.csv`; the separate payment-detail endpoints retain them.
 The overview no longer calculates or returns `exposure` or `overdueOrderCount`.
 Installment allocation and schedule-balance queries now belong exclusively to
-the payments query. «Требует внимания» appears in «Рассрочки», uses its existing
-overdue count and opens the full overdue-payment list without an aging bucket.
+the payments query. The duplicate «Требует внимания» block has been removed.
+The «Просроченные рассрочки» card opens the full overdue-payment list.
 Contract balance and full exposure
 calculations belong to the payments query/DTO and remain available in
 «Рассрочки». Deploy the updated frontend with this deliberately narrowed API
@@ -80,11 +80,12 @@ new database indexes or production-volume performance guarantees.
 ### Customers and composition
 
 «Клиенты и состав» is available at `/analytics?view=composition` with the shared
-period, comparison and showroom/creator filters. It contains linked-buyer
-metrics, a first/repeat split, an individual/legal-entity donut, contract-value
-and service breakdowns, a mattress-series table and a paginated buyer list.
-Search, first/repeat and customer-type filters apply within the buyer list.
-Chart legends filter that list; buyer rows open their scoped orders. Existing
+period, comparison and showroom/creator filters. The four summary tiles have
+been removed, along with «Состав суммы заказов», «Услуги в деталях», their CSV
+controls and the service-reconciliation warning. It contains a first/repeat split,
+an individual/legal-entity donut and a mattress-series table.
+«Покупатели за период», its search/filter controls and CSV button are removed.
+Buyer segment and type summaries are informational, with no list-filter actions. Existing
 overview/team/finance layouts and owner-requested simplifications are preserved.
 
 Buyers are distinct non-null customer IDs on orders in the selected period and
@@ -126,7 +127,11 @@ metrics or payment-direction fields/filters; a retired `direction` query is
 rejected with 400. See the [removal and rollout plan](proposals/remove-payment-reversals.md).
 
 «Рассрочки» is available at `/analytics?view=payments`, with the same
-applied filters and tab/history preservation. The separate receipts card has been removed from this tab.
+applied filters and tab/history preservation. The separate receipts card,
+«Сроки просрочки» breakdown and embedded «Платежи за период» ledger have been
+removed from this tab. The receipt chart in «Обзор» still opens its paginated
+ledger, including payment history and CSV export. Current-month and overdue
+buttons retain their separate detail lists.
 The overview retains its incoming-payment KPI for the payment-date period. Comparisons use the shared resolved
 period; zero baselines do not produce misleading percentages.
 
@@ -143,10 +148,11 @@ The current section deliberately uses all order dates and today's Moscow date:
 
 - Outstanding amounts sum positive contract balances; ordinary balances have
   no stored final due date and are not treated as overdue.
-- Overdue amounts sum remaining scheduled installments strictly before today.
-  Buckets are 1–7, 8–30, 31–60 and 61+ calendar days. Each bucket and the overall
-  total count distinct orders independently; bucket order counts cannot be
-  added together because an order may have several dated installments.
+- Overdue amounts sum positive remaining scheduled installment balances
+  strictly before today and count distinct matching orders. The removed
+  «Сроки просрочки» block has no remaining `aging` response field or SQL
+  aggregation. Its `bucket` query parameter is rejected with 400 on both JSON
+  and CSV payment-detail endpoints. The full overdue list remains available.
 - «Остаток к оплате на текущий месяц» replaces the due-today and next-30-day
   cards and chart. It sums positive unpaid installment schedule balances whose
   due dates fall from the first through the last day of the actual current
@@ -154,10 +160,11 @@ The current section deliberately uses all order dates and today's Moscow date:
   arrears remain in the overdue totals. Ordinary contract balances and missing
   schedules have no attributable due date and are excluded from this metric.
   Showroom/creator filters apply; the analytics date range does not.
-  The card, daily chart/table, detail drawer and CSV use the same resolved
+  The card, detail drawer and CSV use the same resolved
   `currentMonthPeriod`. The API returns `currentMonthAmount`,
   `currentMonthOrderCount`, and zero-filled `currentMonthDaily` (28–31 days).
-  `view=currentMonth` supports optional `dueDate` drilldowns within that month.
+  The daily chart and its date table are removed from the installments tab.
+  `view=currentMonth` supports optional `dueDate` filtering within that month.
   Retired `dueToday`/`upcoming` modes now return 400, and their amount/count/daily
   fields have been removed. CSV metadata includes the actual due-date range,
   and its filename uses that month. Deploy frontend and backend together.
@@ -207,7 +214,7 @@ All selected catalog showrooms and current employees remain visible with zero
 metrics when inactive in the selected period. Archived showrooms retain their
 history and an «Архив» badge. The API retains support for legacy unassigned
 showroom aggregates, but the current schema requires customer and showroom
-links for every order. «Требует внимания» is shown only in «Рассрочки» and contains overdue installments.
+links for every order.
 
 Selecting a showroom opens its period summary, order dynamics, creator breakdown
 and paginated matching orders. Creator selections open orders scoped to that
@@ -276,13 +283,12 @@ parameterized SELECT snapshot, ordered by value descending then name/ID.
 shared period/comparison/showroom/creator filters and independently requires
 `admin`. Its response extends the shared context with cash `summary`, nullable
 `comparisonSummary`, zero-filled cash `daily`/`comparisonDaily`, current
-`exposure` (including current-month amount/count), four `aging` buckets,
+`exposure` (including current-month amount/count),
 `currentMonthPeriod` and 28–31 zero-filled `currentMonthDaily` dates. Money remains exact decimal strings.
 
 `GET /api/v1/statistics/company/payment-details` accepts the same filters plus
 `view=ledger|balance|overdue|currentMonth`, `page` (1–1,000,000) and `pageSize`
-(1–100). Optional `bucket=1-7|8-30|31-60|61+` only to `overdue`; `dueDate=YYYY-MM-DD` only to
-`currentMonth`. Invalid combinations return 400 before querying. Unknown selected
+(1–100). Optional `dueDate=YYYY-MM-DD` applies only to `currentMonth`. Invalid combinations return 400 before querying. Unknown selected
 IDs return 400; designers receive 403 and anonymous sessions 401.
 The response contains scope, view, as-of date, page, page size, total record count,
 exact full-result total amount and paginated rows. The `currentMonth` view

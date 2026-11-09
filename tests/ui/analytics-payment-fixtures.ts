@@ -117,10 +117,6 @@ function schedules(): Row[] {
 const sum = (rows: Row[]) =>
   money(rows.reduce((n, r) => n + cents(r.amount), 0n));
 const orderCount = (rows: Row[]) => new Set(rows.map((r) => r.orderId)).size;
-function bucket(date: string) {
-  const age = (Date.parse(AS_OF) - Date.parse(date)) / 86400000;
-  return age <= 7 ? '1-7' : age <= 30 ? '8-30' : age <= 60 ? '31-60' : '61+';
-}
 export function analyticsFinanceResponse(
   foundation: CompanyAnalyticsContext,
   params: URLSearchParams,
@@ -168,8 +164,6 @@ export function analyticsFinanceResponse(
           : view === 'overdue'
             ? overdue
             : currentMonth;
-    if (params.get('bucket'))
-      rows = rows.filter((r) => bucket(r.date) === params.get('bucket'));
     if (params.get('dueDate'))
       rows = rows.filter((r) => r.date === params.get('dueDate'));
     rows = [...rows].sort((a, b) =>
@@ -232,15 +226,6 @@ export function analyticsFinanceResponse(
       withoutSchedule: mode === 'all' ? 0 : 1,
       overpaidContractCount: 0,
     },
-    aging: (['1-7', '8-30', '31-60', '61+'] as const).map((key) => {
-      const rows = overdue.filter((r) => bucket(r.date) === key);
-      return {
-        bucket: key,
-        amount: sum(rows),
-        orderCount: orderCount(rows),
-        itemCount: rows.length,
-      };
-    }),
     currentMonthPeriod: month,
     currentMonthDaily: Array.from({ length: 30 }, (_, i) => {
       const date = new Date(Date.parse(month.dateFrom) + i * 86400000)

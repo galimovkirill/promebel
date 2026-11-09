@@ -1120,7 +1120,28 @@ test('company analytics payments reconcile cash charts and the paginated payment
     page.getByRole('heading', { name: 'Динамика платежей', exact: true }),
   ).toHaveCount(0);
   await expect(page.getByLabel('Показатель динамики платежей')).toHaveCount(0);
-  const ledger = page.locator('.analytics-payment-ledger');
+  await expect(
+    page.getByRole('heading', { name: 'Сроки просрочки', exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { name: 'Платежи за период', exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator('.analytics-payment-month')).toHaveCount(0);
+  await page.screenshot({
+    path: info.outputPath('analytics-payments.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+  await page.goto(
+    '/analytics?dateFrom=2026-01-01&dateTo=2026-12-31&comparison=none',
+  );
+  await page
+    .getByRole('button', { name: /^Платежи за 01.10.2026 — 31.10.2026:/ })
+    .click();
+  const ledger = page.getByRole('dialog', {
+    name: 'Платежи за период',
+    exact: true,
+  });
   await expect(ledger.locator('.analytics-detail-total')).toContainText(
     'Записей: 58',
   );
@@ -1135,7 +1156,7 @@ test('company analytics payments reconcile cash charts and the paginated payment
     )
     .toBe(true);
   await page.screenshot({
-    path: info.outputPath('analytics-payments.png'),
+    path: info.outputPath('analytics-overview-ledger.png'),
     fullPage: true,
     animations: 'disabled',
   });
@@ -1162,7 +1183,8 @@ test('company analytics payments reconcile cash charts and the paginated payment
   await history
     .getByRole('button', { name: 'Закрыть историю платежей' })
     .click();
-  await page.getByRole('link', { name: 'Обзор', exact: true }).click();
+  await ledger.getByRole('button', { name: 'Закрыть список платежей' }).click();
+  await page.goto(`/analytics?${period}`);
   const chart = page.locator('.analytics-cash-chart');
   await chart.getByRole('button', { name: /Платежи за 29.10.2026:/ }).click();
   const receipts = page.getByRole('dialog', {
@@ -1284,7 +1306,7 @@ test('company analytics overview loads payment dynamics independently and recove
   });
 });
 
-test('company analytics payments separate overdue aging and actual current-month schedule balances', async ({
+test('company analytics payments show overdue totals and actual current-month schedule balances', async ({
   page,
   api,
 }, info) => {
@@ -1310,18 +1332,13 @@ test('company analytics payments separate overdue aging and actual current-month
   await expect(
     page.locator('.analytics-payment-exposure .overdue'),
   ).toContainText('Заказов: 6');
-  const attention = page.getByRole('region', {
-    name: 'Требует внимания',
-    exact: true,
-  });
-  await expect(attention.getByRole('button')).toHaveText(
-    'Просроченные рассрочки · 6',
+  await expect(page.getByText('Требует внимания', { exact: true })).toHaveCount(
+    0,
   );
-  await attention.screenshot({
-    path: info.outputPath('analytics-payment-attention.png'),
-    animations: 'disabled',
-  });
-  await attention.getByRole('button').click();
+  await page
+    .locator('.analytics-payment-exposure')
+    .getByRole('button', { name: /Просроченные рассрочки/ })
+    .click();
   const allOverdue = page.getByRole('dialog', {
     name: 'Просроченные рассрочки',
     exact: true,
@@ -1338,28 +1355,6 @@ test('company analytics payments separate overdue aging and actual current-month
   expect(overdueParams.get('view')).toBe('overdue');
   expect(overdueParams.has('bucket')).toBe(false);
   await allOverdue
-    .getByRole('button', { name: 'Закрыть список платежей' })
-    .click();
-  await page.locator('.analytics-aging-buckets button').first().click();
-  const overdue = page.getByRole('dialog', {
-    name: 'Просроченные рассрочки',
-    exact: true,
-  });
-  await expect(overdue.locator('.analytics-detail-total')).toContainText(
-    'Записей: 3',
-  );
-  await expect(overdue.locator('.analytics-detail-total')).toContainText(
-    /300\s000,00\s₽/,
-  );
-  await expect(overdue).toContainText(/200\s000,00\s₽/);
-  await expect(overdue).toContainText(/80\s000,00\s₽/);
-  await expect(overdue).toContainText('Покупатель Тестовый');
-  expect(api.analyticsPaymentDetailsQueries.at(-1)).toContain('bucket=1-7');
-  await overdue.screenshot({
-    path: info.outputPath('analytics-payment-aging.png'),
-    animations: 'disabled',
-  });
-  await overdue
     .getByRole('button', { name: 'Закрыть список платежей' })
     .click();
   await monthCard.click();
@@ -1385,23 +1380,6 @@ test('company analytics payments separate overdue aging and actual current-month
     animations: 'disabled',
   });
   await month.getByRole('button', { name: 'Закрыть список платежей' }).click();
-  await page.getByRole('button', { name: 'Показать даты и суммы' }).click();
-  await page
-    .locator('.analytics-payment-month')
-    .getByRole('button', { name: '06.11.2026', exact: true })
-    .click();
-  const future = page.getByRole('dialog', {
-    name: 'Остаток к оплате на текущий месяц',
-    exact: true,
-  });
-  await expect(future.locator('.analytics-detail-total')).toContainText(
-    /160\s000,00\s₽/,
-  );
-  await expect(future).toContainText(/40\s000,00\s₽/);
-  expect(api.analyticsPaymentDetailsQueries.at(-1)).toContain(
-    'dueDate=2026-11-06',
-  );
-  await future.getByRole('button', { name: 'Закрыть список платежей' }).click();
   await page.goto(
     '/analytics?dateFrom=2027-01-01&dateTo=2027-01-31&comparison=none&view=payments',
   );
@@ -1413,16 +1391,15 @@ test('company analytics payments separate overdue aging and actual current-month
     /840\s000,00\s₽/,
   );
   await expect(monthCard).toContainText(/1\s480\s000,00\s₽/);
-  await expect(page.locator('.analytics-payment-month')).toContainText(
-    '01.11.2026 — 30.11.2026',
-  );
-  await page.locator('.analytics-payment-month').screenshot({
-    path: info.outputPath('analytics-current-month-chart.png'),
+  await expect(page.locator('.analytics-payment-month')).toHaveCount(0);
+  await page.screenshot({
+    path: info.outputPath('analytics-current-month-card.png'),
+    fullPage: true,
     animations: 'disabled',
   });
 });
 
-test('company analytics payments recover summary, ledger and history errors without showing false zeros', async ({
+test('company analytics payments recover summary, detail and history errors without showing false zeros', async ({
   page,
   api,
 }, info) => {
@@ -1441,7 +1418,14 @@ test('company analytics payments recover summary, ledger and history errors with
     message: 'Database unavailable.',
   });
   await page.getByRole('button', { name: 'Повторить', exact: true }).click();
-  const ledger = page.locator('.analytics-payment-ledger');
+  await page
+    .locator('.analytics-payment-exposure')
+    .getByRole('button', { name: /Остаток к оплате на текущий месяц/ })
+    .click();
+  const ledger = page.getByRole('dialog', {
+    name: 'Остаток к оплате на текущий месяц',
+    exact: true,
+  });
   await expect(ledger.getByRole('alert')).toContainText(
     'Не удалось загрузить список платежей',
   );
@@ -1450,7 +1434,7 @@ test('company analytics payments recover summary, ledger and history errors with
   api.recover('GET', '/api/v1/statistics/company/payment-details');
   await ledger.getByRole('button', { name: 'Повторить', exact: true }).click();
   await expect(ledger.locator('.analytics-detail-total')).toContainText(
-    'Записей: 58',
+    'Записей: 10',
   );
   api.fail('GET', '/api/v1/contracts/analytics-finance-contract-0/payments', {
     status: 500,
@@ -1482,15 +1466,18 @@ test('company analytics payments show empty schedules and preserve dimension fil
     `/analytics?${period.replace('comparison=previous', 'comparison=none')}&view=payments&showroomIds=${fixtureShowroom.id}&creatorIds=2`,
   );
   await expect(
-    page.getByRole('region', { name: 'Требует внимания' }).getByRole('button'),
-  ).toHaveText('Просроченные рассрочки · 0');
+    page
+      .locator('.analytics-payment-exposure')
+      .getByRole('button', { name: /Просроченные рассрочки/ }),
+  ).toContainText('Заказов: 0');
   await expect(page.locator('.analytics-cash-chart')).toHaveCount(0);
-  await expect(page.locator('.analytics-payment-month')).toContainText(
-    'Нет оставшихся платежей по графику за текущий месяц',
-  );
-  await expect(page.locator('.analytics-payment-ledger')).toContainText(
-    'Нет подходящих платежей',
-  );
+  await expect(page.locator('.analytics-payment-month')).toHaveCount(0);
+  await expect(
+    page.locator('.analytics-payment-exposure').getByRole('button', {
+      name: /Остаток к оплате на текущий месяц/,
+    }),
+  ).toContainText(/0,00\s₽/);
+  await expect(page.locator('.analytics-payment-ledger')).toHaveCount(0);
   await expect(page.locator('.analytics-cash-kpis')).toHaveCount(0);
   await page.screenshot({
     path: info.outputPath('analytics-payments-empty.png'),
@@ -1500,7 +1487,7 @@ test('company analytics payments show empty schedules and preserve dimension fil
   expect(api.analyticsPaymentsQueries.at(-1)).toContain(
     `showroomIds=${fixtureShowroom.id}`,
   );
-  expect(api.analyticsPaymentDetailsQueries.at(-1)).toContain('creatorIds=2');
+  expect(api.analyticsPaymentsQueries.at(-1)).toContain('creatorIds=2');
   await page.getByRole('link', { name: 'Обзор', exact: true }).click();
   await expect(page).toHaveURL(/creatorIds=2/);
   await expect(page).toHaveURL(new RegExp(`showroomIds=${fixtureShowroom.id}`));
@@ -1509,7 +1496,7 @@ test('company analytics payments show empty schedules and preserve dimension fil
   );
 });
 
-test('company analytics composition reconciles buyers, contract mix and unknown mattress quantities', async ({
+test('company analytics composition reconciles buyers and unknown mattress quantities', async ({
   page,
   api,
 }, info) => {
@@ -1518,21 +1505,16 @@ test('company analytics composition reconciles buyers, contract mix and unknown 
     .getByRole('link', { name: 'Клиенты и состав', exact: true })
     .click();
   await expect(page).toHaveURL(/view=composition/);
-  await expect(page.locator('.analytics-composition-primary')).toContainText(
-    '29',
-  );
-  await expect(page.locator('.analytics-composition-kpis')).toContainText(
-    '≥ 20',
-  );
-  await expect(page.locator('.analytics-composition-kpis')).toContainText(
-    '10 из 29 покупателей',
-  );
+  await expect(page.locator('.analytics-composition-kpis')).toHaveCount(0);
   await expect(page.locator('.analytics-buyer-types')).toContainText(
     '5 · 17,2%',
   );
-  await expect(page.locator('.analytics-contract-mix')).toContainText(
-    /18\s197\s500,00\s₽/,
-  );
+  await expect(
+    page.getByRole('heading', { name: 'Состав суммы заказов', exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Экспорт состава заказов CSV' }),
+  ).toHaveCount(0);
   await expect(page.locator('.analytics-composition')).toContainText(
     'Без привязанного клиента: 4 из 62 заказов',
   );
@@ -1543,39 +1525,15 @@ test('company analytics composition reconciles buyers, contract mix and unknown 
       ),
     )
     .toBe(true);
-  const buyers = page.locator('.analytics-buyers');
-  await expect(buyers.locator('.analytics-detail-total')).toContainText(
-    'Покупателей: 29',
-  );
+  await expect(
+    page.getByRole('heading', { name: 'Покупатели за период', exact: true }),
+  ).toHaveCount(0);
+  expect(api.analyticsBuyerQueries).toHaveLength(0);
   await page.screenshot({
     path: info.outputPath('analytics-composition.png'),
     fullPage: true,
     animations: 'disabled',
   });
-  await buyers
-    .getByRole('button', { name: 'Следующая страница', exact: true })
-    .click();
-  await expect.poll(() => api.analyticsBuyerQueries.at(-1)).toContain('page=2');
-  await page
-    .locator('.analytics-buyer-segment-buttons')
-    .getByRole('button', { name: /Повторные/ })
-    .click();
-  await expect(buyers.locator('.analytics-detail-total')).toContainText(
-    'Покупателей: 10',
-  );
-  await buyers
-    .getByRole('button', { name: 'Петрова Анна Сергеевна', exact: true })
-    .click();
-  const customer = page.getByRole('dialog', {
-    name: 'Заказы · Петрова Анна Сергеевна',
-    exact: true,
-  });
-  await expect(customer).toContainText('Записей: 2');
-  await expect(customer).toContainText(/595\s000,00\s₽/);
-  expect(
-    new URLSearchParams(api.analyticsDetailsQueries.at(-1)).get('customerId'),
-  ).toBe('30000000-0000-4000-8000-000000000001');
-  await customer.getByRole('button', { name: 'Закрыть подробности' }).click();
   const mattress = page.locator('.analytics-mattress-series');
   const unknown = mattress
     .locator('tbody tr.ant-table-row')
@@ -1608,116 +1566,30 @@ test('company analytics composition reconciles buyers, contract mix and unknown 
     'mattressDetails=unknown',
   );
   await missing.getByRole('button', { name: 'Закрыть подробности' }).click();
-  await page
-    .locator('.analytics-buyer-type-legend')
-    .getByRole('button', { name: /Юридические лица/ })
-    .click();
-  await expect(buyers.locator('.analytics-detail-total')).toContainText(
-    'Покупателей: 5',
-  );
-  expect(api.analyticsBuyerQueries.at(-1)).toContain('type=legalEntity');
 });
 
-test('company analytics composition classifies prior buyers across excluded showrooms and creators', async ({
-  page,
-  api,
-}, info) => {
-  await page.goto(
-    `/analytics?${period}&view=composition&showroomIds=${fixtureShowroom.id}&creatorIds=2`,
-  );
-  const buyers = page.locator('.analytics-buyers');
-  await expect(page.locator('.analytics-composition-primary')).toContainText(
-    '24',
-  );
-  await expect(
-    page.locator('.analytics-composition-kpis').getByText('—', { exact: true }),
-  ).toBeVisible();
-  await buyers
-    .getByRole('textbox', { name: 'Поиск покупателя в аналитике' })
-    .fill('Петрова');
-  await buyers.getByRole('button', { name: 'Найти', exact: true }).click();
-  await expect(buyers.locator('.analytics-detail-total')).toContainText(
-    'Покупателей: 1',
-  );
-  await expect(buyers).toContainText('Повторный');
-  await expect(buyers).toContainText('15.06.2025');
-  await buyers.screenshot({
-    path: info.outputPath('analytics-buyer-classification.png'),
-    animations: 'disabled',
-  });
-  await buyers
-    .getByRole('button', { name: 'Петрова Анна Сергеевна', exact: true })
-    .click();
-  const detail = page.getByRole('dialog', {
-    name: 'Заказы · Петрова Анна Сергеевна',
-    exact: true,
-  });
-  await expect(detail).toContainText('Записей: 1');
-  await expect(detail).toContainText(/295\s000,00\s₽/);
-  expect(api.analyticsDetailsQueries.at(-1)).toContain(
-    `showroomIds=${fixtureShowroom.id}`,
-  );
-  expect(api.analyticsDetailsQueries.at(-1)).toContain('creatorIds=2');
-  await detail.getByRole('button', { name: 'Закрыть подробности' }).click();
-  await page.getByRole('link', { name: 'Обзор', exact: true }).click();
-  await expect(page).toHaveURL(/creatorIds=2/);
-  await page.goBack();
-  await expect(page).toHaveURL(/view=composition/);
-});
-
-test('company analytics composition discloses service mismatches and scopes nonzero service orders', async ({
+test('company analytics composition omits service details and reconciliation warnings', async ({
   page,
   api,
 }, info) => {
   api.analyticsCompositionMode = 'mismatch';
   await page.goto(`/analytics?${period}&view=composition`);
-  await expect(page.locator('.analytics-service-mismatch')).toContainText(
-    'Договоров с расхождениями по услугам: 1',
-  );
-  await expect(page.locator('.analytics-service-mismatch')).toContainText(
-    /−100\s000,00\s₽/,
-  );
-  await expect(page.locator('.analytics-service-mix')).toContainText(
-    /1\s937\s500,00\s₽/,
-  );
-  await expect(page.locator('.analytics-contract-mix')).toContainText(
-    /1\s837\s500,00\s₽/,
-  );
+  await expect(page.locator('.analytics-mattress-series')).toBeVisible();
   await expect(
-    page.locator('.analytics-service-mix .analytics-composition-bars > button'),
-  ).toHaveCount(2);
-  await expect(
-    page
-      .locator('.analytics-service-mix')
-      .getByText('Прочие услуги', { exact: true }),
+    page.getByRole('heading', { name: 'Услуги в деталях', exact: true }),
   ).toHaveCount(0);
-  await page.locator('.analytics-service-mix').screenshot({
-    path: info.outputPath('analytics-services.png'),
+  await expect(
+    page.getByRole('button', { name: 'Экспорт услуг CSV' }),
+  ).toHaveCount(0);
+  await expect(page.locator('.analytics-service-mismatch')).toHaveCount(0);
+  await page.screenshot({
+    path: info.outputPath('analytics-composition-without-services.png'),
+    fullPage: true,
     animations: 'disabled',
   });
-  await page
-    .locator('.analytics-service-mix')
-    .getByRole('button', { name: /Доставка/ })
-    .click();
-  const service = page.getByRole('dialog', {
-    name: 'Услуги · Доставка',
-    exact: true,
-  });
-  await expect(service).toContainText('Записей: 52');
-  await expect(service).toContainText(/1\s050\s000,00\s₽/);
-  expect(api.analyticsDetailsQueries.at(-1)).toContain('kind=services');
-  expect(api.analyticsDetailsQueries.at(-1)).toContain('serviceKind=delivery');
-  await service.getByRole('button', { name: 'Закрыть подробности' }).click();
-  await page
-    .locator('.analytics-contract-mix')
-    .getByRole('button', { name: /Мебель/ })
-    .click();
-  await expect(
-    page.getByRole('dialog', { name: 'Заказы · Мебель', exact: true }),
-  ).toContainText(/15\s200\s000,00\s₽/);
 });
 
-test('company analytics composition retries failed buyer reads and distinguishes empty data from unknown quantities', async ({
+test('company analytics composition retries failed summary reads and distinguishes empty data from unknown quantities', async ({
   page,
   api,
 }, info) => {
@@ -1731,23 +1603,8 @@ test('company analytics composition retries failed buyer reads and distinguishes
   );
   await expect(page.locator('.analytics-composition-kpis')).toHaveCount(0);
   api.recover('GET', '/api/v1/statistics/company/composition');
-  api.fail('GET', '/api/v1/statistics/company/buyers', {
-    status: 500,
-    message: 'Database unavailable.',
-  });
   await page.getByRole('button', { name: 'Повторить', exact: true }).click();
-  const buyers = page.locator('.analytics-buyers');
-  await expect(buyers.getByRole('alert')).toContainText(
-    'Не удалось загрузить покупателей',
-  );
-  await expect(page.locator('.analytics-composition-primary')).toContainText(
-    '29',
-  );
-  api.recover('GET', '/api/v1/statistics/company/buyers');
-  await buyers.getByRole('button', { name: 'Повторить', exact: true }).click();
-  await expect(buyers.locator('.analytics-detail-total')).toContainText(
-    'Покупателей: 29',
-  );
+  await expect(page.locator('.analytics-buyer-segments')).toBeVisible();
   api.analyticsCompositionMode = 'empty';
   await page.goto(
     `/analytics?${period.replace('comparison=previous', 'comparison=none')}&view=composition`,
@@ -1758,15 +1615,8 @@ test('company analytics composition retries failed buyer reads and distinguishes
   await expect(page.locator('.analytics-mattress-series')).toContainText(
     'Нет договоров на матрасы за период',
   );
-  await expect(page.locator('.analytics-buyers')).toContainText(
-    'Нет подходящих покупателей',
-  );
-  await expect(page.locator('.analytics-composition-kpis')).not.toContainText(
-    '≥',
-  );
-  await expect(page.locator('.analytics-composition-kpis')).not.toContainText(
-    'Неизвестно',
-  );
+  await expect(page.locator('.analytics-buyers')).toHaveCount(0);
+  await expect(page.locator('.analytics-composition-kpis')).toHaveCount(0);
   await page.screenshot({
     path: info.outputPath('analytics-composition-empty.png'),
     fullPage: true,
@@ -1829,8 +1679,16 @@ test('company analytics CSV downloads complete order and filtered payment datase
     animations: 'disabled',
   });
   await orders.getByRole('button', { name: 'Закрыть подробности' }).click();
-  await page.getByRole('link', { name: 'Рассрочки', exact: true }).click();
-  const ledger = page.locator('.analytics-payment-ledger');
+  await page.goto(
+    '/analytics?dateFrom=2026-01-01&dateTo=2026-12-31&comparison=none',
+  );
+  await page
+    .getByRole('button', { name: /^Платежи за 01.10.2026 — 31.10.2026:/ })
+    .click();
+  const ledger = page.getByRole('dialog', {
+    name: 'Платежи за период',
+    exact: true,
+  });
   await expect(ledger.locator('.analytics-detail-total')).toContainText(
     'Записей: 58',
   );
@@ -1851,6 +1709,8 @@ test('company analytics CSV downloads complete order and filtered payment datase
     path: info.outputPath('analytics-csv-payment-control.png'),
     animations: 'disabled',
   });
+  await ledger.getByRole('button', { name: 'Закрыть список платежей' }).click();
+  await page.getByRole('link', { name: 'Рассрочки', exact: true }).click();
   await page
     .getByRole('button', { name: /Остаток к оплате на текущий месяц/ })
     .click();
@@ -1872,7 +1732,7 @@ test('company analytics CSV downloads complete order and filtered payment datase
   ).toBe('currentMonth');
 });
 
-test('company analytics CSV retains showroom sorting, creator search and applied buyer filters', async ({
+test('company analytics CSV retains showroom sorting, creator search and mattress series', async ({
   page,
   api,
 }, info) => {
@@ -1939,44 +1799,7 @@ test('company analytics CSV retains showroom sorting, creator search and applied
     });
   }
   await page.goto(`/analytics?${period}&view=composition`);
-  await expect(page.locator('.analytics-composition-primary')).toContainText(
-    '29',
-  );
-  const buyers = page.locator('.analytics-buyers');
-  const all = await readAnalyticsDownload(
-    page,
-    buyers.getByRole('button', { name: 'Экспорт покупателей CSV' }),
-    info,
-    'all-buyers.csv',
-  );
-  expect(all.match(/^"30000000-/gm)).toHaveLength(29);
-  await page
-    .locator('.analytics-buyer-segment-buttons')
-    .getByRole('button', { name: /Повторные/ })
-    .click();
-  await buyers
-    .getByRole('textbox', { name: 'Поиск покупателя в аналитике' })
-    .fill('Петрова');
-  await buyers.getByRole('button', { name: 'Найти', exact: true }).click();
-  await expect(buyers.locator('.analytics-detail-total')).toContainText(
-    'Покупателей: 1',
-  );
-  await buyers
-    .getByRole('textbox', { name: 'Поиск покупателя в аналитике' })
-    .fill('Неприменённый поиск');
-  const selected = await readAnalyticsDownload(
-    page,
-    buyers.getByRole('button', { name: 'Экспорт покупателей CSV' }),
-    info,
-    'selected-buyer.csv',
-  );
-  expect(selected.match(/^"30000000-/gm)).toHaveLength(1);
-  const buyerParams = new URLSearchParams(
-    api.analyticsCsvQueries.at(-1)!.split('?')[1],
-  );
-  expect(buyerParams.get('search')).toBe('Петрова');
-  expect(buyerParams.get('segment')).toBe('repeat');
-  expect(buyerParams.get('pageSize')).toBeNull();
+  await expect(page.locator('.analytics-buyer-segments')).toBeVisible();
   await readAnalyticsDownload(
     page,
     page.getByRole('button', { name: 'Экспорт серий матрасов CSV' }),
@@ -1988,28 +1811,6 @@ test('company analytics CSV retains showroom sorting, creator search and applied
       'table',
     ),
   ).toBe('mattressSeries');
-  await readAnalyticsDownload(
-    page,
-    page.getByRole('button', { name: 'Экспорт услуг CSV' }),
-    info,
-    'services.csv',
-  );
-  expect(
-    new URLSearchParams(api.analyticsCsvQueries.at(-1)!.split('?')[1]).get(
-      'table',
-    ),
-  ).toBe('services');
-  await readAnalyticsDownload(
-    page,
-    page.getByRole('button', { name: 'Экспорт состава заказов CSV' }),
-    info,
-    'contracts.csv',
-  );
-  expect(
-    new URLSearchParams(api.analyticsCsvQueries.at(-1)!.split('?')[1]).get(
-      'table',
-    ),
-  ).toBe('contracts');
   await page.locator('.analytics-mattress-series').screenshot({
     path: info.outputPath('analytics-csv-composition-control.png'),
     animations: 'disabled',
@@ -2120,49 +1921,44 @@ test('company analytics CSV explains export limits, permission changes and retri
   api,
 }, info) => {
   await page.goto(`/analytics?${period}&view=composition`);
-  const buyers = page.locator('.analytics-buyers'),
-    button = buyers.getByRole('button', { name: 'Экспорт покупателей CSV' });
+  const card = page.locator('.analytics-mattress-series'),
+    button = card.getByRole('button', { name: 'Экспорт серий матрасов CSV' });
   await expect(button).toBeEnabled();
   let downloads = 0;
   page.on('download', () => downloads++);
-  const path = '/api/v1/statistics/company/buyers.csv';
+  const path = '/api/v1/statistics/company/composition.csv';
   api.fail('GET', path, { status: 422, message: 'Too many rows.' });
   await button.click();
-  await expect(buyers.getByRole('alert')).toContainText(
+  await expect(card.getByRole('alert')).toContainText(
     'В экспорте больше 10 000 записей.',
   );
   expect(downloads).toBe(0);
-  await buyers.locator('.ant-card-head').screenshot({
+  await card.locator('.ant-card-head').screenshot({
     path: info.outputPath('analytics-csv-limit.png'),
     animations: 'disabled',
   });
   api.fail('GET', path, { status: 403, message: 'Forbidden' });
   await button.click();
-  await expect(buyers.getByRole('alert')).toContainText(
+  await expect(card.getByRole('alert')).toContainText(
     'Экспорт доступен только администратору.',
   );
   expect(downloads).toBe(0);
   api.fail('GET', path, { status: 401, message: 'Unauthorized' });
   await button.click();
-  await expect(buyers.getByRole('alert')).toContainText(
+  await expect(card.getByRole('alert')).toContainText(
     'Сессия истекла. Войдите снова.',
   );
   expect(downloads).toBe(0);
   api.fail('GET', path, 'network');
   await button.click();
-  await expect(buyers.getByRole('alert')).toContainText(
-    'Нет связи с сервером.',
-  );
+  await expect(card.getByRole('alert')).toContainText('Нет связи с сервером.');
   expect(downloads).toBe(0);
   api.recover('GET', path);
-  await readAnalyticsDownload(page, button, info, 'retry-buyers.csv');
-  await expect(buyers.getByRole('alert')).toHaveCount(0);
+  await readAnalyticsDownload(page, button, info, 'retry-mattresses.csv');
+  await expect(card.getByRole('alert')).toHaveCount(0);
   expect(downloads).toBe(1);
   api.analyticsCompositionMode = 'empty';
   await page.goto(`/analytics?${period}&view=composition`);
-  await expect(
-    page.getByRole('button', { name: 'Экспорт покупателей CSV' }),
-  ).toBeDisabled();
   await expect(
     page.getByRole('button', { name: 'Экспорт серий матрасов CSV' }),
   ).toBeDisabled();

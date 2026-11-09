@@ -2306,20 +2306,6 @@
             }
           },
           {
-            "name": "bucket",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "1-7",
-                "8-30",
-                "31-60",
-                "61+"
-              ]
-            }
-          },
-          {
             "name": "dueDate",
             "required": false,
             "in": "query",
@@ -3239,20 +3225,6 @@
                 "balance",
                 "overdue",
                 "currentMonth"
-              ]
-            }
-          },
-          {
-            "name": "bucket",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "1-7",
-                "8-30",
-                "31-60",
-                "61+"
               ]
             }
           },
@@ -6500,35 +6472,6 @@
           "overpaidContractCount"
         ]
       },
-      "CompanyAgingDto": {
-        "type": "object",
-        "properties": {
-          "bucket": {
-            "type": "string",
-            "enum": [
-              "1-7",
-              "8-30",
-              "31-60",
-              "61+"
-            ]
-          },
-          "amount": {
-            "type": "string"
-          },
-          "orderCount": {
-            "type": "number"
-          },
-          "itemCount": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "bucket",
-          "amount",
-          "orderCount",
-          "itemCount"
-        ]
-      },
       "CompanyScheduledDayDto": {
         "type": "object",
         "properties": {
@@ -6585,12 +6528,6 @@
           "exposure": {
             "$ref": "#/components/schemas/CompanyPaymentExposureDto"
           },
-          "aging": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CompanyAgingDto"
-            }
-          },
           "currentMonthDaily": {
             "type": "array",
             "items": {
@@ -6609,7 +6546,6 @@
           "daily",
           "comparisonDaily",
           "exposure",
-          "aging",
           "currentMonthDaily",
           "currentMonthPeriod"
         ]

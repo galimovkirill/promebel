@@ -1503,13 +1503,6 @@ export interface components {
             installmentPlanCount: number;
             overpaidContractCount: number;
         };
-        CompanyAgingDto: {
-            /** @enum {string} */
-            bucket: "1-7" | "8-30" | "31-60" | "61+";
-            amount: string;
-            orderCount: number;
-            itemCount: number;
-        };
         CompanyScheduledDayDto: {
             /** Format: date */
             date: string;
@@ -1524,7 +1517,6 @@ export interface components {
             daily: components["schemas"]["CompanyCashDayDto"][];
             comparisonDaily: components["schemas"]["CompanyCashDayDto"][];
             exposure: components["schemas"]["CompanyPaymentExposureDto"];
-            aging: components["schemas"]["CompanyAgingDto"][];
             currentMonthDaily: components["schemas"]["CompanyScheduledDayDto"][];
             currentMonthPeriod: components["schemas"]["StatisticsPeriodDto"];
         };
@@ -2882,7 +2874,6 @@ export interface operations {
                 /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
                 creatorIds?: string[];
                 view?: "ledger" | "balance" | "overdue" | "currentMonth";
-                bucket?: "1-7" | "8-30" | "31-60" | "61+";
                 dueDate?: string;
                 page?: number;
                 pageSize?: number;
@@ -3235,7 +3226,6 @@ export interface operations {
                 /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
                 creatorIds?: string[];
                 view?: "ledger" | "balance" | "overdue" | "currentMonth";
-                bucket?: "1-7" | "8-30" | "31-60" | "61+";
                 dueDate?: string;
                 page?: number;
                 pageSize?: number;
