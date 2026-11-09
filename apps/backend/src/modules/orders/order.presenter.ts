@@ -155,12 +155,12 @@ export function publicOrder(order: StoredOrder) {
   const services = order.contracts.find(
     (contract) => contract.kind === 'services',
   );
-  const serviceAmount = (kind: 'delivery' | 'assembly' | 'lifting') =>
+  const serviceAmount = (kind: 'delivery' | 'assembly') =>
     services?.serviceLines.find((line) => line.kind === kind)?.lineTotal ??
     new Prisma.Decimal(0);
   const deliveryCost = serviceAmount('delivery');
   const assemblyCost = serviceAmount('assembly');
-  const liftingCost = serviceAmount('lifting');
+  const liftingCost = order.liftingCost;
   const totalCost = order.contracts.reduce(
     (total, contract) => total.plus(contract.totalAmount),
     new Prisma.Decimal(0),

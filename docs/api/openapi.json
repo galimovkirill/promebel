@@ -2136,7 +2136,6 @@
               "enum": [
                 "delivery",
                 "assembly",
-                "lifting",
                 "other"
               ]
             }
@@ -3543,7 +3542,6 @@
               "enum": [
                 "delivery",
                 "assembly",
-                "lifting",
                 "other"
               ]
             }
@@ -6093,7 +6091,6 @@
             "enum": [
               "delivery",
               "assembly",
-              "lifting",
               "other"
             ]
           },

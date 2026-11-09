@@ -370,7 +370,8 @@ export function MyStatisticsPage() {
                 value={money(query.data.summary.salesAmount)}
               />
               <div className="statistics-breakdown">
-                Товары: {money(query.data.summary.productAmount)} · Услуги:{' '}
+                Без учёта подъёма. Товары:{' '}
+                {money(query.data.summary.productAmount)} · Услуги:{' '}
                 {money(query.data.summary.serviceAmount)}
               </div>
             </Card>

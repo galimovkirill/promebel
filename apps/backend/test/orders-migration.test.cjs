@@ -1627,3 +1627,111 @@ test('product type migration preserves legacy rows and restricts known types', a
     await pool.end();
   }
 });
+
+test('informational lifting migration preserves values and payments, and rolls back incompatible totals', async () => {
+  const pool = new Pool({ connectionString: testUrl });
+  const client = await pool.connect();
+  const migration = readFileSync(
+    resolve(
+      __dirname,
+      '../prisma/migrations/202611090001_informational_order_lifting/migration.sql',
+    ),
+    'utf8',
+  );
+  try {
+    for (const variant of ['compatible', 'mismatch', 'other']) {
+      const schema = `lifting_info_${randomBytes(6).toString('hex')}`;
+      try {
+        await client.query(`CREATE SCHEMA ${schema}`);
+        await client.query(`SET search_path TO ${schema}`);
+        await client.query(`
+          CREATE TABLE orders (id INT PRIMARY KEY, version INT DEFAULT 0, updated_at TIMESTAMPTZ DEFAULT '2020-01-01');
+          CREATE TABLE contracts (id INT PRIMARY KEY, order_id INT REFERENCES orders(id), kind TEXT,
+            total_amount NUMERIC(12,2), version INT DEFAULT 0, issued_at TIMESTAMPTZ DEFAULT '2020-01-01',
+            mandatory_issued_at TIMESTAMPTZ DEFAULT '2020-01-01', updated_at TIMESTAMPTZ DEFAULT '2020-01-01');
+          CREATE TABLE service_contract_lines (id INT PRIMARY KEY, contract_id INT REFERENCES contracts(id), kind TEXT, line_total NUMERIC(12,2));
+          CREATE TABLE contract_payments (id INT PRIMARY KEY, contract_id INT REFERENCES contracts(id), amount NUMERIC(12,2));
+          INSERT INTO orders(id) VALUES (1),(2);
+          INSERT INTO contracts(id,order_id,kind,total_amount) VALUES (1,1,'services',150.25),(2,2,'services',0);
+          INSERT INTO service_contract_lines VALUES (1,1,'delivery',100),(2,1,'assembly',20),(3,1,'lifting',30.25),(4,2,'lifting',0);
+          INSERT INTO contract_payments VALUES (1,1,150.25);
+        `);
+        if (variant === 'mismatch')
+          await client.query(
+            'UPDATE contracts SET total_amount=160 WHERE id=1',
+          );
+        if (variant === 'other')
+          await client.query(
+            "UPDATE service_contract_lines SET kind='other' WHERE id=2",
+          );
+        const snapshot = async () => {
+          const rows = [];
+          for (const table of [
+            'orders',
+            'contracts',
+            'service_contract_lines',
+            'contract_payments',
+          ]) {
+            rows.push(
+              (await client.query(`SELECT * FROM ${table} ORDER BY id`)).rows,
+            );
+          }
+          return rows;
+        };
+        const before = await snapshot();
+        if (variant !== 'compatible') {
+          await assert.rejects(
+            client.query(migration),
+            /Existing data was not changed/,
+          );
+          await client.query('ROLLBACK');
+          assert.deepEqual(await snapshot(), before);
+          continue;
+        }
+        await client.query(migration);
+        const [orders, contracts, lines, payments] = await snapshot();
+        assert.deepEqual(
+          orders.map((row) => [row.lifting_cost, row.version]),
+          [
+            ['30.25', 1],
+            ['0.00', 0],
+          ],
+        );
+        assert.deepEqual(payments, before[3]);
+        assert.equal(contracts[0].total_amount, '120.00');
+        assert.equal(contracts[0].version, 1);
+        assert.equal(contracts[0].issued_at, null);
+        assert.equal(contracts[0].mandatory_issued_at, null);
+        assert.deepEqual(contracts[1], before[1][1]);
+        assert.deepEqual(
+          lines,
+          before[2].filter((line) => line.kind !== 'lifting'),
+        );
+        assert.equal(
+          (
+            await client.query(`SELECT sum(p.amount)-c.total_amount AS overpayment
+          FROM contracts c JOIN contract_payments p ON p.contract_id=c.id WHERE c.id=1 GROUP BY c.id`)
+          ).rows[0].overpayment,
+          '30.25',
+        );
+        await assert.rejects(
+          client.query(
+            "INSERT INTO service_contract_lines VALUES (5,1,'lifting',1)",
+          ),
+          /service_contract_lines_no_lifting/,
+        );
+        await assert.rejects(
+          client.query('UPDATE orders SET lifting_cost=-1 WHERE id=1'),
+          /orders_lifting_cost_nonnegative/,
+        );
+      } finally {
+        await client.query('ROLLBACK');
+        await client.query('SET search_path TO public');
+        await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+      }
+    }
+  } finally {
+    client.release();
+    await pool.end();
+  }
+});

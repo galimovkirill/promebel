@@ -39,8 +39,8 @@ export class CompanyContractMixDto {
   @ApiProperty() contractCount!: number;
 }
 export class CompanyServiceMixDto {
-  @ApiProperty({ enum: ['delivery', 'assembly', 'lifting', 'other'] }) kind!:
-    'delivery' | 'assembly' | 'lifting' | 'other';
+  @ApiProperty({ enum: ['delivery', 'assembly', 'other'] }) kind!:
+    'delivery' | 'assembly' | 'other';
   @ApiProperty() amount!: string;
   @ApiProperty() orderCount!: number;
 }

@@ -252,7 +252,7 @@ test('orders page marks installment order numbers and loads data once', async ({
   api.orders[0].paidAmount = '1000.00';
   api.orders[0].balance = '130251.74';
   api.orders[0].liftingCost = '4000.00';
-  api.orders[0].totalCost = '135251.74';
+  api.orders[0].totalCost = '131251.74';
   furnitureContract.paidAmount = '1000.00';
   api.orders[0].customer!.email = 'anna@example.test';
   api.payments.set(furnitureContract.id, [
@@ -310,7 +310,7 @@ test('orders page marks installment order numbers and loads data once', async ({
       exact: true,
     }),
   });
-  await expect(tableRow).toContainText('134 251,74 ₽');
+  await expect(tableRow).toContainText('130 251,74 ₽');
   const detailsButton = page.getByRole('button', {
     name: `Показать подробности заказа ${fixtureOrder.number}`,
     exact: true,
@@ -341,6 +341,7 @@ test('orders page marks installment order numbers and loads data once', async ({
     'Тип покупателя',
     'Салон',
     'Срок изготовления',
+    'Тип изделия',
     'Комментарий',
   ]);
   await expect(contractDetails).toContainText('Иванова Анна Сергеевна');
@@ -2584,7 +2585,7 @@ test('order date and production days remain editable and lifting is separate fro
     new Intl.NumberFormat('ru-RU', {
       style: 'currency',
       currency: 'RUB',
-    }).format(508000.25),
+    }).format(503000),
   );
   await row
     .getByRole('button', {
@@ -2636,4 +2637,49 @@ test('order date and production days remain editable and lifting is separate fro
   await selectOrderTab(form);
   await expect(date).toHaveValue('10.10.2026');
   await expect(productionDays).toHaveValue('25');
+});
+
+test('orders display preserved historical overpayments separately from informational lifting', async ({
+  page,
+  api,
+}, info) => {
+  const order = api.orders[0];
+  order.hasFurniture = false;
+  order.hasInstallment = false;
+  order.productCost = '0.00';
+  order.prepayment = '0.00';
+  order.deliveryCost = '100.00';
+  order.assemblyCost = '20.00';
+  order.totalCost = '120.00';
+  order.paidAmount = '150.25';
+  order.balance = '-30.25';
+  order.liftingCost = '30.25';
+  await page.goto('/orders');
+  await expect(
+    page.getByRole('cell', { name: 'Переплата: 30,25 ₽', exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', {
+      name: `Показать подробности заказа ${fixtureOrder.number}`,
+      exact: true,
+    })
+    .click();
+  const details = page.getByLabel(
+    `Подробная информация о заказе ${fixtureOrder.number}`,
+  );
+  const costs = details.locator('.order-cost-columns');
+  await expect(
+    costs
+      .locator('.ant-descriptions-row')
+      .filter({ hasText: 'Общая стоимость' }),
+  ).toContainText('120,00 ₽');
+  await expect(
+    costs.locator('.ant-descriptions-row').filter({ hasText: 'Переплата' }),
+  ).toContainText('30,25 ₽');
+  await expect(
+    costs.locator('.ant-descriptions-row').filter({ hasText: 'Подъём' }),
+  ).toContainText('30,25 ₽');
+  await costs.screenshot({
+    path: info.outputPath('order-informational-lifting-overpayment.png'),
+  });
 });

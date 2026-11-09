@@ -95,17 +95,15 @@ def document_xml(sheet, kind: str) -> bytes:
             "D14": "{{ furniture_contract_number }}",
             "B15": "{{ delivery_amount }}",
             "E17": "{{ assembly_amount }}",
-            "H19": "{{ lifting_amount }}",
             "A32": "{{ total_amount }}",
         }
         start, end = 11, 130
         headings = {11, 36, 66, 109, 123}
-        skip = {14, 15, 17, 19, 31, 32}
+        skip = {14, 15, 17, 19, 20, 21, 22, 31, 32}
         custom = {
             14: "1.1. Исполнитель обязуется оказать услугу по доставке мебели согласно Договору купли-продажи № {{ furniture_contract_number }} от {{ contract_date }}.",
             15: "Стоимость доставки: {{ delivery_amount }} рублей, в том числе НДС (5%).",
             17: "Стоимость сборки и установки: {{ assembly_amount }} рублей, в том числе НДС (5%).",
-            19: "Стоимость подъёма мебели: {{ lifting_amount }} рублей.",
             31: "1.5. Общая стоимость услуг составляет {{ total_amount }} рублей, в том числе НДС (5%).",
         }
     else:

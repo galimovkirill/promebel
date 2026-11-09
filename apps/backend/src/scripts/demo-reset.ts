@@ -346,6 +346,7 @@ async function resetDemoData(email: string, password: string) {
           const showroom = showrooms[index % showrooms.length];
           orders.push({
             id: orderId,
+            liftingCost: money((index % 10) * 500),
             productType: index % 2 === 0 ? 'cabinetFurniture' : 'bed',
             address,
             comment:
@@ -460,7 +461,6 @@ async function resetDemoData(email: string, password: string) {
           const assembly = hasFurniture
             ? money(6800 + (index % 8) * 850)
             : money(0);
-          const lifting = money((index % 10) * 500);
           const serviceId = uuid(5, index + 1);
           contracts.push({
             id: serviceId,
@@ -468,7 +468,7 @@ async function resetDemoData(email: string, password: string) {
             kind: 'services',
             number: legal ? `${number}/ЮР/У` : `${number}/У`,
             contractDate: orderDate,
-            totalAmount: money(delivery.plus(assembly).plus(lifting)),
+            totalAmount: money(delivery.plus(assembly)),
             requiredPrepayment: money(0),
             paymentScheme: 'regular',
             customerSnapshot: snapshot,
@@ -479,12 +479,11 @@ async function resetDemoData(email: string, password: string) {
           [
             ['delivery', delivery],
             ['assembly', assembly],
-            ['lifting', lifting],
           ].forEach(([kind, amount], lineIndex) => {
             serviceLines.push({
               id: uuid(6 + lineIndex, index + 1000),
               contractId: serviceId,
-              kind: kind as 'delivery' | 'assembly' | 'lifting',
+              kind: kind as 'delivery' | 'assembly',
               lineTotal: amount as Prisma.Decimal,
             });
           });

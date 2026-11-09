@@ -120,6 +120,7 @@ enum CustomerType {
 }
 
 model Order {
+  liftingCost    Decimal           @default(0) @map("lifting_cost") @db.Decimal(12, 2)
   productType    String?           @map("product_type") @db.VarChar(20)
   comment        String?
   id             String            @id @db.Uuid

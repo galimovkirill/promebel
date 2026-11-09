@@ -58,7 +58,7 @@ export function companyCompositionQuery(scope: CompanyStatisticsScopeDto) {
           LEFT JOIN period_contracts c ON c.key='current' AND c.kind::text=k.kind GROUP BY k.kind,k.position) m) AS mix,
       (SELECT jsonb_agg(jsonb_build_object('kind',kind,'amount',amount,'orderCount',orders) ORDER BY position)
         FROM (SELECT k.kind,k.position,COALESCE(sum(l.line_total),0)::text AS amount,count(DISTINCT c.order_id) FILTER(WHERE l.line_total>0)::int AS orders
-          FROM (VALUES('delivery',1),('assembly',2),('lifting',3),('other',4)) k(kind,position)
+          FROM (VALUES('delivery',1),('assembly',2),('other',3)) k(kind,position)
           LEFT JOIN period_contracts c ON c.key='current' AND c.kind='services'
           LEFT JOIN service_contract_lines l ON l.contract_id=c.id AND l.kind::text=k.kind GROUP BY k.kind,k.position) s) AS services,
       (SELECT jsonb_build_object('contractAmount',COALESCE(sum(total_amount),0)::text,'lineAmount',COALESCE(sum(lines),0)::text,

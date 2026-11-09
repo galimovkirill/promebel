@@ -73,7 +73,6 @@ export type LegalServicesContractRenderData = {
   totalAmount: string;
   deliveryAmount: string;
   assemblyAmount: string;
-  liftingAmount: string;
   customer: LegalContractPartySnapshot;
   seller: SellerSnapshot;
 };
@@ -107,7 +106,6 @@ export type ServicesContractRenderData = {
   totalAmount: string;
   deliveryAmount: string;
   assemblyAmount: string;
-  liftingAmount: string;
   floor: number | null;
   customer: ContractPartySnapshot;
   seller: SellerSnapshot;
@@ -334,7 +332,6 @@ export function renderLegalServicesContract(
       furniture_contract_number: data.furnitureContractNumber,
       delivery_amount: formatMoney(data.deliveryAmount),
       assembly_amount: formatMoney(data.assemblyAmount),
-      lifting_amount: formatMoney(data.liftingAmount),
     },
   );
 }
@@ -385,7 +382,6 @@ export function renderServicesContract(data: ServicesContractRenderData) {
     furniture_contract_number: data.furnitureContractNumber,
     delivery_amount: formatMoney(data.deliveryAmount),
     assembly_amount: formatMoney(data.assemblyAmount),
-    lifting_amount: formatMoney(data.liftingAmount),
     floor: data.floor ?? '____',
   });
 }

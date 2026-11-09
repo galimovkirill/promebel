@@ -472,9 +472,9 @@ test('company analytics overview reconciles summaries and opens scoped details',
 }, info) => {
   await page.goto(`/analytics?${period}`);
   await expect(page.locator('.analytics-kpis')).toContainText(
-    /18\s460\s000,00\s₽/,
+    /18\s197\s500,00\s₽/,
   );
-  await expect(page.locator('.analytics-kpis')).toContainText(/297\s741,94\s₽/);
+  await expect(page.locator('.analytics-kpis')).toContainText(/293\s508,06\s₽/);
   await expect(page.locator('.analytics-kpis')).toContainText(
     /14\s020\s000,00\s₽/,
   );
@@ -508,7 +508,7 @@ test('company analytics overview reconciles summaries and opens scoped details',
     exact: true,
   });
   await expect(detail).toContainText('Записей: 62');
-  await expect(detail).toContainText(/Итого: 18\s460\s000,00\s₽/);
+  await expect(detail).toContainText(/Итого: 18\s197\s500,00\s₽/);
   await page.screenshot({
     path: info.outputPath('analytics-order-details.png'),
     fullPage: true,
@@ -626,9 +626,9 @@ test('company analytics overview splits furniture by product type and scopes exp
   await expect(legend.getByRole('button', { name: /^Мебель/ })).toHaveCount(0);
   await expect(
     legend.getByRole('button', { name: /^Корпусная мебель/ }),
-  ).toContainText('39,8%');
+  ).toContainText('40,3%');
   await expect(legend.getByRole('button', { name: /^Кровати/ })).toContainText(
-    '42,6%',
+    '43,2%',
   );
   await mix.screenshot({
     path: info.outputPath('analytics-product-type-mix.png'),
@@ -755,7 +755,7 @@ test('company analytics team reconciles showroom metrics and drills into creator
   await expect(showrooms).toContainText('Без салона');
   await expect(
     showrooms.locator('tbody tr.ant-table-row').first(),
-  ).toContainText(/9\s800\s000,00\s₽/);
+  ).toContainText(/9\s690\s000,00\s₽/);
   await expect
     .poll(() =>
       page.evaluate(
@@ -785,7 +785,7 @@ test('company analytics team reconciles showroom metrics and drills into creator
     exact: true,
   });
   await expect(drawer.locator('.analytics-team-summary')).toContainText(
-    /9\s800\s000,00\s₽/,
+    /9\s690\s000,00\s₽/,
   );
   await expect(
     drawer.getByRole('heading', { name: 'Динамика оформленных заказов' }),
@@ -823,7 +823,7 @@ test('company analytics team reconciles showroom metrics and drills into creator
     exact: true,
   });
   await expect(orders).toContainText('Записей: 32');
-  await expect(orders).toContainText(/Итого: 9\s800\s000,00\s₽/);
+  await expect(orders).toContainText(/Итого: 9\s690\s000,00\s₽/);
   await orders.getByRole('button', { name: 'Закрыть подробности' }).click();
   await drawer.getByRole('button', { name: 'Закрыть анализ салона' }).click();
   await page.getByRole('link', { name: 'Обзор', exact: true }).click();
@@ -842,7 +842,7 @@ test('company analytics team preserves multiple showroom and creator filters wit
   const query = `${period.replace('comparison=previous', 'comparison=none')}&view=team&showroomIds=${fixtureShowroom.id}&showroomIds=10000000-0000-4000-8000-000000000002&creatorIds=2`;
   await page.goto(`/analytics?${query}`);
   await expect(page.locator('.analytics-team-showrooms')).toContainText(
-    /7\s400\s000,00\s₽/,
+    /7\s290\s000,00\s₽/,
   );
   await expect(
     page.locator('.analytics-team-showrooms tbody tr.ant-table-row'),
@@ -875,7 +875,7 @@ test('company analytics team preserves multiple showroom and creator filters wit
     exact: true,
   });
   await expect(detail).toContainText('Записей: 50');
-  await expect(detail).toContainText(/Итого: 14\s800\s000,00\s₽/);
+  await expect(detail).toContainText(/Итого: 14\s560\s000,00\s₽/);
   await detail.screenshot({
     path: info.outputPath('analytics-team-orders.png'),
     animations: 'disabled',
@@ -922,7 +922,7 @@ test('company analytics team recovers from errors and retains zero activity rows
   api.recover('GET', '/api/v1/statistics/company/team');
   await drawer.getByRole('button', { name: 'Повторить', exact: true }).click();
   await expect(drawer.locator('.analytics-team-summary')).toContainText(
-    /9\s800\s000,00\s₽/,
+    /9\s690\s000,00\s₽/,
   );
   await drawer.getByRole('button', { name: 'Закрыть анализ салона' }).click();
   await page.goto(
@@ -1305,7 +1305,7 @@ test('company analytics composition reconciles buyers, contract mix and unknown 
     '5 · 17,2%',
   );
   await expect(page.locator('.analytics-contract-mix')).toContainText(
-    /18\s460\s000,00\s₽/,
+    /18\s197\s500,00\s₽/,
   );
   await expect(page.locator('.analytics-composition')).toContainText(
     'Без привязанного клиента: 4 из 62 заказов',
@@ -1345,7 +1345,7 @@ test('company analytics composition reconciles buyers, contract mix and unknown 
     exact: true,
   });
   await expect(customer).toContainText('Записей: 2');
-  await expect(customer).toContainText(/600\s000,00\s₽/);
+  await expect(customer).toContainText(/595\s000,00\s₽/);
   expect(
     new URLSearchParams(api.analyticsDetailsQueries.at(-1)).get('customerId'),
   ).toBe('30000000-0000-4000-8000-000000000001');
@@ -1427,7 +1427,7 @@ test('company analytics composition classifies prior buyers across excluded show
     exact: true,
   });
   await expect(detail).toContainText('Записей: 1');
-  await expect(detail).toContainText(/300\s000,00\s₽/);
+  await expect(detail).toContainText(/295\s000,00\s₽/);
   expect(api.analyticsDetailsQueries.at(-1)).toContain(
     `showroomIds=${fixtureShowroom.id}`,
   );
@@ -1452,14 +1452,14 @@ test('company analytics composition discloses service mismatches and scopes nonz
     /−100\s000,00\s₽/,
   );
   await expect(page.locator('.analytics-service-mix')).toContainText(
-    /2\s200\s000,00\s₽/,
+    /1\s937\s500,00\s₽/,
   );
   await expect(page.locator('.analytics-contract-mix')).toContainText(
-    /2\s100\s000,00\s₽/,
+    /1\s837\s500,00\s₽/,
   );
   await expect(
     page.locator('.analytics-service-mix .analytics-composition-bars > button'),
-  ).toHaveCount(3);
+  ).toHaveCount(2);
   await expect(
     page
       .locator('.analytics-service-mix')

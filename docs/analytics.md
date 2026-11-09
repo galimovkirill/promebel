@@ -90,7 +90,7 @@ parts sum to the selected order value. Contract-kind order counts can overlap.
 Paid-service uptake is orders with a positive services-contract total divided
 by **all selected orders**. Each service kind's uptake counts orders with a
 positive line total for that kind, using the same denominator. Delivery,
-assembly, lifting and other amounts use stored service-line totals. A separate
+assembly and other amounts use stored service-line totals. A separate
 reconciliation reports contract total minus line total and the number of
 mismatched contracts; differences are not silently assigned to a category.
 Service drilldowns show only the selected service's amounts and orders with a
@@ -310,7 +310,7 @@ with `view=orders` and `kind=furniture`. Cabinet furniture includes NULL order
 types. The filter applies equally to rows, counts, full-result totals and CSV.
 
 Composition drilldowns additionally accept an optional `customerId` UUID for
-`orders`; `serviceKind=delivery|assembly|lifting|other` only with `kind=services`;
+`orders`; `serviceKind=delivery|assembly|other` only with `kind=services`;
 and either `mattressSeries` (1–255 characters) or `mattressDetails=unknown` only
 with `kind=mattress`. These filters are exclusive to the `orders` view. Series
 names match the normalized aggregate group. Invalid combinations return 400
@@ -350,6 +350,21 @@ All aggregates and options use one parameterized SQL SELECT statement, giving
 each response a single statement snapshot. It has no data-writing operations,
 locks, migrations or database configuration changes. Existing personal
 statistics endpoints and types remain compatible.
+
+## Lifting exclusion
+
+Lifting is informational order data (`orders.lifting_cost`), excluded from every
+contract amount, order total, average, ranking, chart, drilldown and CSV export.
+Services contracts contain delivery and assembly only. A lifting-only order
+retains its order count with zero financial value. The service breakdown omits
+lifting; `serviceKind=lifting` returns 400. Reconciliation compares stored contract
+and service-line totals without additional subtraction.
+
+Migration `202611090001_informational_order_lifting` preserves lifting values on
+orders, removes their service lines, reduces affected contract totals and
+invalidates affected issued documents. Historical receipts remain unchanged;
+excess paid amounts become overpayments, while outstanding balances use the
+reduced contract prices. No payment allocation to lifting is invented.
 
 ## Metric and scope definitions
 

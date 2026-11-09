@@ -78,7 +78,8 @@ python3 scripts/generate-additional-contract-docx.py SOURCE.xlsx OUTPUT.docx \
 
 The additional placeholders cover the installment period, amount, monthly
 payment and schedule; mattress series, size, cover, quantity and unit price;
-and delivery, assembly, lifting and floor values for services. The mandatory
+and delivery and assembly values for services. Lifting is informational order
+data and is not printed or included in contract totals. The mandatory
 template uses the base contract number, date, customer name and amount.
 
 `legal-furniture-contract.docx` and `legal-services-contract.docx` are the
@@ -88,8 +89,7 @@ customer placeholders `customer_legal_name`, `customer_inn`, `customer_kpp`,
 `customer_ogrn`, `customer_bik`, `customer_settlement_account`,
 `customer_bank_name`, and `customer_director_name`. The furniture template also
 uses `prepayment_percent`; the services template uses
-`furniture_contract_number`, `delivery_amount`, `assembly_amount`, and
-`lifting_amount`.
+`furniture_contract_number`, `delivery_amount`, and `assembly_amount`.
 
 Regenerate either legal template with:
 

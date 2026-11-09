@@ -1426,7 +1426,7 @@ export interface components {
         };
         CompanyServiceMixDto: {
             /** @enum {string} */
-            kind: "delivery" | "assembly" | "lifting" | "other";
+            kind: "delivery" | "assembly" | "other";
             amount: string;
             orderCount: number;
         };
@@ -2836,7 +2836,7 @@ export interface operations {
                 /** @description Furniture order details only; cabinetFurniture includes legacy orders without a product type. */
                 productType?: "cabinetFurniture" | "bed";
                 customerId?: string;
-                serviceKind?: "delivery" | "assembly" | "lifting" | "other";
+                serviceKind?: "delivery" | "assembly" | "other";
                 mattressSeries?: string;
                 mattressDetails?: "unknown";
                 page?: number;
@@ -3363,7 +3363,7 @@ export interface operations {
                 /** @description Furniture order details only; cabinetFurniture includes legacy orders without a product type. */
                 productType?: "cabinetFurniture" | "bed";
                 customerId?: string;
-                serviceKind?: "delivery" | "assembly" | "lifting" | "other";
+                serviceKind?: "delivery" | "assembly" | "other";
                 mattressSeries?: string;
                 mattressDetails?: "unknown";
                 page?: number;

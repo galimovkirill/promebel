@@ -9,6 +9,7 @@ const {
   existsSync,
   mkdtempSync,
   rmSync,
+  readFileSync,
   writeFileSync,
 } = require('node:fs');
 const { tmpdir } = require('node:os');
@@ -34,10 +35,11 @@ const fakeLibreOffice = join(documentStorage, 'soffice');
 writeFileSync(
   fakeLibreOffice,
   `#!/usr/bin/env node
-const { existsSync, writeFileSync } = require('node:fs');
+const { existsSync, writeFileSync, copyFileSync } = require('node:fs');
 const { join } = require('node:path');
 const outdirIndex = process.argv.indexOf('--outdir');
 if (outdirIndex < 0 || !process.argv[outdirIndex + 1]) process.exit(2);
+copyFileSync(process.argv.find(arg => arg.endsWith('.docx')), ${JSON.stringify(join(documentStorage, 'last-rendered.docx'))});
 const startedFile = process.env.PROMEBEL_TEST_RENDER_STARTED_FILE;
 const releaseFile = process.env.PROMEBEL_TEST_RENDER_RELEASE_FILE;
 if (startedFile && releaseFile) {
@@ -397,6 +399,228 @@ test('employees manage orders; only administrators may delete', async (t) => {
       },
     );
     await t.test(
+      'lifting is informational and excluded from all contract and analytics totals',
+      async () => {
+        const fixtures = [
+          {
+            productCost: '1000.01',
+            deliveryCost: '10.10',
+            assemblyCost: '20.20',
+            liftingCost: '30.30',
+            mattress: true,
+          },
+          {
+            productCost: '0',
+            deliveryCost: '0',
+            assemblyCost: '0',
+            liftingCost: '55.55',
+            mattress: false,
+          },
+          {
+            productCost: '200.02',
+            deliveryCost: '5.05',
+            assemblyCost: '0',
+            liftingCost: '0',
+            mattress: false,
+          },
+        ];
+        const createdOrders = [];
+        for (const [index, fixture] of fixtures.entries()) {
+          const { mattress, ...costs } = fixture;
+          const order = (
+            await create('designer', {
+              ...input,
+              ...costs,
+              prepayment: costs.productCost,
+              orderDate: '2002-01-15',
+              contractNumber: `Без-подъёма-${suffix}-${index}`,
+              mattresses: mattress
+                ? [
+                    {
+                      series: 'Проверка',
+                      widthMm: 900,
+                      lengthMm: 2000,
+                      cover: 'Тест',
+                      quantity: 1,
+                      unitPrice: '100.03',
+                      requiredPrepayment: '100.03',
+                    },
+                  ]
+                : [],
+            }).expect(201)
+          ).body;
+          ids.push(order.id);
+          createdOrders.push(order);
+        }
+        const params = new URLSearchParams({
+          dateFrom: '2002-01-15',
+          dateTo: '2002-01-15',
+          comparison: 'none',
+          creatorIds: users.designer.id.toString(),
+          showroomIds: assignments.showroomId,
+        });
+        const base = '/api/v1/statistics/company';
+        const overview = (
+          await agents.admin.get(`${base}/overview?${params}`).expect(200)
+        ).body;
+        assert.equal(overview.summary.salesAmount, '1335.41');
+        assert.equal(overview.summary.orderCount, 3);
+        assert.equal(overview.summary.averageOrderAmount, '445.14');
+        assert.equal(overview.daily[0].salesAmount, '1335.41');
+        assert.equal(overview.mix.services, '35.35');
+        const team = (
+          await agents.admin.get(`${base}/team?${params}`).expect(200)
+        ).body;
+        assert.equal(team.summary.salesAmount, '1335.41');
+        assert.equal(
+          team.showrooms.find((row) => row.id === assignments.showroomId)
+            .metrics.salesAmount,
+          '1335.41',
+        );
+        assert.equal(
+          team.creators.find((row) => row.id === users.designer.id.toString())
+            .metrics.salesAmount,
+          '1335.41',
+        );
+        const composition = (
+          await agents.admin.get(`${base}/composition?${params}`).expect(200)
+        ).body;
+        assert.equal(composition.summary.salesAmount, '1335.41');
+        assert.equal(composition.summary.serviceOrderCount, 2);
+        assert.equal(
+          composition.mix.find((row) => row.kind === 'services').amount,
+          '35.35',
+        );
+        assert.ok(composition.services.every((row) => row.kind !== 'lifting'));
+        assert.deepEqual(composition.serviceCoverage, {
+          contractAmount: '35.35',
+          lineAmount: '35.35',
+          differenceAmount: '0.00',
+          mismatchContractCount: 0,
+        });
+        const buyers = (
+          await agents.admin.get(`${base}/buyers?${params}`).expect(200)
+        ).body;
+        assert.equal(buyers.totalAmount, '1335.41');
+        for (const [filter, expected] of [
+          ['', '1335.41'],
+          ['&kind=services', '35.35'],
+          ['&kind=services&serviceKind=delivery', '15.15'],
+          ['&kind=services&serviceKind=assembly', '20.20'],
+        ]) {
+          const detail = (
+            await agents.admin
+              .get(`${base}/details?${params}&view=orders${filter}`)
+              .expect(200)
+          ).body;
+          assert.equal(detail.totalAmount, expected);
+          const csv = await agents.admin
+            .get(`${base}/details.csv?${params}&view=orders${filter}`)
+            .expect(200);
+          assert.ok(csv.text.includes(expected.replace('.', ',')));
+        }
+        await agents.admin
+          .get(
+            `${base}/details?${params}&view=orders&kind=services&serviceKind=lifting`,
+          )
+          .expect(400);
+        const serviceCsv = await agents.admin
+          .get(`${base}/composition.csv?${params}&table=services`)
+          .expect(200);
+        assert.ok(!serviceCsv.text.includes('"Подъём"'));
+        const mine = (
+          await agents.designer
+            .get('/api/v1/statistics/me?dateFrom=2002-01-15&dateTo=2002-01-15')
+            .expect(200)
+        ).body;
+        assert.equal(mine.summary.salesAmount, '1335.41');
+        assert.equal(mine.summary.serviceAmount, '35.35');
+        assert.equal(mine.summary.productAmount, '1300.06');
+        assert.equal(mine.daily[0].salesAmount, '1335.41');
+        assert.equal(createdOrders[0].totalCost, '1130.34');
+        assert.equal(createdOrders[1].totalCost, '0.00');
+        assert.equal(createdOrders[0].liftingCost, '30.30');
+        assert.equal(createdOrders[1].liftingCost, '55.55');
+        assert.equal(
+          await prisma.serviceContractLine.count({
+            where: { kind: 'lifting' },
+          }),
+          0,
+        );
+        assert.equal(
+          (
+            await prisma.contract.findFirstOrThrow({
+              where: { orderId: createdOrders[0].id, kind: 'services' },
+            })
+          ).totalAmount.toFixed(2),
+          '30.30',
+        );
+      },
+    );
+    await t.test(
+      'historical service overpayments survive informational edits but cannot be increased by reducing prices',
+      async () => {
+        const created = (
+          await create('designer', {
+            ...input,
+            contractNumber: `Переплата-подъём-${suffix}`,
+            deliveryCost: '100',
+            assemblyCost: '20',
+            liftingCost: '30.25',
+          }).expect(201)
+        ).body;
+        ids.push(created.id);
+        const contract = await prisma.contract.findFirstOrThrow({
+          where: { orderId: created.id, kind: 'services' },
+        });
+        // Represents an immutable receipt retained by the approved migration.
+        const payment = await prisma.contractPayment.create({
+          data: {
+            id: randomUUID(),
+            contractId: contract.id,
+            amount: '150.25',
+            receivedAt: new Date('2026-01-01T10:00:00Z'),
+            recordedById: users.admin.id,
+          },
+        });
+        const edited = (
+          await update('designer', created.id, {
+            ...input,
+            contractNumber: created.contractNumber,
+            version: created.version,
+            deliveryCost: '100',
+            assemblyCost: '20',
+            liftingCost: '999.99',
+          }).expect(200)
+        ).body;
+        const services = edited.contracts.find(
+          (row) => row.kind === 'services',
+        );
+        assert.equal(services.totalAmount, '120.00');
+        assert.equal(services.paidAmount, '150.25');
+        assert.equal(edited.balance, '124970.25');
+        assert.deepEqual(
+          await prisma.contractPayment.findUnique({
+            where: { id: payment.id },
+          }),
+          payment,
+        );
+        await update('designer', created.id, {
+          ...input,
+          contractNumber: created.contractNumber,
+          version: edited.version,
+          deliveryCost: '99',
+          assemblyCost: '20',
+          liftingCost: '0',
+        }).expect(409);
+        await agents.admin
+          .post(`/api/v1/contracts/${contract.id}/payments`)
+          .set('X-CSRF-Token', agents.admin.token)
+          .send({ amount: '1', receivedAt: '2026-01-02T10:00:00Z' })
+          .expect(400);
+      },
+    );
+    await t.test(
       'admins and designers create orders with zero prices',
       async () => {
         for (const role of ['admin', 'designer']) {
@@ -632,6 +856,24 @@ test('employees manage orders; only administrators may delete', async (t) => {
           servicesDocument.body.templateVersion,
           /^services-docx-v1-[0-9a-f]{12}$/,
         );
+        const renderedServiceXml = new (require('pizzip'))(
+          readFileSync(join(documentStorage, 'last-rendered.docx')),
+        )
+          .file('word/document.xml')
+          .asText();
+        assert.ok(!renderedServiceXml.includes('{{'));
+        assert.ok(
+          renderedServiceXml
+            .replace(/[\u00a0\u202f]/g, ' ')
+            .includes('6 251,24'),
+        );
+        assert.ok(!renderedServiceXml.includes('lifting_amount'));
+        assert.ok(
+          !/Стоимость подъ[её]ма|Стоимость услуг по подъ[её]му/iu.test(
+            renderedServiceXml,
+          ),
+        );
+
         const mattressDocument = await generateDocument(
           agents.admin,
           mattress.id,
@@ -2540,6 +2782,26 @@ test('employees manage orders; only administrators may delete', async (t) => {
           listed.body.data.find((row) => row.id === created.body.id),
           edited.body,
         );
+        const contractsBefore = await prisma.contract.findMany({
+          where: { orderId: created.body.id },
+          orderBy: { id: 'asc' },
+        });
+        const liftingOnly = await update('admin', created.body.id, {
+          ...input,
+          contractNumber: created.body.contractNumber,
+          version: edited.body.version,
+          liftingCost: '9999.99',
+        }).expect(200);
+        assert.equal(liftingOnly.body.totalCost, edited.body.totalCost);
+        assert.equal(liftingOnly.body.balance, edited.body.balance);
+        assert.equal(liftingOnly.body.liftingCost, '9999.99');
+        assert.deepEqual(
+          await prisma.contract.findMany({
+            where: { orderId: created.body.id },
+            orderBy: { id: 'asc' },
+          }),
+          contractsBefore,
+        );
         const legacy = await prisma.order.findUnique({
           where: { id: ids[0] },
           include: {
@@ -2555,10 +2817,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
           "SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Moscow')::date::text AS today",
         );
         assert.equal(legacy.orderDate.toISOString().slice(0, 10), today);
-        assert.equal(
-          legacy.contracts[0].serviceLines[0].lineTotal.toFixed(2),
-          '0.00',
-        );
+        assert.equal(legacy.liftingCost.toFixed(2), '0.00');
+        assert.deepEqual(legacy.contracts[0].serviceLines, []);
         for (const invalid of [
           { orderDate: '2025-02-29' },
           { orderDate: '2026-04-31' },
@@ -2585,13 +2845,13 @@ test('employees manage orders; only administrators may delete', async (t) => {
           await update('admin', created.body.id, {
             ...input,
             contractNumber: created.body.contractNumber,
-            version: 2,
+            version: liftingOnly.body.version,
             ...invalid,
           }).expect(400);
         }
         assert.deepEqual(
           (await readOrder(agents.admin, created.body.id)).body,
-          edited.body,
+          liftingOnly.body,
         );
       },
     );

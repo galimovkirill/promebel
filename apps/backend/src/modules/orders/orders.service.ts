@@ -814,7 +814,6 @@ export class OrdersService {
     installmentMonthlyPayment: Prisma.Decimal | null,
     deliveryCost: Prisma.Decimal,
     assemblyCost: Prisma.Decimal,
-    liftingCost: Prisma.Decimal,
     productionDaysChanged: boolean,
   ) {
     const existingFurniture = await tx.contract.findFirst({
@@ -968,7 +967,7 @@ export class OrdersService {
         });
       }
     }
-    const serviceTotal = deliveryCost.plus(assemblyCost).plus(liftingCost);
+    const serviceTotal = deliveryCost.plus(assemblyCost);
     const existingServices = await tx.contract.findFirst({
       where: { orderId, kind: 'services' },
       include: {
@@ -976,7 +975,10 @@ export class OrdersService {
         payments: { select: { amount: true } },
       },
     });
-    if (existingServices) {
+    if (
+      existingServices &&
+      serviceTotal.lessThan(existingServices.totalAmount)
+    ) {
       assertTotalCoversPayments(serviceTotal, existingServices.payments);
     }
     const servicesChanged = existingServices
@@ -994,10 +996,9 @@ export class OrdersService {
             existingServices.totalAmount.equals(serviceTotal) &&
             existingServices.requiredPrepayment.isZero() &&
             jsonEquals(existingServices.customerSnapshot, snapshot) &&
-            lineAmounts.size === 3 &&
+            lineAmounts.size === 2 &&
             lineAmounts.get('delivery')?.equals(deliveryCost) &&
-            lineAmounts.get('assembly')?.equals(assemblyCost) &&
-            lineAmounts.get('lifting')?.equals(liftingCost)
+            lineAmounts.get('assembly')?.equals(assemblyCost)
           );
         })()
       : true;
@@ -1048,12 +1049,6 @@ export class OrdersService {
           kind: 'assembly',
           lineTotal: assemblyCost,
         },
-        {
-          id: randomUUID(),
-          contractId: services.id,
-          kind: 'lifting',
-          lineTotal: liftingCost,
-        },
       ],
     });
   }
@@ -1083,6 +1078,7 @@ export class OrdersService {
                 deliveryDateFrom: true,
                 deliveryDateTo: true,
                 productionDays: true,
+                liftingCost: true,
                 address: true,
                 contracts: {
                   where: { kind: { in: ['furniture', 'services'] } },
@@ -1092,10 +1088,6 @@ export class OrdersService {
                     requiredPrepayment: true,
                     paymentScheme: true,
                     installmentPlan: { select: { period: true } },
-                    serviceLines: {
-                      where: { kind: 'lifting' },
-                      select: { lineTotal: true },
-                    },
                   },
                 },
               },
@@ -1194,13 +1186,8 @@ export class OrdersService {
         const existingFurniture = existing?.contracts.find(
           (contract) => contract.kind === 'furniture',
         );
-        const existingServices = existing?.contracts.find(
-          (contract) => contract.kind === 'services',
-        );
         const liftingCost = new Prisma.Decimal(
-          input.liftingCost ??
-            existingServices?.serviceLines[0]?.lineTotal ??
-            0,
+          input.liftingCost ?? existing?.liftingCost ?? 0,
         );
         if (prepayment.greaterThan(productCost)) {
           throw new BadRequestException(
@@ -1312,6 +1299,7 @@ export class OrdersService {
             : (existing?.address ?? null);
         const data = {
           productType: input.productType,
+          liftingCost,
           ...(input.comment !== undefined
             ? { comment: input.comment?.trim() || null }
             : {}),
@@ -1365,7 +1353,6 @@ export class OrdersService {
           installmentMonthlyPayment,
           deliveryCost,
           assemblyCost,
-          liftingCost,
           existing ? productionDays !== existing.productionDays : true,
         );
         if (!isLegalEntity) {

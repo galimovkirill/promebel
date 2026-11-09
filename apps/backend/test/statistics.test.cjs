@@ -494,6 +494,7 @@ test('company overview keeps exact aggregate money, independent cash dates and p
     for (const params of [
       'view=unknown',
       'view=payments&kind=furniture',
+      'view=orders&kind=services&serviceKind=lifting',
       'kind=furniture&productType=unknown',
       'kind=mattress&productType=bed',
       'productType=bed',

@@ -208,3 +208,12 @@ Follow the exact checks and approval boundary in
 `make verify SCOPE=local` applies this SQL document and the Prisma migration to separate disposable PostgreSQL databases, then verifies authentication and role boundaries against the migrated database. The verifier removes its temporary database cluster afterward. See the root [README](../../README.md) for setup and test instructions.
 
 For UI-only verification use `make verify`; database-dependent verification and maintenance require explicit user approval before running the Make target. See [the database workflow](../workflow/database.md).
+
+Migration `202611090001_informational_order_lifting` moves lifting prices from
+service lines to nonnegative `orders.lifting_cost` (default zero), removes those
+lines and prevents their recreation. It reduces services contract totals by the
+preserved lifting prices, increments affected versions and clears issued flags.
+Existing payments remain intact; excess receipts become overpayments. The
+transaction locks affected tables and refuses mismatched totals or nonzero
+legacy `other` services rather than discarding financial data. Demo reset seeds
+informational lifting separately and creates delivery/assembly lines only.

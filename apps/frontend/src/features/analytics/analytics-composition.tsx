@@ -48,7 +48,6 @@ const CONTRACTS = {
 const SERVICES = {
   delivery: 'Доставка',
   assembly: 'Сборка',
-  lifting: 'Подъём',
   other: 'Прочие услуги',
 };
 const ratio = (n: number, total: number) => share(String(n), String(total));

@@ -70,18 +70,18 @@ function orders(mode: Mode): Row[] {
     const services = i < 10 ? '0.00' : i === 61 ? '60000.00' : '40000.00';
     const lines = {
       delivery: i < 10 ? '0.00' : i === 61 ? '30000.00' : '20000.00',
-      assembly: i < 10 ? '0.00' : i === 61 ? '18000.00' : '12000.00',
+      assembly: i < 10 ? '0.00' : i === 61 ? '22500.00' : '15000.00',
       lifting: i < 10 ? '0.00' : i === 61 ? '7500.00' : '5000.00',
-      other: i < 10 ? '0.00' : i === 61 ? '4500.00' : '3000.00',
+      other: '0.00',
     };
-    if (mode === 'mismatch' && i === 10) lines.other = '103000.00';
+    if (mode === 'mismatch' && i === 10) lines.other = '100000.00';
     return {
       id: `analytics-order-${i + 1}`,
       date: `2026-10-${String((i % 31) + 1).padStart(2, '0')}`,
       showroomId: i < 32 ? firstShowroom : i < 58 ? secondShowroom : null,
       creatorId: i < 8 ? '1' : '2',
       customerId: i < 58 ? customerId(i % 29) : null,
-      amount,
+      amount: money(cents(amount) - cents(lines.lifting)),
       productType:
         i === 0
           ? null
@@ -91,7 +91,7 @@ function orders(mode: Mode): Row[] {
       mix: {
         furniture: money(cents(amount) - cents(mattress) - cents(services)),
         mattress,
-        services,
+        services: money(cents(services) - cents(lines.lifting)),
       },
       lines,
       series: i < 4 ? 'Комфорт' : i < 8 ? 'Премиум' : null,
@@ -107,13 +107,13 @@ function orders(mode: Mode): Row[] {
         date,
         showroomId: secondShowroom,
         creatorId: '1',
-        amount: '100000.00',
-        mix: { furniture: '90000.00', mattress: '0.00', services: '10000.00' },
+        amount: '99000.00',
+        mix: { furniture: '90000.00', mattress: '0.00', services: '9000.00' },
         lines: {
           delivery: '5000.00',
-          assembly: '3000.00',
+          assembly: '4000.00',
           lifting: '1000.00',
-          other: '1000.00',
+          other: '0.00',
         },
         quantity: null,
         series: null,
@@ -286,13 +286,11 @@ export function analyticsCompositionFixture(
       contractCount: rows.length,
     };
   });
-  const services = (['delivery', 'assembly', 'lifting', 'other'] as const).map(
-    (kind) => ({
-      kind,
-      amount: money(sum(current, (r) => r.lines[kind])),
-      orderCount: current.filter((r) => cents(r.lines[kind]) > 0n).length,
-    }),
-  );
+  const services = (['delivery', 'assembly', 'other'] as const).map((kind) => ({
+    kind,
+    amount: money(sum(current, (r) => r.lines[kind])),
+    orderCount: current.filter((r) => cents(r.lines[kind]) > 0n).length,
+  }));
   const mattressRows = current.filter((r) => cents(r.mix.mattress) > 0n);
   const series = [...new Set(mattressRows.map((r) => r.series))].map(
     (series) => {
@@ -332,8 +330,9 @@ export function analyticsCompositionFixture(
       differenceAmount: money(contract - lines),
       mismatchContractCount: current.filter(
         (r) =>
-          Object.values(r.lines).reduce((n, v) => n + cents(v), 0n) !==
-          cents(r.mix.services),
+          Object.entries(r.lines)
+            .filter(([kind]) => kind !== 'lifting')
+            .reduce((n, [, v]) => n + cents(v), 0n) !== cents(r.mix.services),
       ).length,
     },
   };

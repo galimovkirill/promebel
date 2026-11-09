@@ -42,6 +42,26 @@ test('reset demo data supports both roles and representative application reads',
       requests.find(({ status }) => status === 'rejected').rejectionReason,
     );
     assert.equal(await prisma.order.count(), 72);
+    assert.ok(await prisma.order.count({ where: { liftingCost: { gt: 0 } } }));
+    assert.equal(
+      await prisma.serviceContractLine.count({ where: { kind: 'lifting' } }),
+      0,
+    );
+    const serviceContracts = await prisma.contract.findMany({
+      where: { kind: 'services' },
+      include: { serviceLines: true },
+    });
+    for (const contract of serviceContracts) {
+      assert.equal(
+        contract.totalAmount.toFixed(2),
+        contract.serviceLines
+          .reduce(
+            (sum, line) => sum.plus(line.lineTotal),
+            contract.totalAmount.minus(contract.totalAmount),
+          )
+          .toFixed(2),
+      );
+    }
     for (const productType of ['cabinetFurniture', 'bed']) {
       assert.ok(await prisma.order.count({ where: { productType } }));
     }

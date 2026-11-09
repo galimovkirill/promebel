@@ -35,7 +35,7 @@ export type AnalyticsDetailSelection = {
   showroomId?: string;
   creatorId?: string;
   customerId?: string;
-  serviceKind?: 'delivery' | 'assembly' | 'lifting' | 'other';
+  serviceKind?: 'delivery' | 'assembly' | 'other';
   mattressSeries?: string;
   mattressDetails?: 'unknown';
   kind?: 'furniture' | 'mattress' | 'services';

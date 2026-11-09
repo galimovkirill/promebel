@@ -63,14 +63,6 @@ function money(value: string) {
   return rubleFormatter.format(Number(value));
 }
 
-function totalWithoutLifting(order: Order) {
-  const total = moneyToKopecks(order.totalCost);
-  const lifting = moneyToKopecks(order.liftingCost);
-  return total === null || lifting === null
-    ? order.totalCost
-    : formatKopecks(total - lifting);
-}
-
 function remainingAmount(order: Order) {
   const total = moneyToKopecks(order.totalCost);
   const paid = moneyToKopecks(order.paidAmount);
@@ -187,7 +179,7 @@ function OrderDetails({
               {money(order.assemblyCost)}
             </Descriptions.Item>
             <Descriptions.Item label="Общая стоимость">
-              {money(totalWithoutLifting(order))}
+              {money(order.totalCost)}
             </Descriptions.Item>
             <Descriptions.Item label="Подъём">
               {money(order.liftingCost)}
@@ -200,8 +192,14 @@ function OrderDetails({
             <Descriptions.Item label="Предоплата по изделию">
               {money(order.prepayment)}
             </Descriptions.Item>
-            <Descriptions.Item label="Остаток">
-              {money(order.balance)}
+            <Descriptions.Item
+              label={Number(order.balance) < 0 ? 'Переплата' : 'Остаток'}
+            >
+              {money(
+                Number(order.balance) < 0
+                  ? order.balance.slice(1)
+                  : order.balance,
+              )}
             </Descriptions.Item>
           </Descriptions>
         </div>
@@ -472,7 +470,9 @@ export const OrdersTable = memo(function OrdersTable({
           width={132}
           render={(_, order) => (
             <Typography.Text strong>
-              {money(remainingAmount(order))}
+              {Number(remainingAmount(order)) < 0
+                ? `Переплата: ${money(remainingAmount(order).slice(1))}`
+                : money(remainingAmount(order))}
             </Typography.Text>
           )}
         />

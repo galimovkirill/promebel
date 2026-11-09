@@ -187,7 +187,7 @@ function analyticsOrderRows(): (CompanyDetails['data'][number] & {
         : index < 58
           ? '10000000-0000-4000-8000-000000000002'
           : null;
-    const amount =
+    const grossAmount =
       index < 31
         ? '300000.00'
         : index === 31
@@ -199,6 +199,8 @@ function analyticsOrderRows(): (CompanyDetails['data'][number] & {
               : index < 61
                 ? '300000.00'
                 : '360000.00';
+    const lifting = index < 10 ? 0 : index === 61 ? 7500 : 5000;
+    const amount = (Number(grossAmount) - lifting).toFixed(2);
     return {
       id: `analytics-order-${index + 1}`,
       orderId: `analytics-order-${index + 1}`,
@@ -257,14 +259,14 @@ export class MockCrm {
   analyticsOverview: Omit<CompanyOverview, keyof CompanyAnalyticsContext> = {
     summary: {
       orderCount: 62,
-      salesAmount: '18460000.00',
-      averageOrderAmount: '297741.94',
+      salesAmount: '18197500.00',
+      averageOrderAmount: '293508.06',
       receiptsAmount: '14020000.00',
     },
     comparisonSummary: {
       orderCount: 54,
-      salesAmount: '14480000.00',
-      averageOrderAmount: '268148.15',
+      salesAmount: '14260000.00',
+      averageOrderAmount: '264074.07',
       receiptsAmount: '12100000.00',
     },
     daily: Array.from({ length: 31 }, (_, i) => {
@@ -281,14 +283,15 @@ export class MockCrm {
     comparisonDaily: Array.from({ length: 31 }, (_, i) => ({
       date: new Date(Date.UTC(2026, 7, 31 + i)).toISOString().slice(0, 10),
       orderCount: i < 23 ? 2 : 1,
-      salesAmount: i < 30 ? '470000.00' : '380000.00',
+      salesAmount:
+        i === 30 ? '375000.00' : i >= 10 && i < 23 ? '460000.00' : '465000.00',
     })),
     mix: {
       furniture: '15200000.00',
       cabinetFurniture: '7340000.00',
       bed: '7860000.00',
       mattress: '1160000.00',
-      services: '2100000.00',
+      services: '1837500.00',
     },
     exposure: {
       asOfDate: '2026-11-05',
@@ -885,8 +888,8 @@ export const test = base.extend<{ api: MockCrm }>({
                 const previous = prior.map((r, i) => {
                   const value =
                     i === prior.length - 1
-                      ? 1448000000n - allocated
-                      : (cents(r.amount) * 1448000000n) / priorWhole;
+                      ? 1426000000n - allocated
+                      : (cents(r.amount) * 1426000000n) / priorWhole;
                   allocated += value;
                   return {
                     ...r,
@@ -2127,20 +2130,20 @@ export const test = base.extend<{ api: MockCrm }>({
               prepayment: Number(body.prepayment).toFixed(2),
               deliveryCost: Number(body.deliveryCost).toFixed(2),
               assemblyCost: Number(body.assemblyCost).toFixed(2),
-              liftingCost: Number(body.liftingCost ?? 0).toFixed(2),
+              liftingCost: Number(
+                body.liftingCost ?? existing?.liftingCost ?? 0,
+              ).toFixed(2),
               contracts: fixtureOrder.contracts,
               totalCost: (
                 Number(body.productCost) +
                 Number(body.deliveryCost) +
-                Number(body.assemblyCost) +
-                Number(body.liftingCost ?? 0)
+                Number(body.assemblyCost)
               ).toFixed(2),
               paidAmount: '0.00',
               balance: (
                 Number(body.productCost) +
                 Number(body.deliveryCost) +
-                Number(body.assemblyCost) +
-                Number(body.liftingCost ?? 0)
+                Number(body.assemblyCost)
               ).toFixed(2),
               version: method === 'PATCH' ? api.orders[0].version + 1 : 0,
             };

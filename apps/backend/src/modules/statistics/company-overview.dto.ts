@@ -98,11 +98,11 @@ export class CompanyDetailsQueryDto extends CompanyStatisticsQueryDto {
   customerId?: string;
   @ApiProperty({
     required: false,
-    enum: ['delivery', 'assembly', 'lifting', 'other'],
+    enum: ['delivery', 'assembly', 'other'],
   })
   @IsOptional()
-  @IsIn(['delivery', 'assembly', 'lifting', 'other'])
-  serviceKind?: 'delivery' | 'assembly' | 'lifting' | 'other';
+  @IsIn(['delivery', 'assembly', 'other'])
+  serviceKind?: 'delivery' | 'assembly' | 'other';
   @ApiProperty({ required: false, maxLength: 255 })
   @IsOptional()
   @IsString()

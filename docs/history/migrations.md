@@ -76,3 +76,21 @@ migration SQL, [orders](../orders.md),
 
 Backups are intentionally gitignored and must not be treated as disposable
 build artifacts. Their presence in a particular checkout is not guaranteed.
+
+## Informational lifting (202611090001)
+
+Approved migration `202611090001_informational_order_lifting` preserves lifting
+prices in `orders.lifting_cost`, excludes them from service contracts and all
+financial calculations, and invalidates affected issued documents. Historical
+payments are preserved, including resulting overpayments. See the database
+guide for guards and verification.
+
+Local working-database rollout on 2026-11-09 used the validated archive
+`backups/promebel-20261109-201444.dump` and `make deploy SCOPE=migrations`.
+All 64 orders and 133 contracts remained. Lifting values totaling 103,693.99 ₽
+were preserved separately; contract totals decreased from 13,354,844.91 ₽ to
+13,251,150.92 ₽. All 121 payment rows, their 8,434,850.00 ₽ total and row fingerprint
+were unchanged. There are 24 overpaid services contracts totaling 41,400.00 ₽,
+and no lifting service lines. Disposable `make verify SCOPE=db` passed seven
+migration cases; `make verify SCOPE=api` passed 61 integration tests and two demo
+resets. The working database was not reset. Backend and frontend were healthy.

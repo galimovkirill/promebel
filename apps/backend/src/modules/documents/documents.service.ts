@@ -216,7 +216,6 @@ export class DocumentsService {
         totalAmount: contract.totalAmount.toFixed(2),
         deliveryAmount: amounts.get('delivery') ?? '0.00',
         assemblyAmount: amounts.get('assembly') ?? '0.00',
-        liftingAmount: amounts.get('lifting') ?? '0.00',
         seller,
       };
       rendered = legal

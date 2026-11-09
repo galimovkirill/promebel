@@ -91,7 +91,6 @@ const VALUES: Record<string, string> = {
   services: 'Услуги',
   delivery: 'Доставка',
   assembly: 'Сборка',
-  lifting: 'Подъём',
   other: 'Прочие услуги',
   unknown: 'Не указаны',
   first: 'Первичные',
