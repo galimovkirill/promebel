@@ -143,6 +143,29 @@ services:
     restart: 'no'
     logging: *logging
 
+  db-reset:
+    profiles: [tools]
+    image: ${COMPOSE_PROJECT_NAME:-promebel}-backend:local
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+      target: runtime
+    command: ['node', 'dist/scripts/database-reset.js']
+    environment:
+      NODE_ENV: production
+      DATABASE_URL_FILE: /run/secrets/migration_database_url
+      PROMEBEL_DATABASE_CHANGES_APPROVED: ${PROMEBEL_DATABASE_CHANGES_APPROVED:-}
+      DATABASE_RESET_CONFIRM: ${DATABASE_RESET_CONFIRM:-}
+    secrets: [migration_database_url]
+    networks: [database]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    restart: 'no'
+    logging: *logging
+
   demo-reset:
     profiles: [tools]
     image: ${COMPOSE_PROJECT_NAME:-promebel}-backend:local
@@ -156,7 +179,6 @@ services:
       PROMEBEL_DATABASE_CHANGES_APPROVED: ${PROMEBEL_DATABASE_CHANGES_APPROVED:-}
       DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
-      DEMO_RESET_CONFIRM: ${DEMO_RESET_CONFIRM:-}
     secrets: [app_database_url, session_secret]
     depends_on:
       backend:

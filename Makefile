@@ -27,7 +27,7 @@ help:
 	@printf '  %-38s %s\n' "" "status | logs | logs-backend | restart-frontend | restart-backend"
 	@printf '  %-38s %s\n' "deploy SCOPE=" "apps | ui | migrations"
 	@printf '  %-38s %s\n' "db ACTION=" "setup | up | down | generate | migrate"
-	@printf '  %-38s %s\n' "" "deploy | admin | reset | backup"
+	@printf '  %-38s %s\n' "" "deploy | admin | reset | seed | backup"
 	@printf '  %-38s %s\n' "verify SCOPE=" "ui | backend | local | api | db | docker | test-api | e2e"
 	@printf '\n%s\n' "Common examples:"
 	@printf '  %-38s %s\n' "make docker ACTION=up" "Start the complete application stack"
@@ -35,10 +35,13 @@ help:
 	@printf '  %-38s %s\n' "make deploy PULL=yes" "Pull and deploy application images"
 	@printf '  %-38s %s\n' "make deploy SCOPE=ui" "Deploy only the frontend"
 	@printf '  %-38s %s\n' "make db ACTION=migrate" "Create a migration (set MIGRATION_NAME=name)"
+	@printf '  %-38s %s\n' "make db ACTION=reset" "Delete all application data, preserving schema"
+	@printf '  %-38s %s\n' "make db ACTION=seed" "Populate an empty database with mock data"
 	@printf '  %-38s %s\n' "make verify SCOPE=backend" "Verify in-memory backend fixtures without a database"
 	@printf '  %-38s %s\n' "make verify SCOPE=api" "Verify database-backed API behavior (approval required)"
 	@printf '\n%s\n' "Options:"
 	@printf '  %-38s %s\n' "PULL=yes" "Pull with fast-forward before deployment"
+	@printf '  %-38s %s\n' "MODE=local" "Run reset/seed against the local backend connection"
 	@printf '  %-38s %s\n' "MODE=docker" "Create the administrator through Docker"
 	@printf '  %-38s %s\n' "NO_BUILD=yes" "Reuse images for Docker mode switches or UI deployment"
 	@printf '  %-38s %s\n' "DRY_RUN=yes" "Print Docker mode-switch or UI deployment commands"
@@ -113,7 +116,19 @@ db:
 					pnpm --filter @promebel/backend exec tsx scripts/create-admin.ts \
 					--allow-database-changes; \
 			fi ;; \
-		reset) node scripts/compose.mjs demo-reset --allow-database-changes ;; \
+		reset|seed) \
+			if [ "$(MODE)" = "local" ]; then \
+				script=database-reset; \
+				if [ "$(ACTION)" = "seed" ]; then script=demo-reset; fi; \
+				node scripts/with-database-approval.mjs \
+					"Clear application data or populate an empty database with mock records." -- \
+					pnpm --filter @promebel/backend exec tsx "src/scripts/$$script.ts" \
+					--allow-database-changes; \
+			else \
+				action=db-reset; \
+				if [ "$(ACTION)" = "seed" ]; then action=seed; fi; \
+				node scripts/compose.mjs "$$action" --allow-database-changes; \
+			fi ;; \
 		backup) \
 			$(REQUIRE_ENV); \
 			mkdir -p backups; chmod 700 backups; \
@@ -122,7 +137,7 @@ db:
 			$(COMPOSE) exec -T postgres pg_dump -U postgres -d promebel \
 				--format=custom --no-owner --no-acl > "$$file"; \
 			chmod 600 "$$file"; echo "Created $$file" ;; \
-		*) echo "Usage: make db ACTION=setup|up|down|generate|migrate|deploy|admin|reset|backup" >&2; exit 2 ;; \
+		*) echo "Usage: make db ACTION=setup|up|down|generate|migrate|deploy|admin|reset|seed|backup" >&2; exit 2 ;; \
 	esac
 
 verify:

@@ -13,11 +13,12 @@ try {
     up: ['up', '--build', '-d', '--wait'],
     down: ['down'],
     admin: ['run', '--rm', 'admin'],
-    'demo-reset': ['run', '--build', '--rm', 'demo-reset'],
+    'db-reset': ['run', '--build', '--rm', '--no-deps', 'db-reset'],
+    seed: ['run', '--build', '--rm', 'demo-reset'],
   };
   if (!commands[action] || extra.length)
     throw new Error(
-      'Supported actions: up, down, admin, demo-reset; no additional options.',
+      'Supported actions: up, down, admin, db-reset, seed; no additional options.',
     );
   await run('docker', [...composeArgs(), ...commands[action]], {
     env: approvedEnvironment(),

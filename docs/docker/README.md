@@ -29,26 +29,42 @@ Use `make docker ACTION=setup`, `make docker ACTION=up`, `make db ACTION=admin M
 
 ## Reset a test stand with demo data
 
-After making a backup, the guarded demo reset deletes every application record,
-including users, sessions and factory settings, and creates a new administrator,
-employees of every role, showrooms, customers, orders, contracts, installments
-and payments. It keeps the schema and Prisma migration history. The reset runs in
-one transaction, so an error restores the previous database state. It does not
-delete physical files under `storage/`.
+The two guarded commands preserve schema and Prisma migration history:
+
+- `make db ACTION=reset` deletes every application record, including users,
+  sessions and factory settings, and restarts identity counters. It creates no
+  replacement records. Existing browser sessions are invalidated. Its dedicated
+  maintenance container uses the existing owner connection, required for
+  `TRUNCATE ... RESTART IDENTITY`, and does not start dependencies or migrations.
+  PostgreSQL must already be running.
+- `make db ACTION=seed` fills an empty database with a new administrator,
+  designers, showrooms, customers, orders, contracts, installments, payments and
+  blacklist examples. It refuses if any application table contains data.
+  It uses the restricted application connection; the backend receives no owner
+  credentials or additional database privileges.
+
+Each command runs in its own transaction. Neither changes physical files under
+`storage/`. Stop application traffic while resetting a stand. Back up any data
+you need before resetting:
 
 ```sh
 make db ACTION=backup
 make db ACTION=reset
+make db ACTION=seed
 ```
 
-The command interactively asks for the new administrator email, a shared demo
-password and the exact destructive-action confirmation. For non-interactive use,
-set `DEMO_ADMIN_EMAIL`, `DEMO_PASSWORD` and
-`DEMO_RESET_CONFIRM='УДАЛИТЬ ВСЕ ДАННЫЕ'` only for that process; do not save
-the password in `.docker/compose.env` or shell history. Existing browser sessions
-are invalidated by the reset.
+Reset interactively requires the exact confirmation `УДАЛИТЬ ВСЕ ДАННЫЕ`.
+For non-interactive use, supply `DATABASE_RESET_CONFIRM` to that process.
+Seed asks for the administrator email and a shared demo password; alternatively
+supply `DEMO_ADMIN_EMAIL` and `DEMO_PASSWORD` to that process. Do not save
+passwords in `.docker/compose.env` or shell history.
 
-The reset script must be updated together with future schema migrations and
+For a clean real installation, skip seed and create an administrator with
+`make db ACTION=admin MODE=docker`, then configure the factory and showrooms.
+Reset and seed default to Docker; add `MODE=local` to use the local backend
+connection. In local mode use `make db ACTION=admin` to create the administrator.
+
+The reset and mock-data scripts must be updated together with future schema migrations and
 database-backed business-rule changes. See the mandatory
 [maintenance contract](../database/README.md#demo-reset-maintenance-contract)
 and [verification workflow](../workflow/database.md#demo-reset-maintenance-and-verification).

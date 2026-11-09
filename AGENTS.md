@@ -44,6 +44,12 @@ database-backed business-rule change must inspect
 representative generated records when needed. Completion requires its build
 and affected-path verification under `docs/workflow/database.md`.
 
+Keep `make db ACTION=seed` (`apps/backend/src/scripts/demo-reset.ts`) current
+in the same change whenever schemas, constraints, roles or database-backed
+business rules change. Its generated records must satisfy current constraints
+and represent supported application behavior. Update the reset table mapping
+in `database-maintenance.ts`, verification and documentation when affected.
+
 ## Permissions
 
 The supported roles are `admin` and `designer`. All authenticated employees

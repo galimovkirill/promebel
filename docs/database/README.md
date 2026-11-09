@@ -176,9 +176,12 @@ roles, money calculations and snapshots stored as JSON.
 
 For each affected change:
 
-- Keep deletion inside the existing transaction and delete dependants before
-  their referenced rows. Include every new application table, but never delete
-  or modify `_prisma_migrations`.
+- Keep reset inside a transaction. The shared `database-maintenance.ts` helper
+  truncates every Prisma application table together and restarts identities;
+  update its exhaustive model-to-table map for new or renamed tables, but never
+  delete or modify
+  `_prisma_migrations`. Seed must lock all these tables and refuse any existing
+  application records before writing.
 - Populate every new required field and relationship with valid values. Keep
   contract totals, prepayments, installments, service-line totals, payment
   allocations and other derived values consistent with current database
@@ -193,12 +196,12 @@ For each affected change:
   files. When storage behavior changes, explicitly decide and document whether
   the reset should remove or create files under `storage/`; a database
   transaction cannot roll filesystem changes back.
-- Preserve the database approval guard, typed destructive confirmation and
-  all-or-nothing transaction. Do not weaken these safeguards to simplify a
+- Preserve the database approval guard, typed destructive confirmation for
+  reset, empty-database requirement for seed and all-or-nothing transactions. Do not weaken these safeguards to simplify a
   migration.
 
 A migration is not considered fully verified until the updated reset compiles
-and successfully replaces an already populated database after all committed
+and a reset followed by seed successfully replaces an already populated database after all committed
 migrations have been applied on a dedicated disposable stack or test stand.
 Follow the exact checks and approval boundary in
 [the database workflow](../workflow/database.md#demo-reset-maintenance-and-verification).

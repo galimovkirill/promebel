@@ -5,8 +5,8 @@ import { hash } from 'bcryptjs';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { addCalendarMonths } from '../common/installment-schedule';
+import { requireEmptyDatabase } from './database-maintenance';
 
-const CONFIRMATION = 'УДАЛИТЬ ВСЕ ДАННЫЕ';
 const MOSCOW_TIME_ZONE = 'Europe/Moscow';
 
 const firstNames = [
@@ -134,11 +134,10 @@ async function readOptions() {
   });
   let email = process.env.DEMO_ADMIN_EMAIL?.trim().toLowerCase();
   let password = process.env.DEMO_PASSWORD;
-  let confirmation = process.env.DEMO_RESET_CONFIRM;
   try {
-    if ((!email || !password || !confirmation) && !process.stdin.isTTY) {
+    if ((!email || !password) && !process.stdin.isTTY) {
       throw new Error(
-        'Use an interactive terminal or set DEMO_ADMIN_EMAIL, DEMO_PASSWORD and DEMO_RESET_CONFIRM.',
+        'Use an interactive terminal or set DEMO_ADMIN_EMAIL and DEMO_PASSWORD.',
       );
     }
     if (!email) {
@@ -152,11 +151,6 @@ async function readOptions() {
       password = await prompt.question('');
       muted = false;
       process.stdout.write('\n');
-    }
-    if (!confirmation) {
-      confirmation = await prompt.question(
-        `Введите «${CONFIRMATION}» для подтверждения: `,
-      );
     }
   } finally {
     prompt.close();
@@ -175,13 +169,10 @@ async function readOptions() {
   if (passwordBytes < 8 || passwordBytes > 72) {
     throw new Error('Пароль должен занимать от 8 до 72 байт.');
   }
-  if (confirmation !== CONFIRMATION) {
-    throw new Error('Подтверждение не совпало. Данные не изменены.');
-  }
   return { email, password: password as string };
 }
 
-async function resetDemoData(email: string, password: string) {
+async function seedDemoData(email: string, password: string) {
   const prisma = new PrismaService();
   const today = moscowToday();
   const passwordHash = await hash(password, 12);
@@ -280,18 +271,7 @@ async function resetDemoData(email: string, password: string) {
   try {
     await prisma.$transaction(
       async (tx) => {
-        await tx.session.deleteMany();
-        await tx.blacklistRequest.deleteMany();
-        await tx.blacklistEntry.deleteMany();
-        await tx.installmentPaymentAllocation.deleteMany();
-        await tx.contractPayment.deleteMany();
-        await tx.contractDocument.deleteMany();
-        await tx.orderAttachment.deleteMany();
-        await tx.order.deleteMany();
-        await tx.customer.deleteMany();
-        await tx.showroom.deleteMany();
-        await tx.user.deleteMany();
-        await tx.factorySettings.deleteMany();
+        await requireEmptyDatabase(tx);
 
         await tx.factorySettings.create({
           data: {
@@ -614,11 +594,11 @@ async function resetDemoData(email: string, password: string) {
 async function main() {
   if (process.env.PROMEBEL_DATABASE_CHANGES_APPROVED !== '1') {
     throw new Error(
-      'Database approval is required. Run make db ACTION=reset after approval.',
+      'Database approval is required. Run make db ACTION=seed after approval.',
     );
   }
   const { email, password } = await readOptions();
-  await resetDemoData(email, password);
+  await seedDemoData(email, password);
 }
 
 void main().catch((error: unknown) => {

@@ -95,11 +95,19 @@ try:
         demo_reset_environment = {
             'DEMO_ADMIN_EMAIL': 'verification-admin@example.test',
             'DEMO_PASSWORD': 'Verification-demo-password-42',
-            'DEMO_RESET_CONFIRM': 'УДАЛИТЬ ВСЕ ДАННЫЕ',
+            'DATABASE_RESET_CONFIRM': 'УДАЛИТЬ ВСЕ ДАННЫЕ',
         }
         for _ in range(2):
-            run(['pnpm', '--filter', '@promebel/backend', 'exec', 'node',
-                 'dist/scripts/demo-reset.js'], overrides=demo_reset_environment)
+            for _ in range(2):
+                run(['make', 'db', 'ACTION=reset', 'MODE=local'], overrides=demo_reset_environment)
+                run(['pnpm', '--filter', '@promebel/backend', 'exec', 'node', '--test',
+                     'test/database-reset.test.cjs'])
+            run(['make', 'db', 'ACTION=seed', 'MODE=local'], overrides=demo_reset_environment)
+            repeated_seed = subprocess.run(
+                ['make', 'db', 'ACTION=seed', 'MODE=local'], cwd=project,
+                env={**test_env, **demo_reset_environment}, capture_output=True, text=True)
+            if repeated_seed.returncode == 0 or 'База данных не пуста' not in repeated_seed.stderr:
+                raise RuntimeError('Seed did not refuse a populated database.')
             run(['pnpm', '--filter', '@promebel/backend', 'exec', 'node', '--test',
                  'test/demo-reset.test.cjs'], overrides=demo_reset_environment)
     if scope == 'full':

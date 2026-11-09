@@ -173,13 +173,95 @@ for (const script of [
   });
 }
 
-for (const action of ['up', 'down', 'admin', 'demo-reset']) {
+for (const action of ['up', 'down', 'admin', 'db-reset', 'seed']) {
   test(`Compose ${action} requires approval before Docker execution`, () => {
     const result = execute('scripts/compose.mjs', [action]);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /Database approval required/);
   });
 }
+
+test('Docker reset uses owner credentials in an isolated maintenance service', () => {
+  const compose = readFileSync(join(root, 'compose.yaml'), 'utf8');
+  const service = (name) => {
+    const block = compose.match(
+      new RegExp(
+        `^  ${name}:\\n([\\s\\S]*?)(?=^  \\w[\\w-]*:|^\\S|$(?![\\s\\S]))`,
+        'm',
+      ),
+    );
+    assert.ok(block, `Missing ${name} service`);
+    return block[1];
+  };
+  const reset = service('db-reset');
+  assert.match(
+    reset,
+    /command: \['node', 'dist\/scripts\/database-reset.js'\]/,
+  );
+  assert.match(
+    reset,
+    /DATABASE_URL_FILE: \/run\/secrets\/migration_database_url/,
+  );
+  assert.match(reset, /secrets: \[migration_database_url\]/);
+  assert.doesNotMatch(reset, /app_database_url|depends_on:/);
+  for (const name of ['backend', 'demo-reset']) {
+    assert.match(
+      service(name),
+      /secrets: \[app_database_url, session_secret\]/,
+    );
+    assert.doesNotMatch(service(name), /migration_database_url/);
+  }
+});
+
+test('Docker reset invokes only its maintenance service without dependencies', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'promebel-reset-command-'));
+  try {
+    const docker = join(directory, 'docker');
+    writeFileSync(docker, '#!/bin/sh\nprintf \'%s\\n\' "$@"\n');
+    chmodSync(docker, 0o755);
+    const result = spawnSync(
+      process.execPath,
+      ['scripts/compose.mjs', 'db-reset', '--allow-database-changes'],
+      {
+        cwd: root,
+        env: { ...env, PATH: `${directory}:${env.PATH}` },
+        encoding: 'utf8',
+      },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.stdout.trim().split('\n').slice(-5), [
+      'run',
+      '--build',
+      '--rm',
+      '--no-deps',
+      'db-reset',
+    ]);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('database maintenance covers the current Prisma table mappings', () => {
+  const schema = readFileSync(
+    join(root, 'apps/backend/prisma/schema.prisma'),
+    'utf8',
+  );
+  const maintenance = readFileSync(
+    join(root, 'apps/backend/src/scripts/database-maintenance.ts'),
+    'utf8',
+  );
+  const expected = [...schema.matchAll(/model (\w+) \{([\s\S]*?)\n\}/g)].map(
+    ([, model, body]) => [
+      model,
+      body.match(/@@map\("([^"]+)"\)/)?.[1] ?? model,
+    ],
+  );
+  const actual = [...maintenance.matchAll(/^ {2}(\w+): '([^']+)',/gm)].map(
+    ([, model, table]) => [model, table],
+  );
+  assert.deepEqual(actual, expected);
+  assert.ok(!actual.some(([, table]) => table === '_prisma_migrations'));
+});
 
 test('UI deployment plans only frontend commands and preserves Compose overrides', () => {
   const result = execute('scripts/deploy-ui.mjs', ['--dry-run']);
