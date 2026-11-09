@@ -1,3 +1,4 @@
+import { currentMonthPeriod } from './company-payments.period';
 import type {
   CompanyCashSummaryDto,
   CompanyPaymentsDto,
@@ -5,7 +6,10 @@ import type {
 import type { CompanyStatisticsScopeDto } from './company-statistics.dto';
 import { analyticsMoney } from './company-overview.presenter';
 
-export type PaymentsRow = Omit<CompanyPaymentsDto, 'scope'>;
+export type PaymentsRow = Omit<
+  CompanyPaymentsDto,
+  'scope' | 'currentMonthPeriod'
+>;
 export function presentCash(row: CompanyCashSummaryDto): CompanyCashSummaryDto {
   return {
     ...row,
@@ -40,9 +44,8 @@ export function presentCompanyPayments(
         }))
       : [];
   };
-  const start = Date.parse(`${row.exposure.asOfDate}T00:00:00Z`);
-  const end = new Date(start + 29 * 86400000).toISOString().slice(0, 10);
-  const upcoming = new Map(row.upcomingDaily.map((r) => [r.date, r]));
+  const month = currentMonthPeriod(row.exposure.asOfDate);
+  const currentMonth = new Map(row.currentMonthDaily.map((r) => [r.date, r]));
   return {
     options: row.options,
     scope,
@@ -56,14 +59,14 @@ export function presentCompanyPayments(
       ...row.exposure,
       balanceAmount: analyticsMoney(row.exposure.balanceAmount),
       overdueAmount: analyticsMoney(row.exposure.overdueAmount),
-      upcomingAmount: analyticsMoney(row.exposure.upcomingAmount),
-      dueTodayAmount: analyticsMoney(row.exposure.dueTodayAmount),
+      currentMonthAmount: analyticsMoney(row.exposure.currentMonthAmount),
     },
     aging: row.aging.map((r) => ({ ...r, amount: analyticsMoney(r.amount) })),
-    upcomingDaily: dates(row.exposure.asOfDate, end).map((date) => ({
+    currentMonthPeriod: month,
+    currentMonthDaily: dates(month.dateFrom, month.dateTo).map((date) => ({
       date,
-      orderCount: upcoming.get(date)?.orderCount ?? 0,
-      amount: analyticsMoney(upcoming.get(date)?.amount ?? '0'),
+      orderCount: currentMonth.get(date)?.orderCount ?? 0,
+      amount: analyticsMoney(currentMonth.get(date)?.amount ?? '0'),
     })),
   };
 }

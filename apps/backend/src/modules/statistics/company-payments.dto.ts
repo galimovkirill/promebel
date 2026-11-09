@@ -1,3 +1,4 @@
+import { StatisticsPeriodDto } from './statistics.dto';
 import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 import {
@@ -21,8 +22,7 @@ export const PAYMENT_VIEWS = [
   'ledger',
   'balance',
   'overdue',
-  'dueToday',
-  'upcoming',
+  'currentMonth',
 ] as const;
 export type PaymentView = (typeof PAYMENT_VIEWS)[number];
 
@@ -39,14 +39,11 @@ export class CompanyPaymentExposureDto {
   @ApiProperty() balanceOrderCount!: number;
   @ApiProperty() overdueAmount!: string;
   @ApiProperty() overdueOrderCount!: number;
-  @ApiProperty() upcomingAmount!: string;
-  @ApiProperty() upcomingOrderCount!: number;
+  @ApiProperty() currentMonthAmount!: string;
+  @ApiProperty() currentMonthOrderCount!: number;
   @ApiProperty() withoutSchedule!: number;
   @ApiProperty() installmentPlanCount!: number;
   @ApiProperty() overpaidContractCount!: number;
-
-  @ApiProperty() dueTodayAmount!: string;
-  @ApiProperty() dueTodayOrderCount!: number;
 }
 export class CompanyAgingDto {
   @ApiProperty({ enum: AGING_BUCKETS }) bucket!: AgingBucket;
@@ -70,7 +67,9 @@ export class CompanyPaymentsDto extends CompanyAnalyticsContextDto {
   exposure!: CompanyPaymentExposureDto;
   @ApiProperty({ type: [CompanyAgingDto] }) aging!: CompanyAgingDto[];
   @ApiProperty({ type: [CompanyScheduledDayDto] })
-  upcomingDaily!: CompanyScheduledDayDto[];
+  currentMonthDaily!: CompanyScheduledDayDto[];
+  @ApiProperty({ type: StatisticsPeriodDto })
+  currentMonthPeriod!: StatisticsPeriodDto;
 }
 export class CompanyPaymentDetailsQueryDto extends CompanyStatisticsQueryDto {
   @ApiProperty({ enum: PAYMENT_VIEWS, required: false, default: 'ledger' })
@@ -122,6 +121,8 @@ export class CompanyPaymentDetailsDto {
   scope!: CompanyStatisticsScopeDto;
   @ApiProperty({ enum: PAYMENT_VIEWS }) view!: PaymentView;
   @ApiProperty({ format: 'date' }) asOfDate!: string;
+  @ApiProperty({ type: StatisticsPeriodDto, required: false })
+  currentMonthPeriod?: StatisticsPeriodDto;
   @ApiProperty({ type: [CompanyPaymentRowDto] }) data!: CompanyPaymentRowDto[];
   @ApiProperty() total!: number;
   @ApiProperty() totalAmount!: string;

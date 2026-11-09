@@ -113,8 +113,7 @@ const VALUES: Record<string, string> = {
   payments: 'Платежи',
   balance: 'Остатки к оплате',
   overdue: 'Просроченные рассрочки',
-  dueToday: 'По графику сегодня',
-  upcoming: 'По графику на 30 дней',
+  currentMonth: 'Остаток к оплате на текущий месяц',
   withoutShowroom: 'Без салона',
   withoutCustomer: 'Без клиента',
   withoutSchedule: 'Рассрочки без графика',
@@ -125,6 +124,7 @@ type CsvReport = {
   scope: CompanyStatisticsScopeDto;
   basis: 'orderDate' | 'paymentDate' | 'current';
   asOfDate?: string;
+  schedulePeriod?: { dateFrom: string; dateTo: string };
   generatedAt?: string;
   filters: object;
   total: number;
@@ -196,6 +196,11 @@ export function companyCsvReport(report: CsvReport) {
       ),
     ],
   ];
+  if (report.schedulePeriod)
+    rows.push(
+      [text('Сроки платежей с'), text(date(report.schedulePeriod.dateFrom))],
+      [text('Сроки платежей по'), text(date(report.schedulePeriod.dateTo))],
+    );
   if (report.asOfDate)
     rows.push([text('Дата расчёта'), text(date(report.asOfDate))]);
   for (const [key, value] of Object.entries(report.filters))
@@ -224,7 +229,7 @@ export function companyCsvReport(report: CsvReport) {
     rows.push([text('Итого, ₽'), money(report.totalAmount)]);
   rows.push([], report.columns.map(text), ...report.rows);
   return {
-    filename: `${report.filename}-${report.scope.period.dateFrom}-${report.scope.period.dateTo}.csv`,
+    filename: `${report.filename}-${(report.schedulePeriod ?? report.scope.period).dateFrom}-${(report.schedulePeriod ?? report.scope.period).dateTo}.csv`,
     content:
       '\ufeff' +
       rows.map((r) => r.map(csvCell).join(';')).join('\r\n') +
@@ -272,6 +277,7 @@ export function paymentDetailsCsv(
     title: VALUES[data.view],
     filename: `company-payment-${data.view}`,
     scope: data.scope,
+    schedulePeriod: data.currentMonthPeriod,
     basis: data.view === 'ledger' ? 'paymentDate' : 'current',
     asOfDate: data.view === 'ledger' ? undefined : data.asOfDate,
     filters: input,

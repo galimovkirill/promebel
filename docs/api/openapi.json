@@ -2301,8 +2301,7 @@
                 "ledger",
                 "balance",
                 "overdue",
-                "dueToday",
-                "upcoming"
+                "currentMonth"
               ]
             }
           },
@@ -3239,8 +3238,7 @@
                 "ledger",
                 "balance",
                 "overdue",
-                "dueToday",
-                "upcoming"
+                "currentMonth"
               ]
             }
           },
@@ -6473,10 +6471,10 @@
           "overdueOrderCount": {
             "type": "number"
           },
-          "upcomingAmount": {
+          "currentMonthAmount": {
             "type": "string"
           },
-          "upcomingOrderCount": {
+          "currentMonthOrderCount": {
             "type": "number"
           },
           "withoutSchedule": {
@@ -6487,12 +6485,6 @@
           },
           "overpaidContractCount": {
             "type": "number"
-          },
-          "dueTodayAmount": {
-            "type": "string"
-          },
-          "dueTodayOrderCount": {
-            "type": "number"
           }
         },
         "required": [
@@ -6501,13 +6493,11 @@
           "balanceOrderCount",
           "overdueAmount",
           "overdueOrderCount",
-          "upcomingAmount",
-          "upcomingOrderCount",
+          "currentMonthAmount",
+          "currentMonthOrderCount",
           "withoutSchedule",
           "installmentPlanCount",
-          "overpaidContractCount",
-          "dueTodayAmount",
-          "dueTodayOrderCount"
+          "overpaidContractCount"
         ]
       },
       "CompanyAgingDto": {
@@ -6601,11 +6591,14 @@
               "$ref": "#/components/schemas/CompanyAgingDto"
             }
           },
-          "upcomingDaily": {
+          "currentMonthDaily": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CompanyScheduledDayDto"
             }
+          },
+          "currentMonthPeriod": {
+            "$ref": "#/components/schemas/StatisticsPeriodDto"
           }
         },
         "required": [
@@ -6617,7 +6610,8 @@
           "comparisonDaily",
           "exposure",
           "aging",
-          "upcomingDaily"
+          "currentMonthDaily",
+          "currentMonthPeriod"
         ]
       },
       "CompanyPaymentRowDto": {
@@ -6698,13 +6692,15 @@
               "ledger",
               "balance",
               "overdue",
-              "dueToday",
-              "upcoming"
+              "currentMonth"
             ]
           },
           "asOfDate": {
             "type": "string",
             "format": "date"
+          },
+          "currentMonthPeriod": {
+            "$ref": "#/components/schemas/StatisticsPeriodDto"
           },
           "data": {
             "type": "array",

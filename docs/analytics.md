@@ -147,9 +147,23 @@ The current section deliberately uses all order dates and today's Moscow date:
   Buckets are 1–7, 8–30, 31–60 and 61+ calendar days. Each bucket and the overall
   total count distinct orders independently; bucket order counts cannot be
   added together because an order may have several dated installments.
-- Due-today installments are separate from overdue and included in the next
-  30 days, which span today through today + 29 days. The upcoming chart and
-  table open the remaining items for the selected due date.
+- «Остаток к оплате на текущий месяц» replaces the due-today and next-30-day
+  cards and chart. It sums positive unpaid installment schedule balances whose
+  due dates fall from the first through the last day of the actual current
+  Moscow month, including unpaid dates earlier in that month. Earlier-month
+  arrears remain in the overdue totals. Ordinary contract balances and missing
+  schedules have no attributable due date and are excluded from this metric.
+  Showroom/creator filters apply; the analytics date range does not.
+  The card, daily chart/table, detail drawer and CSV use the same resolved
+  `currentMonthPeriod`. The API returns `currentMonthAmount`,
+  `currentMonthOrderCount`, and zero-filled `currentMonthDaily` (28–31 days).
+  `view=currentMonth` supports optional `dueDate` drilldowns within that month.
+  Retired `dueToday`/`upcoming` modes now return 400, and their amount/count/daily
+  fields have been removed. CSV metadata includes the actual due-date range,
+  and its filename uses that month. Deploy frontend and backend together.
+  The server resolves Moscow's current date for each request; the response
+  displays its calculation date. Schema, stored data and demo-reset records
+  and deletion order are unchanged.
 - Partial/advance allocations reduce only their allocated schedule items. The query
   uses shared scoped order/contract/schedule facts and payment-specific
   balance/exposure calculations.
@@ -262,16 +276,17 @@ parameterized SELECT snapshot, ordered by value descending then name/ID.
 shared period/comparison/showroom/creator filters and independently requires
 `admin`. Its response extends the shared context with cash `summary`, nullable
 `comparisonSummary`, zero-filled cash `daily`/`comparisonDaily`, current
-`exposure` (including due-today amount/count), four `aging` buckets and 30
-zero-filled `upcomingDaily` dates. Money remains exact decimal strings.
+`exposure` (including current-month amount/count), four `aging` buckets,
+`currentMonthPeriod` and 28–31 zero-filled `currentMonthDaily` dates. Money remains exact decimal strings.
 
 `GET /api/v1/statistics/company/payment-details` accepts the same filters plus
-`view=ledger|balance|overdue|dueToday|upcoming`, `page` (1–1,000,000) and `pageSize`
+`view=ledger|balance|overdue|currentMonth`, `page` (1–1,000,000) and `pageSize`
 (1–100). Optional `bucket=1-7|8-30|31-60|61+` only to `overdue`; `dueDate=YYYY-MM-DD` only to
-`upcoming`. Invalid combinations return 400 before querying. Unknown selected
+`currentMonth`. Invalid combinations return 400 before querying. Unknown selected
 IDs return 400; designers receive 403 and anonymous sessions 401.
 The response contains scope, view, as-of date, page, page size, total record count,
-exact full-result total amount and paginated rows. Ledger rows are individual
+exact full-result total amount and paginated rows. The `currentMonth` view
+also returns its actual `currentMonthPeriod`. Ledger rows are individual
 payments, balance rows are positive-balance contracts and schedule rows are
 remaining schedule items. Current lists sort earliest date/ID first; the ledger
 sorts newest date/ID first. Each response's rows/count/sum share a SELECT snapshot.
@@ -316,20 +331,21 @@ an aggregate query runs. All display errors are localized through the existing
 frontend API client.
 
 The overview adds `summary`, nullable `comparisonSummary`, zero-filled `daily`
-and `comparisonDaily`, `mix` and `exposure`. Showroom rankings come from the
+and `comparisonDaily`, and `mix`. Showroom rankings come from the
 team endpoint; the unused overview `showrooms` response field was removed. All money values are
 decimal strings with two fractional digits; an average without orders is
 `null`, displayed as «—». Zero comparison values
 display «Нет базы для сравнения» rather than a percentage. For a negative
 comparison base the interface displays an absolute change without a percentage.
 
-`exposure.asOfDate` identifies the current Moscow business date. Its balances,
+In the payments response, `exposure.asOfDate` identifies the current Moscow business date. Its balances,
 order counts and schedule-coverage counts use all order dates, restricted only
 by the selected showroom/creator dimensions. They do not carry period-change
 badges. Positive contract balances are summed independently; negative balances
 are counted as overpayment exceptions and do not offset another contract.
 Overdue means a positive remaining schedule-item balance dated before today.
-The upcoming window includes today through today + 29 days. Missing schedules
+The current-month window spans the first through last date of that calendar
+month, including remaining unpaid items earlier in the same month. Missing schedules
 are disclosed and excluded from these date-based amounts. As in existing
 payment history, current balances use all currently recorded payment rows;
 this is not a reconstructed historical or bank-reconciled balance.
@@ -350,12 +366,12 @@ names match the normalized aggregate group. Invalid combinations return 400
 before querying. Existing consumers without these additive filters retain
 their previous behavior.
 
-| Parameter  | Values                                                                                                                    |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `view`     | `orders` (default), `payments`, `balance`, `overdue`, `upcoming`, `withoutShowroom`, `withoutCustomer`, `withoutSchedule` |
-| `kind`     | Optional `furniture`, `mattress`, `services`; only valid for `orders`                                                     |
-| `page`     | 1–1,000,000, default 1                                                                                                    |
-| `pageSize` | 1–100, default 25                                                                                                         |
+| Parameter  | Values                                                                                  |
+| ---------- | --------------------------------------------------------------------------------------- |
+| `view`     | `orders` (default), `payments`, `withoutShowroom`, `withoutCustomer`, `withoutSchedule` |
+| `kind`     | Optional `furniture`, `mattress`, `services`; only valid for `orders`                   |
+| `page`     | 1–1,000,000, default 1                                                                  |
+| `pageSize` | 1–100, default 25                                                                       |
 
 It returns the resolved `scope`, `view`, `basis`, `asOfDate`, `page`, `pageSize`,
 `total`, exact `totalAmount` over the complete filtered result and paginated
@@ -367,9 +383,8 @@ No customer passport, bank details, email or password fields are returned.
 totals. A `kind` filter includes only that kind's contract amounts and excludes
 orders without that kind; it does not show the entire order's amount.
 `payments` has one row per incoming payment, filtered by
-Moscow payment date independently of order date. `balance` has one row per
-positive-balance contract. `overdue` and `upcoming` have one row per remaining
-schedule item. `withoutSchedule` lists orders with missing installment schedules
+Moscow payment date independently of order date. Balance and scheduled-item
+views use the separate payment-detail endpoint. `withoutSchedule` lists orders with missing installment schedules
 across all order dates, matching the exposure warning. Its displayed amounts
 are order totals, not estimated overdue amounts. Counts across views have
 different grains and must not be summed together.

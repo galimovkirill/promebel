@@ -936,7 +936,7 @@ a {
 }
 .analytics-payment-exposure {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
 }
 .analytics-payment-metric {
@@ -1026,13 +1026,13 @@ a {
   font-size: 11px;
   margin: 18px 0 0;
 }
-.analytics-upcoming-chart {
+.analytics-current-month-chart {
   height: 270px;
 }
-.analytics-upcoming-chart rect[role='button'] {
+.analytics-current-month-chart rect[role='button'] {
   cursor: pointer;
 }
-.analytics-upcoming-chart rect[role='button']:focus-visible {
+.analytics-current-month-chart rect[role='button']:focus-visible {
   outline: 2px solid #326b5b;
   outline-offset: 2px;
 }
@@ -1106,15 +1106,15 @@ a {
     grid-column: 2;
     margin-inline-start: 0;
   }
-  .analytics-payment-upcoming .ant-card-head-wrapper {
+  .analytics-payment-month .ant-card-head-wrapper {
     flex-wrap: wrap;
     gap: 8px;
     padding: 16px 0;
   }
-  .analytics-payment-upcoming .ant-card-head-title {
+  .analytics-payment-month .ant-card-head-title {
     flex-basis: 100%;
   }
-  .analytics-payment-upcoming .ant-card-extra {
+  .analytics-payment-month .ant-card-extra {
     margin-inline-start: 0;
   }
   .analytics-payment-history-row {

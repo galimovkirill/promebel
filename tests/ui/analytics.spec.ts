@@ -1284,11 +1284,26 @@ test('company analytics overview loads payment dynamics independently and recove
   });
 });
 
-test('company analytics payments separate overdue aging, due today and future schedule balances', async ({
+test('company analytics payments separate overdue aging and actual current-month schedule balances', async ({
   page,
   api,
 }, info) => {
+  await page.clock.setFixedTime(new Date('2026-11-05T09:00:00Z'));
   await page.goto(`/analytics?${period}&view=payments`);
+  const monthCard = page
+    .locator('.analytics-payment-exposure')
+    .getByRole('button', { name: /Остаток к оплате на текущий месяц/ });
+  await expect(monthCard).toContainText(/1\s480\s000,00\s₽/);
+  await expect(monthCard).toContainText('Заказов: 8');
+  await expect(page.locator('.analytics-payment-exposure button')).toHaveCount(
+    3,
+  );
+  await expect(
+    page.getByText('По графику сегодня', { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText('По графику на 30 дней', { exact: true }),
+  ).toHaveCount(0);
   await expect(page.locator('.analytics-payment-current')).toContainText(
     'Без графика: 1 из 13 рассрочек',
   );
@@ -1347,27 +1362,36 @@ test('company analytics payments separate overdue aging, due today and future sc
   await overdue
     .getByRole('button', { name: 'Закрыть список платежей' })
     .click();
-  await page.getByRole('button', { name: /По графику сегодня/ }).click();
-  const today = page.getByRole('dialog', {
-    name: 'Платежи по графику на сегодня',
+  await monthCard.click();
+  const month = page.getByRole('dialog', {
+    name: 'Остаток к оплате на текущий месяц',
     exact: true,
   });
-  await expect(today).toContainText('05.11.2026');
-  await expect(today.locator('.analytics-detail-total')).toContainText(
-    'Записей: 1',
+  await expect(month).toContainText('01.11.2026 — 30.11.2026');
+  await expect(month.locator('.analytics-detail-total')).toContainText(
+    'Записей: 10',
   );
-  await expect(today.locator('.analytics-detail-total')).toContainText(
-    /160\s000,00\s₽/,
+  await expect(month.locator('.analytics-detail-total')).toContainText(
+    /1\s480\s000,00\s₽/,
   );
-  expect(api.analyticsPaymentDetailsQueries.at(-1)).toContain('view=dueToday');
-  await today.getByRole('button', { name: 'Закрыть список платежей' }).click();
+  await expect(month).toContainText('01.11.2026');
+  await expect(month).toContainText('30.11.2026');
+  await expect(month).not.toContainText('01.12.2026');
+  expect(api.analyticsPaymentDetailsQueries.at(-1)).toContain(
+    'view=currentMonth',
+  );
+  await month.screenshot({
+    path: info.outputPath('analytics-current-month-details.png'),
+    animations: 'disabled',
+  });
+  await month.getByRole('button', { name: 'Закрыть список платежей' }).click();
   await page.getByRole('button', { name: 'Показать даты и суммы' }).click();
   await page
-    .locator('.analytics-payment-upcoming')
+    .locator('.analytics-payment-month')
     .getByRole('button', { name: '06.11.2026', exact: true })
     .click();
   const future = page.getByRole('dialog', {
-    name: 'По графику на 30 дней',
+    name: 'Остаток к оплате на текущий месяц',
     exact: true,
   });
   await expect(future.locator('.analytics-detail-total')).toContainText(
@@ -1388,6 +1412,14 @@ test('company analytics payments separate overdue aging, due today and future sc
   await expect(page.locator('.analytics-payment-current')).toContainText(
     /840\s000,00\s₽/,
   );
+  await expect(monthCard).toContainText(/1\s480\s000,00\s₽/);
+  await expect(page.locator('.analytics-payment-month')).toContainText(
+    '01.11.2026 — 30.11.2026',
+  );
+  await page.locator('.analytics-payment-month').screenshot({
+    path: info.outputPath('analytics-current-month-chart.png'),
+    animations: 'disabled',
+  });
 });
 
 test('company analytics payments recover summary, ledger and history errors without showing false zeros', async ({
@@ -1453,8 +1485,8 @@ test('company analytics payments show empty schedules and preserve dimension fil
     page.getByRole('region', { name: 'Требует внимания' }).getByRole('button'),
   ).toHaveText('Просроченные рассрочки · 0');
   await expect(page.locator('.analytics-cash-chart')).toHaveCount(0);
-  await expect(page.locator('.analytics-payment-upcoming')).toContainText(
-    'Нет оставшихся платежей по графику на 30 дней',
+  await expect(page.locator('.analytics-payment-month')).toContainText(
+    'Нет оставшихся платежей по графику за текущий месяц',
   );
   await expect(page.locator('.analytics-payment-ledger')).toContainText(
     'Нет подходящих платежей',
@@ -1819,23 +1851,25 @@ test('company analytics CSV downloads complete order and filtered payment datase
     path: info.outputPath('analytics-csv-payment-control.png'),
     animations: 'disabled',
   });
-  await page.getByRole('button', { name: /По графику сегодня/ }).click();
-  const today = page.getByRole('dialog', {
-    name: 'Платежи по графику на сегодня',
+  await page
+    .getByRole('button', { name: /Остаток к оплате на текущий месяц/ })
+    .click();
+  const month = page.getByRole('dialog', {
+    name: 'Остаток к оплате на текущий месяц',
     exact: true,
   });
-  await expect(today).toContainText('Записей: 1');
+  await expect(month).toContainText('Записей: 10');
   await readAnalyticsDownload(
     page,
-    today.getByRole('button', { name: 'Экспорт списка платежей CSV' }),
+    month.getByRole('button', { name: 'Экспорт списка платежей CSV' }),
     info,
-    'due-today.csv',
+    'current-month.csv',
   );
   expect(
     new URLSearchParams(api.analyticsCsvQueries.at(-1)!.split('?')[1]).get(
       'view',
     ),
-  ).toBe('dueToday');
+  ).toBe('currentMonth');
 });
 
 test('company analytics CSV retains showroom sorting, creator search and applied buyer filters', async ({

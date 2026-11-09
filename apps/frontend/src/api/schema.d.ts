@@ -1497,13 +1497,11 @@ export interface components {
             balanceOrderCount: number;
             overdueAmount: string;
             overdueOrderCount: number;
-            upcomingAmount: string;
-            upcomingOrderCount: number;
+            currentMonthAmount: string;
+            currentMonthOrderCount: number;
             withoutSchedule: number;
             installmentPlanCount: number;
             overpaidContractCount: number;
-            dueTodayAmount: string;
-            dueTodayOrderCount: number;
         };
         CompanyAgingDto: {
             /** @enum {string} */
@@ -1527,7 +1525,8 @@ export interface components {
             comparisonDaily: components["schemas"]["CompanyCashDayDto"][];
             exposure: components["schemas"]["CompanyPaymentExposureDto"];
             aging: components["schemas"]["CompanyAgingDto"][];
-            upcomingDaily: components["schemas"]["CompanyScheduledDayDto"][];
+            currentMonthDaily: components["schemas"]["CompanyScheduledDayDto"][];
+            currentMonthPeriod: components["schemas"]["StatisticsPeriodDto"];
         };
         CompanyPaymentRowDto: {
             id: string;
@@ -1548,9 +1547,10 @@ export interface components {
         CompanyPaymentDetailsDto: {
             scope: components["schemas"]["CompanyStatisticsScopeDto"];
             /** @enum {string} */
-            view: "ledger" | "balance" | "overdue" | "dueToday" | "upcoming";
+            view: "ledger" | "balance" | "overdue" | "currentMonth";
             /** Format: date */
             asOfDate: string;
+            currentMonthPeriod?: components["schemas"]["StatisticsPeriodDto"];
             data: components["schemas"]["CompanyPaymentRowDto"][];
             total: number;
             totalAmount: string;
@@ -2881,7 +2881,7 @@ export interface operations {
                 showroomIds?: string[];
                 /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
                 creatorIds?: string[];
-                view?: "ledger" | "balance" | "overdue" | "dueToday" | "upcoming";
+                view?: "ledger" | "balance" | "overdue" | "currentMonth";
                 bucket?: "1-7" | "8-30" | "31-60" | "61+";
                 dueDate?: string;
                 page?: number;
@@ -3234,7 +3234,7 @@ export interface operations {
                 showroomIds?: string[];
                 /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
                 creatorIds?: string[];
-                view?: "ledger" | "balance" | "overdue" | "dueToday" | "upcoming";
+                view?: "ledger" | "balance" | "overdue" | "currentMonth";
                 bucket?: "1-7" | "8-30" | "31-60" | "61+";
                 dueDate?: string;
                 page?: number;

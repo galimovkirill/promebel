@@ -60,7 +60,7 @@ function cashRows(): Row[] {
 }
 function schedules(): Row[] {
   const overdue = [
-    ['2026-11-04', '120000.00', 0],
+    ['2026-11-01', '120000.00', 0],
     ['2026-11-03', '80000.00', 0],
     ['2026-10-29', '100000.00', 1],
     ['2026-10-28', '90000.00', 0],
@@ -86,7 +86,7 @@ function schedules(): Row[] {
     '2026-11-12',
     '2026-11-15',
     '2026-11-20',
-    '2026-11-25',
+    '2026-11-30',
     '2026-12-01',
     '2026-12-02',
     '2026-12-03',
@@ -100,7 +100,19 @@ function schedules(): Row[] {
     paidAmount: i === 1 ? '40000.00' : '0.00',
     daysOverdue: 0,
   }));
-  return [...past, ...future];
+  return [
+    ...past,
+    ...future,
+    {
+      ...base(14),
+      id: 'fully-paid-month',
+      date: '2026-11-10',
+      amount: '0.00',
+      scheduledAmount: '100000.00',
+      paidAmount: '100000.00',
+      daysOverdue: 0,
+    },
+  ];
 }
 const sum = (rows: Row[]) =>
   money(rows.reduce((n, r) => n + cents(r.amount), 0n));
@@ -121,7 +133,12 @@ export function analyticsFinanceResponse(
     (!foundation.scope.creatorIds.length ||
       foundation.scope.creatorIds.includes(r.creatorId));
   const allCash = mode ? [] : cashRows().filter(matches);
-  const schedule = mode === 'all' ? [] : schedules().filter(matches);
+  const schedule =
+    mode === 'all'
+      ? []
+      : schedules()
+          .filter(matches)
+          .filter((r) => cents(r.amount) > 0n);
   const balances =
     mode === 'all'
       ? []
@@ -135,10 +152,10 @@ export function analyticsFinanceResponse(
     p ? rows.filter((r) => r.date >= p.dateFrom && r.date <= p.dateTo) : [];
   const cash = period(allCash, foundation.scope.period);
   const previous = period(allCash, foundation.scope.comparisonPeriod);
+  const month = { dateFrom: `${AS_OF.slice(0, 7)}-01`, dateTo: '2026-11-30' };
   const overdue = schedule.filter((r) => r.date < AS_OF),
-    dueToday = schedule.filter((r) => r.date === AS_OF),
-    upcoming = schedule.filter(
-      (r) => r.date >= AS_OF && r.date <= '2026-12-04',
+    currentMonth = schedule.filter(
+      (r) => r.date >= month.dateFrom && r.date <= month.dateTo,
     );
   if (detail) {
     const view = (params.get('view') ??
@@ -150,9 +167,7 @@ export function analyticsFinanceResponse(
           ? balances
           : view === 'overdue'
             ? overdue
-            : view === 'dueToday'
-              ? dueToday
-              : upcoming;
+            : currentMonth;
     if (params.get('bucket'))
       rows = rows.filter((r) => bucket(r.date) === params.get('bucket'));
     if (params.get('dueDate'))
@@ -168,6 +183,7 @@ export function analyticsFinanceResponse(
       scope: foundation.scope,
       view,
       asOfDate: AS_OF,
+      ...(view === 'currentMonth' ? { currentMonthPeriod: month } : {}),
       total: rows.length,
       totalAmount: sum(rows),
       page,
@@ -210,10 +226,8 @@ export function analyticsFinanceResponse(
       balanceOrderCount: orderCount(balances),
       overdueAmount: sum(overdue),
       overdueOrderCount: orderCount(overdue),
-      dueTodayAmount: sum(dueToday),
-      dueTodayOrderCount: orderCount(dueToday),
-      upcomingAmount: sum(upcoming),
-      upcomingOrderCount: orderCount(upcoming),
+      currentMonthAmount: sum(currentMonth),
+      currentMonthOrderCount: orderCount(currentMonth),
       installmentPlanCount: mode === 'all' ? 0 : 13,
       withoutSchedule: mode === 'all' ? 0 : 1,
       overpaidContractCount: 0,
@@ -227,11 +241,12 @@ export function analyticsFinanceResponse(
         itemCount: rows.length,
       };
     }),
-    upcomingDaily: Array.from({ length: 30 }, (_, i) => {
-      const date = new Date(Date.parse(AS_OF) + i * 86400000)
+    currentMonthPeriod: month,
+    currentMonthDaily: Array.from({ length: 30 }, (_, i) => {
+      const date = new Date(Date.parse(month.dateFrom) + i * 86400000)
         .toISOString()
         .slice(0, 10);
-      const rows = upcoming.filter((r) => r.date === date);
+      const rows = currentMonth.filter((r) => r.date === date);
       return { date, amount: sum(rows), orderCount: orderCount(rows) };
     }),
   };

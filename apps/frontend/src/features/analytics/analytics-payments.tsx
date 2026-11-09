@@ -370,7 +370,7 @@ function CashChart({
   );
 }
 
-function Upcoming({
+function CurrentMonth({
   data,
   open,
 }: {
@@ -380,12 +380,12 @@ function Upcoming({
   const [table, setTable] = useState(false);
   const points = useMemo(
     () =>
-      data.upcomingDaily.map((p) => ({
+      data.currentMonthDaily.map((p) => ({
         ...p,
         value: Number(p.amount),
         label: formatOrderDate(p.date).slice(0, 5),
       })),
-    [data.upcomingDaily],
+    [data.currentMonthDaily],
   );
   const shape = useCallback(
     (props: unknown) => {
@@ -398,7 +398,7 @@ function Upcoming({
       };
       const p = points[index];
       if (!p || analyticsKopecks(p.amount) === 0n) return <g />;
-      const action = () => open({ view: 'upcoming', dueDate: p.date });
+      const action = () => open({ view: 'currentMonth', dueDate: p.date });
       return (
         <rect
           x={x}
@@ -437,30 +437,33 @@ function Upcoming({
   };
   return (
     <Card
-      className="analytics-payment-upcoming"
+      className="analytics-payment-month"
       title={
-        <Typography.Title level={2}>По графику на 30 дней</Typography.Title>
+        <Typography.Title level={2}>
+          Остаток к оплате на текущий месяц
+        </Typography.Title>
       }
       extra={
         <Typography.Text strong>
-          {analyticsMoney(data.exposure.upcomingAmount)}
+          {analyticsMoney(data.exposure.currentMonthAmount)}
         </Typography.Text>
       }
     >
       <Typography.Paragraph type="secondary">
         {analyticsRange(
-          data.upcomingDaily[0].date,
-          data.upcomingDaily.at(-1)!.date,
+          data.currentMonthPeriod.dateFrom,
+          data.currentMonthPeriod.dateTo,
         )}{' '}
-        · оставшиеся платежи, включая сегодня.
+        · фактический текущий месяц, включая неоплаченные сроки ранее в этом
+        месяце.
       </Typography.Paragraph>
-      {analyticsKopecks(data.exposure.upcomingAmount) === 0n ? (
-        <Empty description="Нет оставшихся платежей по графику на 30 дней" />
+      {analyticsKopecks(data.exposure.currentMonthAmount) === 0n ? (
+        <Empty description="Нет оставшихся платежей по графику за текущий месяц" />
       ) : (
         <div
-          className="analytics-upcoming-chart"
+          className="analytics-current-month-chart"
           role="group"
-          aria-label="График оставшихся платежей на 30 дней"
+          aria-label="График оставшихся платежей за текущий месяц"
         >
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
@@ -505,7 +508,7 @@ function Upcoming({
         <Table
           size="small"
           rowKey="date"
-          dataSource={data.upcomingDaily.filter(
+          dataSource={data.currentMonthDaily.filter(
             (p) => analyticsKopecks(p.amount) > 0n,
           )}
           pagination={false}
@@ -516,7 +519,7 @@ function Upcoming({
               render: (date: string) => (
                 <Button
                   type="link"
-                  onClick={() => open({ view: 'upcoming', dueDate: date })}
+                  onClick={() => open({ view: 'currentMonth', dueDate: date })}
                 >
                   {formatOrderDate(date)}
                 </Button>
@@ -561,16 +564,10 @@ export function AnalyticsPayments({
       count: data.exposure.overdueOrderCount,
     },
     {
-      view: 'dueToday' as const,
-      label: 'По графику сегодня',
-      amount: data.exposure.dueTodayAmount,
-      count: data.exposure.dueTodayOrderCount,
-    },
-    {
-      view: 'upcoming' as const,
-      label: 'По графику на 30 дней',
-      amount: data.exposure.upcomingAmount,
-      count: data.exposure.upcomingOrderCount,
+      view: 'currentMonth' as const,
+      label: 'Остаток к оплате на текущий месяц',
+      amount: data.exposure.currentMonthAmount,
+      count: data.exposure.currentMonthOrderCount,
     },
   ];
   return (
@@ -683,7 +680,7 @@ export function AnalyticsPayments({
             ещё не просрочены.
           </Typography.Paragraph>
         </Card>
-        <Upcoming data={data} open={setSelection} />
+        <CurrentMonth data={data} open={setSelection} />
       </div>
       <Card
         className="analytics-payment-ledger"

@@ -42,8 +42,7 @@ export const PAYMENT_TITLES = {
   ledger: 'Платежи за период',
   balance: 'Остатки к оплате',
   overdue: 'Просроченные рассрочки',
-  dueToday: 'Платежи по графику на сегодня',
-  upcoming: 'По графику на 30 дней',
+  currentMonth: 'Остаток к оплате на текущий месяц',
 };
 
 export function PaymentRecords({
@@ -76,7 +75,7 @@ export function PaymentRecords({
     retry: false,
   });
   const data = result.data;
-  const schedule = ['overdue', 'dueToday', 'upcoming'].includes(selection.view);
+  const schedule = ['overdue', 'currentMonth'].includes(selection.view);
   const pagination = {
     current: page,
     pageSize,
@@ -102,6 +101,9 @@ export function PaymentRecords({
           {selection.view === 'ledger'
             ? `По дате платежа: ${analyticsRange(selection.dateFrom ?? filters.dateFrom, selection.dateTo ?? filters.dateTo)}.`
             : `На сегодня${data ? `, ${formatOrderDate(data.asOfDate)}` : ''} · по всем датам заказов.`}
+          {selection.view === 'currentMonth' &&
+            data?.currentMonthPeriod &&
+            ` Сроки текущего месяца: ${analyticsRange(data.currentMonthPeriod.dateFrom, data.currentMonthPeriod.dateTo)}. Фильтр периода не применяется.`}
           {selection.bucket &&
             ` Просрочка: ${selection.bucket === '61+' ? '61 день и более' : `${selection.bucket} дней`}.`}
           {selection.dueDate && ` Срок: ${formatOrderDate(selection.dueDate)}.`}

@@ -778,10 +778,8 @@ test('company payment analytics validate independent cash and current-schedule s
             balanceOrderCount: 2,
             overdueAmount: '50.1',
             overdueOrderCount: 1,
-            upcomingAmount: '20',
-            upcomingOrderCount: 1,
-            dueTodayAmount: '10.05',
-            dueTodayOrderCount: 1,
+            currentMonthAmount: '20',
+            currentMonthOrderCount: 1,
             withoutSchedule: 1,
             installmentPlanCount: 2,
             overpaidContractCount: 1,
@@ -792,7 +790,7 @@ test('company payment analytics validate independent cash and current-schedule s
             { bucket: '31-60', amount: '0', orderCount: 0, itemCount: 0 },
             { bucket: '61+', amount: '0', orderCount: 0, itemCount: 0 },
           ],
-          upcomingDaily: [
+          currentMonthDaily: [
             { date: '2026-11-05', amount: '10.05', orderCount: 1 },
             { date: '2026-11-06', amount: '9.95', orderCount: 1 },
           ],
@@ -839,12 +837,15 @@ test('company payment analytics validate independent cash and current-schedule s
     assert.equal(data.daily.length, 3);
     assert.equal(data.daily[1].receiptsAmount, '0.00');
     assert.equal(data.exposure.overdueAmount, '50.10');
-    assert.equal(data.exposure.dueTodayAmount, '10.05');
+    assert.equal(data.exposure.currentMonthAmount, '20.00');
+    assert.equal('dueTodayAmount' in data.exposure, false);
+    assert.equal('upcomingAmount' in data.exposure, false);
+    assert.equal('upcomingDaily' in data, false);
     assert.equal(data.aging[0].amount, '50.10');
-    assert.equal(data.upcomingDaily.length, 30);
-    assert.equal(data.upcomingDaily[0].date, '2026-11-05');
-    assert.equal(data.upcomingDaily[29].date, '2026-12-04');
-    assert.equal(data.upcomingDaily[2].amount, '0.00');
+    assert.equal(data.currentMonthDaily.length, 30);
+    assert.equal(data.currentMonthDaily[0].date, '2026-11-01');
+    assert.equal(data.currentMonthDaily[29].date, '2026-11-30');
+    assert.equal(data.currentMonthDaily[2].amount, '0.00');
     assert.equal(JSON.stringify(data).includes('hidden@example.test'), false);
     const noCompare = await request(server)
       .get(`${base}/payments?comparison=none`)
@@ -852,13 +853,7 @@ test('company payment analytics validate independent cash and current-schedule s
       .expect(200);
     assert.equal(noCompare.body.comparisonSummary, null);
     assert.deepEqual(noCompare.body.comparisonDaily, []);
-    for (const view of [
-      'ledger',
-      'balance',
-      'overdue',
-      'dueToday',
-      'upcoming',
-    ]) {
+    for (const view of ['ledger', 'balance', 'overdue', 'currentMonth']) {
       const detail = await request(server)
         .get(`${base}/payment-details?view=${view}&page=2&pageSize=1`)
         .set('x-test-user', '1')
@@ -882,16 +877,18 @@ test('company payment analytics validate independent cash and current-schedule s
       .set('x-test-user', '1')
       .expect(400);
     await request(server)
-      .get(`${base}/payment-details?view=upcoming&dueDate=2026-11-05`)
+      .get(`${base}/payment-details?view=currentMonth&dueDate=2026-11-05`)
       .set('x-test-user', '1')
       .expect(200);
     for (const params of [
+      'view=dueToday',
+      'view=upcoming',
       'view=other',
       'view=ledger&bucket=1-7',
       'view=balance&direction=receipt',
       'view=ledger&dueDate=2026-11-05',
       'view=overdue&bucket=0-7',
-      'view=upcoming&dueDate=2026-02-30',
+      'view=currentMonth&dueDate=2026-02-30',
       'page=0',
       'pageSize=101',
       'creatorIds=1;DELETE',
@@ -1655,4 +1652,80 @@ test('company CSV downloads enforce admin access, ignore pagination and reject p
   } finally {
     await app.close();
   }
+});
+
+test('current-month installments use Moscow calendar boundaries independently of analytics dates', () => {
+  const {
+    currentMonthPeriod,
+  } = require('../dist/modules/statistics/company-payments.period');
+  const {
+    companyPaymentsQuery,
+    companyPaymentDetailsQuery,
+  } = require('../dist/modules/statistics/company-payments.query');
+  const {
+    paymentDetailsCsv,
+  } = require('../dist/modules/statistics/company-export');
+  for (const [asOf, from, to] of [
+    ['2024-02-29', '2024-02-01', '2024-02-29'],
+    ['2025-02-01', '2025-02-01', '2025-02-28'],
+    ['2026-04-30', '2026-04-01', '2026-04-30'],
+    ['2026-12-31', '2026-12-01', '2026-12-31'],
+    ['2027-01-01', '2027-01-01', '2027-01-31'],
+  ])
+    assert.deepEqual(currentMonthPeriod(asOf), { dateFrom: from, dateTo: to });
+  const moscowDay = companyStatisticsScope({}, new Date('2026-12-31T21:30:00Z'))
+    .period.dateTo;
+  assert.deepEqual(currentMonthPeriod(moscowDay), {
+    dateFrom: '2027-01-01',
+    dateTo: '2027-01-31',
+  });
+  const scope = companyStatisticsScope({
+    dateFrom: '2025-03-01',
+    dateTo: '2025-03-31',
+    comparison: 'none',
+  });
+  for (const asOf of ['2026-11-01', '2026-11-30']) {
+    const query = companyPaymentDetailsQuery(
+      scope,
+      { view: 'currentMonth' },
+      asOf,
+    );
+    assert.ok(query.values.includes('2026-11-01'));
+    assert.ok(query.values.includes('2026-11-30'));
+    assert.ok(!query.values.includes(scope.period.dateFrom));
+    assert.ok(!query.values.includes(scope.period.dateTo));
+    assert.match(query.sql, /due_date >= .*::date AND due_date <= .*::date/);
+    assert.match(query.sql, /s.balance>0/);
+    assert.match(query.sql, /GREATEST\(s.amount - COALESCE\(p.paid, 0\), 0\)/);
+    const summary = companyPaymentsQuery(scope, asOf);
+    assert.ok(summary.values.includes('2026-11-01'));
+    assert.ok(summary.values.includes('2026-11-30'));
+    assert.ok(!summary.sql.includes('dueTodayAmount'));
+    assert.ok(!summary.sql.includes('upcomingDaily'));
+  }
+  const period = currentMonthPeriod('2026-11-05');
+  const report = paymentDetailsCsv(
+    {
+      scope,
+      asOfDate: '2026-11-05',
+      view: 'currentMonth',
+      currentMonthPeriod: period,
+      page: 1,
+      pageSize: 25,
+      total: 0,
+      totalAmount: '0.00',
+      data: [],
+    },
+    { view: 'currentMonth' },
+  );
+  const csv = parseAnalyticsCsv(report.content);
+  assert.deepEqual(
+    csv.find((r) => r[0] === 'Сроки платежей с'),
+    ['Сроки платежей с', '01.11.2026'],
+  );
+  assert.deepEqual(
+    csv.find((r) => r[0] === 'Сроки платежей по'),
+    ['Сроки платежей по', '30.11.2026'],
+  );
+  assert.match(report.filename, /2026-11-01-2026-11-30.csv$/);
 });

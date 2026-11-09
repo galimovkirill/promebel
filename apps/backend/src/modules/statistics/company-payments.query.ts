@@ -1,3 +1,4 @@
+import { currentMonthPeriod } from './company-payments.period';
 import { Prisma } from '../../generated/prisma/client';
 import type { CompanyStatisticsScopeDto } from './company-statistics.dto';
 import { companyOptionsQuery } from './company-statistics.query';
@@ -25,6 +26,11 @@ function companyPaymentFacts(scope: CompanyStatisticsScopeDto) {
   )`;
 }
 
+function currentMonthCondition(today: string) {
+  const period = currentMonthPeriod(today);
+  return Prisma.sql`due_date >= ${period.dateFrom}::date AND due_date <= ${period.dateTo}::date`;
+}
+
 function companyPaymentExposure(today: string) {
   return Prisma.sql`jsonb_build_object(
         'asOfDate', ${today}::text,
@@ -33,8 +39,8 @@ function companyPaymentExposure(today: string) {
         'overpaidContractCount', (SELECT count(*)::int FROM contract_balances WHERE balance < 0),
         'overdueAmount', (SELECT COALESCE(sum(balance), 0)::text FROM schedule_balances WHERE due_date < ${today}::date),
         'overdueOrderCount', (SELECT count(DISTINCT order_id)::int FROM schedule_balances WHERE due_date < ${today}::date AND balance > 0),
-        'upcomingAmount', (SELECT COALESCE(sum(balance), 0)::text FROM schedule_balances WHERE due_date >= ${today}::date AND due_date < ${today}::date + 30),
-        'upcomingOrderCount', (SELECT count(DISTINCT order_id)::int FROM schedule_balances WHERE due_date >= ${today}::date AND due_date < ${today}::date + 30 AND balance > 0),
+        'currentMonthAmount', (SELECT COALESCE(sum(balance), 0)::text FROM schedule_balances WHERE ${currentMonthCondition(today)}),
+        'currentMonthOrderCount', (SELECT count(DISTINCT order_id)::int FROM schedule_balances WHERE ${currentMonthCondition(today)} AND balance > 0),
         'installmentPlanCount', (SELECT count(*)::int FROM installment_plans p JOIN scoped_contracts c ON c.id = p.contract_id),
         'withoutSchedule', (SELECT count(*)::int FROM installment_plans p JOIN scoped_contracts c ON c.id = p.contract_id WHERE NOT EXISTS (SELECT 1 FROM installment_schedule_items s WHERE s.contract_id = p.contract_id))
       )`;
@@ -79,17 +85,14 @@ export function companyPaymentsQuery(
       ${summary(current)} AS summary,
       ${scope.comparisonPeriod ? summary(previous) : Prisma.sql`NULL::jsonb`} AS "comparisonSummary",
       ${daily(current)} AS daily, ${daily(previous)} AS "comparisonDaily",
-      (${companyPaymentExposure(today)} || jsonb_build_object(
-        'dueTodayAmount',(SELECT COALESCE(sum(balance),0)::text FROM schedule_balances WHERE due_date=${today}::date),
-        'dueTodayOrderCount',(SELECT count(DISTINCT order_id)::int FROM schedule_balances WHERE due_date=${today}::date AND balance>0)
-      )) AS exposure,
+      ${companyPaymentExposure(today)} AS exposure,
       (SELECT jsonb_agg(jsonb_build_object('bucket',bucket,'amount',amount,'orderCount',orders,'itemCount',items) ORDER BY first_day)
         FROM (SELECT b.bucket,b.first_day,COALESCE(sum(s.balance),0)::text AS amount,count(DISTINCT s.order_id)::int AS orders,count(s.id)::int AS items
           FROM aging_groups b LEFT JOIN schedule_balances s ON s.balance>0 AND ${today}::date-s.due_date>=b.first_day AND (b.last_day IS NULL OR ${today}::date-s.due_date<=b.last_day)
           GROUP BY b.bucket,b.first_day) a) AS aging,
       COALESCE((SELECT jsonb_agg(jsonb_build_object('date',date,'amount',amount,'orderCount',orders) ORDER BY date)
         FROM (SELECT due_date::text AS date,sum(balance)::text AS amount,count(DISTINCT order_id)::int AS orders
-          FROM schedule_balances WHERE balance>0 AND due_date>=${today}::date AND due_date<${today}::date+30 GROUP BY due_date) d),'[]'::jsonb) AS "upcomingDaily"
+          FROM schedule_balances WHERE balance>0 AND ${currentMonthCondition(today)} GROUP BY due_date) d),'[]'::jsonb) AS "currentMonthDaily"
     FROM foundation
   `;
 }
@@ -114,9 +117,7 @@ export function companyPaymentDetailsQuery(
     const due =
       view === 'overdue'
         ? Prisma.sql`s.due_date<${today}::date`
-        : view === 'dueToday'
-          ? Prisma.sql`s.due_date=${today}::date`
-          : Prisma.sql`s.due_date>=${today}::date AND s.due_date<${today}::date+30`;
+        : currentMonthCondition(today);
     facts = Prisma.sql`SELECT s.id::text,c.order_id,c.id AS contract_id,c.number,s.due_date AS date,s.balance AS amount,
       s.scheduled_amount,s.paid_amount,GREATEST(${today}::date-s.due_date,0)::int AS days_overdue,NULL::text AS purpose
       FROM schedule_balances s JOIN scoped_contracts c ON c.id=s.contract_id WHERE s.balance>0 AND ${due}

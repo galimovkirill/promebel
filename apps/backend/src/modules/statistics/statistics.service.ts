@@ -1,3 +1,4 @@
+import { currentMonthPeriod } from './company-payments.period';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -243,7 +244,7 @@ export class StatisticsService {
     const view = input.view ?? 'ledger';
     if (
       (input.bucket && view !== 'overdue') ||
-      (input.dueDate && view !== 'upcoming')
+      (input.dueDate && view !== 'currentMonth')
     ) {
       throw new BadRequestException(
         'Проверьте фильтры выбранного списка платежей.',
@@ -264,6 +265,9 @@ export class StatisticsService {
     return {
       scope,
       asOfDate,
+      ...(view === 'currentMonth'
+        ? { currentMonthPeriod: currentMonthPeriod(asOfDate) }
+        : {}),
       view,
       page: input.page ?? 1,
       pageSize: input.pageSize ?? 25,
