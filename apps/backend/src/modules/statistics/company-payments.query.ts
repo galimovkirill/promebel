@@ -14,6 +14,14 @@ function companyPaymentFacts(scope: CompanyStatisticsScopeDto) {
   ), contract_balances AS (
     SELECT c.*, c.total_amount - COALESCE(p.paid, 0) AS balance
     FROM scoped_contracts c LEFT JOIN contract_paid p ON p.contract_id = c.id
+  ), schedule_paid AS (
+      SELECT a.schedule_item_id, sum(a.amount) AS paid
+      FROM installment_payment_allocations a JOIN contract_payments p ON p.id = a.payment_id
+      JOIN scoped_contracts c ON c.id = p.contract_id GROUP BY a.schedule_item_id
+    ), schedule_balances AS (
+      SELECT s.id, s.contract_id, c.order_id, s.due_date, s.amount AS scheduled_amount, COALESCE(p.paid, 0) AS paid_amount, GREATEST(s.amount - COALESCE(p.paid, 0), 0) AS balance
+      FROM installment_schedule_items s JOIN scoped_contracts c ON c.id = s.contract_id
+      LEFT JOIN schedule_paid p ON p.schedule_item_id = s.id
   )`;
 }
 

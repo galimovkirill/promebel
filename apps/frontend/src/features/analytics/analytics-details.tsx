@@ -95,11 +95,7 @@ export function AnalyticsDetails({
     showTotal: (total: number) => `Всего: ${analyticsCount(total)}`,
   };
   const dateTitle =
-    selection.view === 'overdue'
-      ? 'Срок платежа'
-      : selection.view === 'payments'
-        ? 'Дата платежа'
-        : 'Дата заказа';
+    selection.view === 'payments' ? 'Дата платежа' : 'Дата заказа';
   return (
     <Drawer
       title={selection.title}
@@ -201,7 +197,7 @@ export function AnalyticsDetails({
                   },
                   { title: 'Создатель', dataIndex: 'creatorName' },
                   {
-                    title: selection.view === 'overdue' ? 'Остаток' : 'Сумма',
+                    title: 'Сумма',
                     dataIndex: 'amount',
                     align: 'right' as const,
                     render: analyticsMoney,

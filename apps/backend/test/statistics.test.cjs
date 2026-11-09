@@ -218,7 +218,6 @@ test('company analytics validates scopes and restricts aggregate reads to admini
             mattress: '0',
             services: '0',
           },
-          overdueOrderCount: 0,
         },
       ];
     },
@@ -372,7 +371,6 @@ test('company overview keeps exact aggregate money, independent cash dates and p
       mattress: '0',
       services: '10.10',
     },
-    overdueOrderCount: 1,
   };
   const queries = [];
   let selectionValid = true;
@@ -468,7 +466,8 @@ test('company overview keeps exact aggregate money, independent cash dates and p
       { date: '2026-10-03', orderCount: 0, salesAmount: '0.00' },
     ]);
     assert.equal('exposure' in result.body, false);
-    assert.equal(result.body.overdueOrderCount, 1);
+    assert.equal('overdueOrderCount' in result.body, false);
+    assert.ok(!queries[0].sql.includes('schedule_balances'));
     assert.ok(!queries[0].sql.includes('contract_balances'));
     assert.ok(!queries[0].sql.includes('upcomingAmount'));
     assert.equal(result.body.mix.cabinetFurniture, '9007199254740982.14');
@@ -488,7 +487,7 @@ test('company overview keeps exact aggregate money, independent cash dates and p
     assert.equal(details.body.page, 2);
     assert.equal(details.body.total, 51);
     assert.equal('selectionValid' in details.body, false);
-    for (const view of ['overdue', 'withoutSchedule']) {
+    for (const view of ['withoutSchedule']) {
       const response = await request(server)
         .get(`${base}/details?view=${view}`)
         .set('x-test-user', '1')
@@ -497,6 +496,7 @@ test('company overview keeps exact aggregate money, independent cash dates and p
     }
     const beforeInvalid = queries.length;
     for (const params of [
+      'view=overdue',
       'view=balance',
       'view=upcoming',
       'view=unknown',

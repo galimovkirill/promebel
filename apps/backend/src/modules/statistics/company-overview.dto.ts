@@ -43,13 +43,11 @@ export class CompanyOverviewDto extends CompanyAnalyticsContextDto {
   @ApiProperty({ type: [CompanyDailyDto] }) daily!: CompanyDailyDto[];
   @ApiProperty({ type: [CompanyDailyDto] }) comparisonDaily!: CompanyDailyDto[];
   @ApiProperty({ type: CompanyMixDto }) mix!: CompanyMixDto;
-  @ApiProperty() overdueOrderCount!: number;
 }
 
 export const DETAIL_VIEWS = [
   'orders',
   'payments',
-  'overdue',
   'withoutShowroom',
   'withoutCustomer',
   'withoutSchedule',

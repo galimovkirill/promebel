@@ -293,7 +293,6 @@ export class MockCrm {
       mattress: '1160000.00',
       services: '1837500.00',
     },
-    overdueOrderCount: 8,
   };
   analytics: CompanyAnalyticsContext = {
     scope: {
@@ -1105,19 +1104,7 @@ export const test = base.extend<{ api: MockCrm }>({
                       amount: api.analyticsOverview.summary.receiptsAmount,
                     },
                   ] as typeof rows;
-                else if (view === 'overdue') {
-                  const total = 8;
-                  const amount = 840000;
-                  rows = rows.slice(0, total).map((row, i) => ({
-                    ...row,
-                    amount: (i === total - 1
-                      ? amount - Math.floor(amount / total) * (total - 1)
-                      : Math.floor(amount / total)
-                    ).toFixed(2),
-                    date: '2026-11-01',
-                  }));
-                }
-                if (!['overdue', 'withoutSchedule'].includes(view))
+                if (view !== 'withoutSchedule')
                   rows = rows.filter(
                     (row) =>
                       view === 'payments' ||
@@ -1181,11 +1168,12 @@ export const test = base.extend<{ api: MockCrm }>({
                     scope: result.scope,
                     view,
                     asOfDate: '2026-11-05',
-                    basis: ['overdue', 'withoutSchedule'].includes(view)
-                      ? 'current'
-                      : view === 'payments'
-                        ? 'paymentDate'
-                        : 'orderDate',
+                    basis:
+                      view === 'withoutSchedule'
+                        ? 'current'
+                        : view === 'payments'
+                          ? 'paymentDate'
+                          : 'orderDate',
                     page,
                     pageSize,
                     total: rows.length,

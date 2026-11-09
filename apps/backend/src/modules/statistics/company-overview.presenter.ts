@@ -19,7 +19,6 @@ export type OverviewRow = OptionsRow & {
   daily: CompanyDailyDto[];
   comparisonDaily: CompanyDailyDto[];
   mix: CompanyMixDto;
-  overdueOrderCount: number;
 };
 export const analyticsMoney = (value: string) =>
   new AnalyticsDecimal(value).toFixed(2);
@@ -89,6 +88,5 @@ export function presentCompanyOverview(
       mattress: analyticsMoney(row.mix.mattress),
       services: analyticsMoney(row.mix.services),
     },
-    overdueOrderCount: row.overdueOrderCount,
   };
 }

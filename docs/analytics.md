@@ -10,12 +10,16 @@ restriction independently.
 ## Available interface
 
 The «Обзор» tab contains four KPI cards, order and payment dynamics,
-the furniture/mattress/services value mix and an overdue-installment action.
+and the furniture/mattress/services value mix.
 The «Оплаты под контролем» card and its overview-only detail modes
-`balance`/`upcoming` have been removed. Those modes now return 400 on
+`balance`/`upcoming` have been removed. The overview-only `overdue` detail
+mode has also been retired after moving «Требует внимания» to «Рассрочки». Those modes now return 400 on
 `details` and `details.csv`; the separate payment-detail endpoints retain them.
-The overview no longer calculates or returns `exposure`; it returns only
-`overdueOrderCount` for «Требует внимания». Contract balance and full exposure
+The overview no longer calculates or returns `exposure` or `overdueOrderCount`.
+Installment allocation and schedule-balance queries now belong exclusively to
+the payments query. «Требует внимания» appears in «Рассрочки», uses its existing
+overdue count and opens the full overdue-payment list without an aging bucket.
+Contract balance and full exposure
 calculations belong to the payments query/DTO and remain available in
 «Рассрочки». Deploy the updated frontend with this deliberately narrowed API
 contract. Schema, stored records and demo-reset data/deletion order are unchanged.
@@ -185,7 +189,7 @@ All selected catalog showrooms and current employees remain visible with zero
 metrics when inactive in the selected period. Archived showrooms retain their
 history and an «Архив» badge. The API retains support for legacy unassigned
 showroom aggregates, but the current schema requires customer and showroom
-links for every order. «Требует внимания» contains only overdue installments.
+links for every order. «Требует внимания» is shown only in «Рассрочки» and contains overdue installments.
 
 Selecting a showroom opens its period summary, order dynamics, creator breakdown
 and paginated matching orders. Creator selections open orders scoped to that

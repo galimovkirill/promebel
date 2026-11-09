@@ -514,19 +514,6 @@ export function AnalyticsOverview({
         <AnalyticsTrend data={data} openDetails={openDetails} />
         {paymentTrend}
       </div>
-      <div className="analytics-action-strip">
-        <Typography.Text strong>Требует внимания</Typography.Text>
-        <Button
-          onClick={() =>
-            openDetails({
-              title: 'Просрочка по рассрочкам · на сегодня',
-              view: 'overdue',
-            })
-          }
-        >
-          Просроченные рассрочки · {data.overdueOrderCount}
-        </Button>
-      </div>
     </>
   );
 }

@@ -1615,7 +1615,6 @@ export interface components {
             daily: components["schemas"]["CompanyDailyDto"][];
             comparisonDaily: components["schemas"]["CompanyDailyDto"][];
             mix: components["schemas"]["CompanyMixDto"];
-            overdueOrderCount: number;
         };
         CompanyDetailRowDto: {
             id: string;
@@ -1630,7 +1629,7 @@ export interface components {
         CompanyDetailsDto: {
             scope: components["schemas"]["CompanyStatisticsScopeDto"];
             /** @enum {string} */
-            view: "orders" | "payments" | "overdue" | "withoutShowroom" | "withoutCustomer" | "withoutSchedule";
+            view: "orders" | "payments" | "withoutShowroom" | "withoutCustomer" | "withoutSchedule";
             /** Format: date */
             asOfDate: string;
             /** @enum {string} */
@@ -2820,7 +2819,7 @@ export interface operations {
                 showroomIds?: string[];
                 /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
                 creatorIds?: string[];
-                view?: "orders" | "payments" | "overdue" | "withoutShowroom" | "withoutCustomer" | "withoutSchedule";
+                view?: "orders" | "payments" | "withoutShowroom" | "withoutCustomer" | "withoutSchedule";
                 /** @description Only supported for the orders view; amounts include this kind only. */
                 kind?: "furniture" | "mattress" | "services";
                 /** @description Furniture order details only; cabinetFurniture includes legacy orders without a product type. */
@@ -3369,7 +3368,7 @@ export interface operations {
                 showroomIds?: string[];
                 /** @description Repeated creatorIds parameters; positive PostgreSQL BIGINT IDs. Maximum 50. */
                 creatorIds?: string[];
-                view?: "orders" | "payments" | "overdue" | "withoutShowroom" | "withoutCustomer" | "withoutSchedule";
+                view?: "orders" | "payments" | "withoutShowroom" | "withoutCustomer" | "withoutSchedule";
                 /** @description Only supported for the orders view; amounts include this kind only. */
                 kind?: "furniture" | "mattress" | "services";
                 /** @description Furniture order details only; cabinetFurniture includes legacy orders without a product type. */

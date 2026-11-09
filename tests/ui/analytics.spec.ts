@@ -601,15 +601,10 @@ test('company analytics overview reconciles summaries and opens scoped details',
   await expect(
     page.getByRole('heading', { name: 'Оплаты под контролем', exact: true }),
   ).toHaveCount(0);
-  const attention = page.locator('.analytics-action-strip');
-  await expect(attention.getByRole('button')).toHaveCount(1);
-  await expect(attention.getByRole('button')).toHaveText(
-    'Просроченные рассрочки · 8',
+  await expect(page.getByText('Требует внимания', { exact: true })).toHaveCount(
+    0,
   );
-  await attention.screenshot({
-    path: info.outputPath('analytics-attention.png'),
-    animations: 'disabled',
-  });
+  await expect(page.locator('.analytics-action-strip')).toHaveCount(0);
   await expect(
     page.getByRole('heading', { name: 'Салоны: вклад в сумму заказов' }),
   ).toHaveCount(0);
@@ -653,16 +648,6 @@ test('company analytics overview reconciles summaries and opens scoped details',
     .poll(() => api.analyticsDetailsQueries.at(-1))
     .toContain('dateFrom=2026-10-10&dateTo=2026-10-10');
   await expect(page.getByRole('dialog')).toContainText('Записей: 2');
-  await page
-    .getByRole('button', { name: 'Закрыть подробности', exact: true })
-    .click();
-  await attention
-    .getByRole('button', { name: 'Просроченные рассрочки · 8', exact: true })
-    .click();
-  await expect
-    .poll(() => api.analyticsDetailsQueries.at(-1))
-    .toContain('view=overdue');
-  await expect(page.getByRole('dialog')).toContainText('По всем датам заказов');
   await page
     .getByRole('button', { name: 'Закрыть подробности', exact: true })
     .click();
@@ -1249,6 +1234,36 @@ test('company analytics payments separate overdue aging, due today and future sc
   await expect(
     page.locator('.analytics-payment-exposure .overdue'),
   ).toContainText('Заказов: 6');
+  const attention = page.getByRole('region', {
+    name: 'Требует внимания',
+    exact: true,
+  });
+  await expect(attention.getByRole('button')).toHaveText(
+    'Просроченные рассрочки · 6',
+  );
+  await attention.screenshot({
+    path: info.outputPath('analytics-payment-attention.png'),
+    animations: 'disabled',
+  });
+  await attention.getByRole('button').click();
+  const allOverdue = page.getByRole('dialog', {
+    name: 'Просроченные рассрочки',
+    exact: true,
+  });
+  await expect(allOverdue.locator('.analytics-detail-total')).toContainText(
+    'Записей: 8',
+  );
+  await expect(allOverdue.locator('.analytics-detail-total')).toContainText(
+    /840\s000,00\s₽/,
+  );
+  const overdueParams = new URLSearchParams(
+    api.analyticsPaymentDetailsQueries.at(-1)!,
+  );
+  expect(overdueParams.get('view')).toBe('overdue');
+  expect(overdueParams.has('bucket')).toBe(false);
+  await allOverdue
+    .getByRole('button', { name: 'Закрыть список платежей' })
+    .click();
   await page.locator('.analytics-aging-buckets button').first().click();
   const overdue = page.getByRole('dialog', {
     name: 'Просроченные рассрочки',
@@ -1373,6 +1388,9 @@ test('company analytics payments show empty schedules and preserve dimension fil
   await page.goto(
     `/analytics?${period.replace('comparison=previous', 'comparison=none')}&view=payments&showroomIds=${fixtureShowroom.id}&creatorIds=2`,
   );
+  await expect(
+    page.getByRole('region', { name: 'Требует внимания' }).getByRole('button'),
+  ).toHaveText('Просроченные рассрочки · 0');
   await expect(page.locator('.analytics-cash-chart')).toHaveCount(0);
   await expect(page.locator('.analytics-payment-upcoming')).toContainText(
     'Нет оставшихся платежей по графику на 30 дней',

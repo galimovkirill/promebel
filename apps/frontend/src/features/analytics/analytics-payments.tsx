@@ -575,6 +575,13 @@ export function AnalyticsPayments({
   ];
   return (
     <div className="analytics-payments">
+      <section className="analytics-action-strip" aria-label="Требует внимания">
+        <Typography.Text strong>Требует внимания</Typography.Text>
+        <Button onClick={() => setSelection({ view: 'overdue' })}>
+          Просроченные рассрочки ·{' '}
+          {analyticsCount(data.exposure.overdueOrderCount)}
+        </Button>
+      </section>
       <section
         className="analytics-payment-current"
         aria-label="Текущие остатки и рассрочки"

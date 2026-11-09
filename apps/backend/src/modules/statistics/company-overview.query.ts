@@ -14,14 +14,6 @@ export function companyFacts(scope: CompanyStatisticsScopeDto) {
       FROM orders o ${companyOrderWhere(scope)}
     ), scoped_contracts AS (
       SELECT c.* FROM contracts c JOIN scoped_orders o ON o.id = c.order_id
-    ), schedule_paid AS (
-      SELECT a.schedule_item_id, sum(a.amount) AS paid
-      FROM installment_payment_allocations a JOIN contract_payments p ON p.id = a.payment_id
-      JOIN scoped_contracts c ON c.id = p.contract_id GROUP BY a.schedule_item_id
-    ), schedule_balances AS (
-      SELECT s.id, s.contract_id, c.order_id, s.due_date, s.amount AS scheduled_amount, COALESCE(p.paid, 0) AS paid_amount, GREATEST(s.amount - COALESCE(p.paid, 0), 0) AS balance
-      FROM installment_schedule_items s JOIN scoped_contracts c ON c.id = s.contract_id
-      LEFT JOIN schedule_paid p ON p.schedule_item_id = s.id
     )
   `;
 }
@@ -51,10 +43,7 @@ function daily(period: Prisma.Sql) {
     FROM (SELECT order_date::text AS date, count(*)::int AS count, sum(amount)::text AS amount FROM order_values WHERE ${period} GROUP BY order_date) d), '[]'::jsonb)`;
 }
 
-export function companyOverviewQuery(
-  scope: CompanyStatisticsScopeDto,
-  today: string,
-) {
+export function companyOverviewQuery(scope: CompanyStatisticsScopeDto) {
   const current = orderPeriod(scope.period.dateFrom, scope.period.dateTo);
   const previous = orderPeriod(
     scope.comparisonPeriod?.dateFrom,
@@ -76,8 +65,7 @@ export function companyOverviewQuery(
       ${summary(current, paymentPeriod(scope.period.dateFrom, scope.period.dateTo))} AS summary,
       ${scope.comparisonPeriod ? summary(previous, paymentPeriod(scope.comparisonPeriod.dateFrom, scope.comparisonPeriod.dateTo)) : Prisma.sql`NULL::jsonb`} AS "comparisonSummary",
       ${daily(current)} AS daily, ${daily(previous)} AS "comparisonDaily",
-      (SELECT jsonb_build_object('furniture', COALESCE(sum(furniture), 0)::text, 'cabinetFurniture', COALESCE(sum(cabinet_furniture), 0)::text, 'bed', COALESCE(sum(bed), 0)::text, 'mattress', COALESCE(sum(mattress), 0)::text, 'services', COALESCE(sum(services), 0)::text) FROM order_values WHERE ${current}) AS mix,
-      (SELECT count(DISTINCT order_id)::int FROM schedule_balances WHERE due_date < ${today}::date AND balance > 0) AS "overdueOrderCount"
+      (SELECT jsonb_build_object('furniture', COALESCE(sum(furniture), 0)::text, 'cabinetFurniture', COALESCE(sum(cabinet_furniture), 0)::text, 'bed', COALESCE(sum(bed), 0)::text, 'mattress', COALESCE(sum(mattress), 0)::text, 'services', COALESCE(sum(services), 0)::text) FROM order_values WHERE ${current}) AS mix
     FROM foundation
   `;
 }
@@ -85,15 +73,12 @@ export function companyOverviewQuery(
 export function companyDetailsQuery(
   scope: CompanyStatisticsScopeDto,
   input: CompanyDetailsQueryDto,
-  today: string,
 ) {
   const view = input.view ?? 'orders';
   let facts: Prisma.Sql;
   if (view === 'payments') {
     facts = Prisma.sql`SELECT p.id::text, c.order_id, c.number, (p.received_at AT TIME ZONE 'Europe/Moscow')::date AS date, p.amount AS amount
       FROM contract_payments p JOIN scoped_contracts c ON c.id = p.contract_id WHERE ${paymentPeriod(scope.period.dateFrom, scope.period.dateTo)}`;
-  } else if (view === 'overdue') {
-    facts = Prisma.sql`SELECT s.id::text, c.order_id, c.number, s.due_date AS date, s.balance AS amount FROM schedule_balances s JOIN scoped_contracts c ON c.id = s.contract_id WHERE s.balance > 0 AND s.due_date < ${today}::date`;
   } else {
     const extra =
       view === 'withoutShowroom'

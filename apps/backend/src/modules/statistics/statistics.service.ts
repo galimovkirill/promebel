@@ -292,9 +292,8 @@ export class StatisticsService {
   async companyOverview(input: CompanyStatisticsQueryDto) {
     const now = new Date();
     const scope = await this.resolveCompanyScope(input, now);
-    const today = companyStatisticsScope({}, now).period.dateTo;
     const [row] = await this.prisma.$queryRaw<OverviewRow[]>(
-      companyOverviewQuery(scope, today),
+      companyOverviewQuery(scope),
     );
     this.validateCompanySelections(scope, row);
     return presentCompanyOverview(row, scope);
@@ -329,7 +328,7 @@ export class StatisticsService {
         total: number;
         totalAmount: string;
       }[]
-    >(companyDetailsQuery(scope, input, asOfDate));
+    >(companyDetailsQuery(scope, input));
     if (!row.selectionValid)
       throw new BadRequestException(
         'Выбранный салон или создатель недоступен. Сбросьте фильтры.',
@@ -339,11 +338,12 @@ export class StatisticsService {
       scope,
       asOfDate,
       view,
-      basis: ['overdue', 'withoutSchedule'].includes(view)
-        ? 'current'
-        : view === 'payments'
-          ? 'paymentDate'
-          : 'orderDate',
+      basis:
+        view === 'withoutSchedule'
+          ? 'current'
+          : view === 'payments'
+            ? 'paymentDate'
+            : 'orderDate',
       page: input.page ?? 1,
       pageSize: input.pageSize ?? 25,
       totalAmount: analyticsMoney(row.totalAmount),

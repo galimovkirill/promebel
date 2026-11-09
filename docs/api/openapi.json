@@ -2091,7 +2091,6 @@
               "enum": [
                 "orders",
                 "payments",
-                "overdue",
                 "withoutShowroom",
                 "withoutCustomer",
                 "withoutSchedule"
@@ -3594,7 +3593,6 @@
               "enum": [
                 "orders",
                 "payments",
-                "overdue",
                 "withoutShowroom",
                 "withoutCustomer",
                 "withoutSchedule"
@@ -6996,9 +6994,6 @@
           },
           "mix": {
             "$ref": "#/components/schemas/CompanyMixDto"
-          },
-          "overdueOrderCount": {
-            "type": "number"
           }
         },
         "required": [
@@ -7008,8 +7003,7 @@
           "comparisonSummary",
           "daily",
           "comparisonDaily",
-          "mix",
-          "overdueOrderCount"
+          "mix"
         ]
       },
       "CompanyDetailRowDto": {
@@ -7060,7 +7054,6 @@
             "enum": [
               "orders",
               "payments",
-              "overdue",
               "withoutShowroom",
               "withoutCustomer",
               "withoutSchedule"
