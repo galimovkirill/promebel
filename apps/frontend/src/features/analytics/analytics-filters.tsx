@@ -127,7 +127,7 @@ type FormValues = {
 
 type DatePreset = 'month' | 'previous' | 'quarter' | 'year' | 'all';
 
-function shortCreatorName(name: string) {
+export function shortCreatorName(name: string) {
   const [lastName, ...otherNames] = name.trim().split(/\s+/);
   const initials = otherNames
     .map((part) => `${part.slice(0, 1).toLocaleUpperCase('ru-RU')}.`)
@@ -151,11 +151,28 @@ export function AnalyticsFilterForm({
   const [preferredPreset, setPreferredPreset] = useState<DatePreset | null>(
     null,
   );
+  const watchedValues = Form.useWatch<FormValues>([], form);
   const watchedPeriod = Form.useWatch<FormValues['period']>('period', form);
   const draftPeriod =
     watchedPeriod === undefined
       ? [dayjs(initial.dateFrom), dayjs(initial.dateTo)]
       : watchedPeriod;
+  const selected = watchedValues ?? {
+    period: [dayjs(initial.dateFrom), dayjs(initial.dateTo)],
+    comparison: initial.comparison,
+    showroomIds: initial.showroomIds,
+    creatorIds: initial.creatorIds,
+  };
+  const sameIds = (left: string[], right: string[]) =>
+    JSON.stringify([...left].sort()) === JSON.stringify([...right].sort());
+  const dirty =
+    Boolean(allTime) !== Boolean(initial.allTime) ||
+    (!allTime &&
+      (selected.period?.[0]?.format('YYYY-MM-DD') !== initial.dateFrom ||
+        selected.period?.[1]?.format('YYYY-MM-DD') !== initial.dateTo ||
+        selected.comparison !== initial.comparison)) ||
+    !sameIds(selected.showroomIds ?? [], initial.showroomIds) ||
+    !sameIds(selected.creatorIds ?? [], initial.creatorIds);
   const presetRange = (kind: DatePreset): [Dayjs, Dayjs] => {
     const today = currentOrderDate();
     const start =
@@ -309,6 +326,9 @@ export function AnalyticsFilterForm({
           />
         </Form.Item>
       </div>
+      <div className="analytics-filter-status" role="status">
+        {dirty ? 'Есть неприменённые изменения' : 'Фильтры применены'}
+      </div>
       <div className="analytics-filter-footer">
         <Space
           className="analytics-presets"
@@ -354,7 +374,7 @@ export function AnalyticsFilterForm({
               onReset();
             }}
           >
-            Сбросить
+            Сбросить и применить
           </Button>
           <Button htmlType="submit" type="primary">
             Применить

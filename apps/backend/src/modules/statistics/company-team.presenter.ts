@@ -1,9 +1,7 @@
+import { analyticsDaily } from './company-team-daily.presenter';
 import type { CompanyTeamDto } from './company-team.dto';
 import type { CompanyStatisticsScopeDto } from './company-statistics.dto';
-import {
-  analyticsDaily,
-  analyticsOrderMetrics,
-} from './company-overview.presenter';
+import { analyticsOrderMetrics } from './company-overview.presenter';
 
 export type TeamRow = Omit<CompanyTeamDto, 'scope'>;
 export function presentCompanyTeam(

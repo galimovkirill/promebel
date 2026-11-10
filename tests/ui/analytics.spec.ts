@@ -1,10 +1,34 @@
 import { readFile } from 'node:fs/promises';
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import { test, expect, fixtureShowroom } from './fixtures';
-import { analyticsFinanceResponse } from './analytics-payment-fixtures';
-import type { CompanyPayments } from '../../apps/frontend/src/api/types';
 
 const period = 'dateFrom=2026-10-01&dateTo=2026-10-31&comparison=previous';
+
+function showroomRows(page: Page, info: TestInfo) {
+  return page.locator(
+    info.project.name === 'mobile'
+      ? '.analytics-team-showrooms .ant-list-item'
+      : '.analytics-team-showrooms tbody tr.ant-table-row',
+  );
+}
+async function sortShowroomsByCount(page: Page, info: TestInfo) {
+  const showrooms = page.locator('.analytics-team-showrooms');
+  if (info.project.name === 'mobile') {
+    const sort = showrooms.getByRole('combobox', {
+      name: 'Сортировка салонов',
+    });
+    await sort.press('ArrowDown');
+    await expect(sort).toHaveAttribute('aria-expanded', 'true');
+    await page
+      .locator('.ant-select-dropdown:visible')
+      .getByText('Заказов: по возрастанию', { exact: true })
+      .click();
+  } else {
+    await showrooms
+      .getByRole('columnheader', { name: 'Заказов', exact: true })
+      .click();
+  }
+}
 
 test('company analytics foundation preserves filters without supplementary blocks', async ({
   page,
@@ -18,7 +42,7 @@ test('company analytics foundation preserves filters without supplementary block
     page.getByRole('button', { name: 'Открыть разделы управления' }),
   ).toHaveClass(/active/);
   await expect(
-    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+    page.getByRole('heading', { name: 'Состав суммы заказов', exact: true }),
   ).toBeVisible();
   await expect(page.locator('.analytics-scope .ant-tag')).toHaveCount(0);
   await expect(page.locator('.analytics-heading')).not.toContainText(
@@ -38,7 +62,10 @@ test('company analytics foundation preserves filters without supplementary block
   ).toBeVisible();
   await expect(
     page.getByRole('navigation', { name: 'Разделы аналитики' }),
-  ).toHaveText('ОбзорСотрудникиРассрочкиКлиенты и состав');
+  ).toHaveCount(0);
+  await expect(page.locator('.analytics-team-creators')).toBeVisible();
+  await expect(page.locator('.analytics-payment-current')).toBeVisible();
+  await expect(page.locator('.analytics-buyer-segments')).toBeVisible();
   await expect(page.getByText('Полнота данных', { exact: true })).toHaveCount(
     0,
   );
@@ -145,7 +172,7 @@ test('company analytics foundation preserves filters without supplementary block
   const appliedUrl = page.url();
   await page.reload();
   await expect(
-    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+    page.getByRole('heading', { name: 'Состав суммы заказов', exact: true }),
   ).toBeVisible();
   expect(page.url()).toBe(appliedUrl);
   if (info.project.name === 'mobile')
@@ -155,14 +182,16 @@ test('company analytics foundation preserves filters without supplementary block
       .locator('.ant-select-selection-item')
       .filter({ hasText: 'Иванова А. С.' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Сбросить', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Сбросить и применить', exact: true })
+    .click();
   await expect
     .poll(() => api.analyticsQueries.at(-1))
     .not.toContain('showroomIds=');
   await page.goBack();
   await expect(page).toHaveURL(appliedUrl);
   await expect(
-    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+    page.getByRole('heading', { name: 'Состав суммы заказов', exact: true }),
   ).toBeVisible();
 });
 
@@ -184,7 +213,7 @@ test('company analytics rejects invalid URLs and keeps changes unapplied until s
     .getByRole('button', { name: 'Сбросить фильтры', exact: true })
     .click();
   await expect(
-    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+    page.getByRole('heading', { name: 'Состав суммы заказов', exact: true }),
   ).toBeVisible();
   if (info.project.name === 'mobile')
     await page.getByRole('button', { name: /^Фильтры/ }).click();
@@ -201,7 +230,9 @@ test('company analytics rejects invalid URLs and keeps changes unapplied until s
     .locator('.ant-select-dropdown:has(#analytics-filters_comparison_list)')
     .getByText('Без сравнения', { exact: true })
     .click();
-  await page.getByRole('button', { name: 'Сбросить', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Сбросить и применить', exact: true })
+    .click();
   if (info.project.name === 'mobile')
     await page.getByRole('button', { name: /^Фильтры/ }).click();
   await expect(
@@ -249,9 +280,9 @@ test('company analytics shows loading, translated errors, retry and empty data',
     page.getByLabel('Загрузка данных аналитики', { exact: true }),
   ).toBeVisible();
   release();
-  await expect(page.getByRole('alert')).toContainText(
-    'Не удалось загрузить данные аналитики',
-  );
+  await expect(
+    page.getByRole('region', { name: 'Обзор', exact: true }).getByRole('alert'),
+  ).toContainText('Не удалось загрузить данные аналитики');
   await expect(page.getByText('Database unavailable.')).toHaveCount(0);
   await page.screenshot({
     path: info.outputPath('analytics-error.png'),
@@ -262,7 +293,9 @@ test('company analytics shows loading, translated errors, retry and empty data',
   api.analyticsOverview.summary.orderCount = 0;
   await page.getByRole('button', { name: 'Повторить', exact: true }).click();
   await expect(
-    page.getByText('Нет заказов за выбранный период', { exact: true }),
+    page.getByText('Нет суммы для разбивки по видам договоров', {
+      exact: true,
+    }),
   ).toBeVisible();
   await page.screenshot({
     path: info.outputPath('analytics-empty.png'),
@@ -283,11 +316,13 @@ test('company analytics shows loading, translated errors, retry and empty data',
     }
     Reflect.deleteProperty(document, 'visibilityState');
   });
-  await expect(page.getByRole('alert')).toContainText(
-    'Показаны ранее загруженные данные',
-  );
   await expect(
-    page.getByText('Нет заказов за выбранный период', { exact: true }),
+    page.getByRole('region', { name: 'Обзор', exact: true }).getByRole('alert'),
+  ).toContainText('Показаны ранее загруженные данные');
+  await expect(
+    page.getByText('Нет суммы для разбивки по видам договоров', {
+      exact: true,
+    }),
   ).toBeVisible();
 });
 
@@ -310,7 +345,7 @@ test('company analytics custom date calendar fits the viewport and applies the s
 }, info) => {
   await page.goto(`/analytics?${period}`);
   await expect(
-    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+    page.getByRole('heading', { name: 'Состав суммы заказов', exact: true }),
   ).toBeVisible();
   if (info.project.name === 'mobile')
     await page.getByRole('button', { name: /^Фильтры/ }).click();
@@ -361,7 +396,7 @@ test('company analytics date presets show the selected draft and restore it afte
   await page.clock.setFixedTime(new Date('2026-11-05T09:00:00Z'));
   await page.goto('/analytics');
   await expect(
-    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+    page.getByRole('heading', { name: 'Состав суммы заказов', exact: true }),
   ).toBeVisible();
   const openFilters = async () => {
     if (info.project.name === 'mobile')
@@ -394,11 +429,13 @@ test('company analytics date presets show the selected draft and restore it afte
     .toContain('dateFrom=2026-10-01&dateTo=2026-10-31');
   await page.reload();
   await expect(
-    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+    page.getByRole('heading', { name: 'Состав суммы заказов', exact: true }),
   ).toBeVisible();
   await openFilters();
   await expect(previous).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Сбросить', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Сбросить и применить', exact: true })
+    .click();
   await openFilters();
   await expect(month).toHaveAttribute('aria-pressed', 'true');
   await expect(selected).toHaveCount(1);
@@ -412,7 +449,7 @@ test('company analytics date presets show the selected draft and restore it afte
   }
 });
 
-test('company analytics all-time preset preserves drafts, tabs, details, exports and reset', async ({
+test('company analytics all-time preset preserves drafts, sections, details, exports and reset', async ({
   page,
   api,
 }, info) => {
@@ -420,7 +457,7 @@ test('company analytics all-time preset preserves drafts, tabs, details, exports
   api.analytics.scope.period = { dateFrom: '2024-01-01', dateTo: '2026-11-05' };
   await page.goto('/analytics');
   await expect(
-    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+    page.getByRole('heading', { name: 'Состав суммы заказов', exact: true }),
   ).toBeVisible();
   const openFilters = async () => {
     if (info.project.name === 'mobile')
@@ -451,15 +488,15 @@ test('company analytics all-time preset preserves drafts, tabs, details, exports
     .toBe('allTime=true&comparison=none');
   await expect(page.locator('.analytics-scope')).toHaveText('Без сравнения');
   await page
-    .locator('.analytics-trend')
+    .locator('.analytics-mix')
     .first()
     .screenshot({
-      path: info.outputPath('analytics-all-time-chart.png'),
+      path: info.outputPath('analytics-all-time-mix.png'),
       animations: 'disabled',
     });
   await page.reload();
   await expect(
-    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+    page.getByRole('heading', { name: 'Состав суммы заказов', exact: true }),
   ).toBeVisible();
   await openFilters();
   await expect(allTime).toHaveAttribute('aria-pressed', 'true');
@@ -484,26 +521,11 @@ test('company analytics all-time preset preserves drafts, tabs, details, exports
   await page
     .getByRole('button', { name: 'Закрыть подробности', exact: true })
     .click();
-  const firstBar = page.getByRole('button', { name: /^Заказы за/ }).first();
-  await firstBar.focus();
-  await expect(page.locator('.analytics-bar-focus:visible')).toContainText(
-    '01.01.2024',
-  );
-  await firstBar.press('Enter');
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await expect
-    .poll(() => api.analyticsDetailsQueries.at(-1))
-    .toContain('dateFrom=2024-01-01&dateTo=2024-01-31&comparison=none');
-  expect(api.analyticsDetailsQueries.at(-1)).not.toContain('allTime');
-  await page
-    .getByRole('button', { name: 'Закрыть подробности', exact: true })
-    .click();
-  for (const [name, queries] of [
-    ['Сотрудники', api.analyticsTeamQueries],
-    ['Рассрочки', api.analyticsPaymentsQueries],
-    ['Клиенты и состав', api.analyticsCompositionQueries],
-  ] as const) {
-    await page.getByRole('link', { name, exact: true }).click();
+  for (const queries of [
+    api.analyticsTeamQueries,
+    api.analyticsPaymentsQueries,
+    api.analyticsCompositionQueries,
+  ]) {
     await expect
       .poll(() => queries.at(-1))
       .toBe('allTime=true&comparison=none');
@@ -518,7 +540,9 @@ test('company analytics all-time preset preserves drafts, tabs, details, exports
     page.getByRole('combobox', { name: 'Сравнение', exact: true }),
   ).toBeEnabled();
   await allTime.click();
-  await page.getByRole('button', { name: 'Сбросить', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Сбросить и применить', exact: true })
+    .click();
   await expect(page).not.toHaveURL(/allTime/);
   await openFilters();
   await expect(
@@ -538,7 +562,7 @@ test('company analytics creator filter uses initials while searching full names'
   ];
   await page.goto(`/analytics?${period}`);
   await expect(
-    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+    page.getByRole('heading', { name: 'Состав суммы заказов', exact: true }),
   ).toBeVisible();
   if (info.project.name === 'mobile')
     await page.getByRole('button', { name: /^Фильтры/ }).click();
@@ -595,7 +619,7 @@ test('company analytics overview reconciles summaries and opens scoped details',
     /14\s020\s000,00\s₽/,
   );
   await expect(
-    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+    page.getByRole('heading', { name: 'Состав суммы заказов', exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Состав суммы заказов' }),
@@ -636,23 +660,6 @@ test('company analytics overview reconciles summaries and opens scoped details',
   await page
     .getByRole('button', { name: 'Закрыть подробности', exact: true })
     .click();
-  const point = page.getByRole('button', { name: /Заказы за 10.10.2026:/ });
-  await point.focus();
-  await expect(page.locator('.analytics-bar-focus:visible')).toContainText(
-    '10.10.2026',
-  );
-  await page.locator('.analytics-trend .analytics-trend-chart').screenshot({
-    path: info.outputPath('analytics-focused-chart.png'),
-    animations: 'disabled',
-  });
-  await point.press('Enter');
-  await expect
-    .poll(() => api.analyticsDetailsQueries.at(-1))
-    .toContain('dateFrom=2026-10-10&dateTo=2026-10-10');
-  await expect(page.getByRole('dialog')).toContainText('Записей: 2');
-  await page
-    .getByRole('button', { name: 'Закрыть подробности', exact: true })
-    .click();
   await expect
     .poll(() =>
       page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -665,26 +672,13 @@ test('company analytics overview reconciles summaries and opens scoped details',
   });
 });
 
-test('company analytics overview supports chart tables and contract-kind details', async ({
+test('company analytics overview supports contract-kind details', async ({
   page,
   api,
 }, info) => {
   await page.goto(`/analytics?${period}`);
   await expect(
-    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
-  ).toBeVisible();
-  await page
-    .getByRole('button', { name: 'Показать таблицу', exact: true })
-    .click();
-  await expect(page.locator('.analytics-trend .ant-table')).toContainText(
-    'Сумма сравнения',
-  );
-  await page
-    .getByRole('button', { name: 'Скрыть таблицу', exact: true })
-    .click();
-  await page.getByText('Количество', { exact: true }).click();
-  await expect(
-    page.getByRole('group', { name: 'График оформленных заказов' }),
+    page.getByRole('heading', { name: 'Состав суммы заказов', exact: true }),
   ).toBeVisible();
   await page
     .locator('.analytics-mix-legend')
@@ -835,14 +829,14 @@ test('company analytics showrooms load independently in overview and retry faile
   });
   await page.goto(`/analytics?${period}`);
   await expect(
-    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+    page.getByRole('heading', { name: 'Состав суммы заказов', exact: true }),
   ).toBeVisible();
   await expect(
     page.getByLabel('Загрузка показателей салонов', { exact: true }),
   ).toBeVisible();
   release();
   const section = page.getByRole('region', {
-    name: 'Показатели салонов',
+    name: 'Салоны и сотрудники',
     exact: true,
   });
   await expect(section.getByRole('alert')).toContainText(
@@ -854,13 +848,11 @@ test('company analytics showrooms load independently in overview and retry faile
     animations: 'disabled',
   });
   api.recover('GET', '/api/v1/statistics/company/team');
-  await section
-    .getByRole('button', { name: 'Повторить загрузку салонов', exact: true })
-    .click();
+  await section.getByRole('button', { name: 'Повторить', exact: true }).click();
   await expect(
     section.getByRole('heading', { name: 'Показатели салонов', exact: true }),
   ).toBeVisible();
-  await expect(section.locator('tbody tr.ant-table-row')).toHaveCount(3);
+  await expect(showroomRows(page, info)).toHaveCount(3);
   await section.screenshot({
     path: info.outputPath('analytics-showrooms-loaded.png'),
     animations: 'disabled',
@@ -894,13 +886,13 @@ test('company analytics team reconciles showroom metrics and drills into creator
     }),
   ).toHaveCount(0);
   const showrooms = page.locator('.analytics-team-showrooms');
-  await expect(showrooms.locator('tbody tr.ant-table-row')).toHaveCount(4);
+  await expect(showroomRows(page, info)).toHaveCount(4);
   await expect(showrooms).toContainText('Салон без заказов');
   await expect(showrooms).toContainText('Архив');
   await expect(showrooms).toContainText('Без салона');
-  await expect(
-    showrooms.locator('tbody tr.ant-table-row').first(),
-  ).toContainText(/9\s690\s000,00\s₽/);
+  await expect(showroomRows(page, info).first()).toContainText(
+    /9\s690\s000,00\s₽/,
+  );
   await expect
     .poll(() =>
       page.evaluate(
@@ -913,11 +905,11 @@ test('company analytics team reconciles showroom metrics and drills into creator
     fullPage: true,
     animations: 'disabled',
   });
-  await page.getByRole('link', { name: 'Сотрудники', exact: true }).click();
-  await expect(page).toHaveURL(/view=team/);
+  await page.locator('.analytics-team').scrollIntoViewIfNeeded();
+  await expect(page).not.toHaveURL(/view=/);
   await expect(
     page.getByRole('heading', { name: 'Показатели салонов', exact: true }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   const creators = page.locator('.analytics-team-creators').first();
   await expect(creators).toContainText('Администратор Алексей');
   await creators
@@ -927,7 +919,7 @@ test('company analytics team reconciles showroom metrics and drills into creator
   await creators
     .getByRole('button', { name: 'Предыдущая страница', exact: true })
     .click();
-  await page.getByRole('link', { name: 'Обзор', exact: true }).click();
+  await page.locator('.analytics-kpis').scrollIntoViewIfNeeded();
   await showrooms
     .getByRole('button', { name: fixtureShowroom.name, exact: true })
     .click();
@@ -977,10 +969,10 @@ test('company analytics team reconciles showroom metrics and drills into creator
   await expect(orders).toContainText(/Итого: 9\s690\s000,00\s₽/);
   await orders.getByRole('button', { name: 'Закрыть подробности' }).click();
   await drawer.getByRole('button', { name: 'Закрыть анализ салона' }).click();
-  await page.getByRole('link', { name: 'Сотрудники', exact: true }).click();
-  await page.getByRole('link', { name: 'Обзор', exact: true }).click();
+  await page.locator('.analytics-team').scrollIntoViewIfNeeded();
+  await page.locator('.analytics-kpis').scrollIntoViewIfNeeded();
   await expect(page).not.toHaveURL(/view=team/);
-  await page.goBack();
+  await page.reload();
   await expect(
     page.getByRole('heading', { name: 'Вклад сотрудников в общие результаты' }),
   ).toBeVisible();
@@ -996,21 +988,16 @@ test('company analytics team preserves multiple showroom and creator filters wit
   await expect(page.locator('.analytics-team-showrooms')).toContainText(
     /7\s290\s000,00\s₽/,
   );
-  await expect(
-    page.locator('.analytics-team-showrooms tbody tr.ant-table-row'),
-  ).toHaveCount(2);
+  await expect(showroomRows(page, info)).toHaveCount(2);
   const creators = page.locator('.analytics-team-creators');
   await expect(page.locator('.analytics-team-showrooms')).not.toContainText(
     'Изменение суммы',
   );
-  const table = page.locator('.analytics-team-showrooms');
-  await table
-    .getByRole('columnheader', { name: 'Заказов', exact: true })
-    .click();
-  await expect(table.locator('tbody tr.ant-table-row').first()).toContainText(
+  await sortShowroomsByCount(page, info);
+  await expect(showroomRows(page, info).first()).toContainText(
     fixtureShowroom.name,
   );
-  await page.getByRole('link', { name: 'Сотрудники', exact: true }).click();
+  await page.locator('.analytics-team').scrollIntoViewIfNeeded();
   await expect(creators).toContainText('Иванова Анна Сергеевна');
   await expect(creators).not.toContainText('Администратор Алексей');
   await creators
@@ -1034,7 +1021,7 @@ test('company analytics team preserves multiple showroom and creator filters wit
     animations: 'disabled',
   });
   await detail.getByRole('button', { name: 'Закрыть подробности' }).click();
-  await page.getByRole('link', { name: 'Обзор', exact: true }).click();
+  await page.locator('.analytics-kpis').scrollIntoViewIfNeeded();
   await expect(page).toHaveURL(/creatorIds=2/);
   await expect(page).toHaveURL(new RegExp(`showroomIds=${fixtureShowroom.id}`));
   expect(api.analyticsTeamQueries[0]).toContain('comparison=none');
@@ -1049,15 +1036,17 @@ test('company analytics team recovers from errors and retains zero activity rows
     message: 'Database unavailable.',
   });
   await page.goto(`/analytics?${period}&view=team`);
-  await expect(page.getByRole('alert')).toContainText(
-    'Не удалось загрузить данные аналитики',
-  );
+  await expect(
+    page
+      .getByRole('region', { name: 'Салоны и сотрудники', exact: true })
+      .getByRole('alert'),
+  ).toContainText('Не удалось загрузить показатели салонов и сотрудников');
   api.recover('GET', '/api/v1/statistics/company/team');
   await page.getByRole('button', { name: 'Повторить', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'Вклад сотрудников в общие результаты' }),
   ).toBeVisible();
-  await page.getByRole('link', { name: 'Обзор', exact: true }).click();
+  await page.locator('.analytics-kpis').scrollIntoViewIfNeeded();
   await expect(
     page.getByRole('heading', { name: 'Показатели салонов', exact: true }),
   ).toBeVisible();
@@ -1085,19 +1074,19 @@ test('company analytics team recovers from errors and retains zero activity rows
   await page.goto(
     '/analytics?dateFrom=2027-01-01&dateTo=2027-01-31&comparison=none',
   );
-  await expect(
-    page.locator('.analytics-team-showrooms tbody tr.ant-table-row'),
-  ).toHaveCount(2);
+  await expect(showroomRows(page, info)).toHaveCount(2);
   await expect(page.locator('.analytics-team-showrooms')).toContainText('0,00');
   await page.screenshot({
     path: info.outputPath('analytics-showrooms-empty.png'),
     fullPage: true,
     animations: 'disabled',
   });
-  await page.getByRole('link', { name: 'Сотрудники', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText(
-    'Нет заказов за выбранный период',
-  );
+  await page.locator('.analytics-team').scrollIntoViewIfNeeded();
+  await expect(
+    page
+      .getByRole('region', { name: 'Салоны и сотрудники', exact: true })
+      .getByRole('alert'),
+  ).toContainText('Нет заказов за выбранный период');
   await expect(page.locator('.analytics-team-creators')).toContainText(
     'Администратор Алексей',
   );
@@ -1108,157 +1097,7 @@ test('company analytics team recovers from errors and retains zero activity rows
   });
 });
 
-test('company analytics payments reconcile cash charts and the paginated payment ledger', async ({
-  page,
-  api,
-}, info) => {
-  await page.goto(`/analytics?${period}`);
-  await page.getByRole('link', { name: 'Рассрочки', exact: true }).click();
-  await expect(page).toHaveURL(/view=payments/);
-  await expect(page.locator('.analytics-cash-kpis')).toHaveCount(0);
-  await expect(
-    page.getByRole('heading', { name: 'Динамика платежей', exact: true }),
-  ).toHaveCount(0);
-  await expect(page.getByLabel('Показатель динамики платежей')).toHaveCount(0);
-  await expect(
-    page.getByRole('heading', { name: 'Сроки просрочки', exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole('heading', { name: 'Платежи за период', exact: true }),
-  ).toHaveCount(0);
-  await expect(page.locator('.analytics-payment-month')).toHaveCount(0);
-  await page.screenshot({
-    path: info.outputPath('analytics-payments.png'),
-    fullPage: true,
-    animations: 'disabled',
-  });
-  await page.goto(
-    '/analytics?dateFrom=2026-01-01&dateTo=2026-12-31&comparison=none',
-  );
-  await page
-    .getByRole('button', { name: /^Платежи за 01.10.2026 — 31.10.2026:/ })
-    .click();
-  const ledger = page.getByRole('dialog', {
-    name: 'Платежи за период',
-    exact: true,
-  });
-  await expect(ledger.locator('.analytics-detail-total')).toContainText(
-    'Записей: 58',
-  );
-  await expect(ledger.locator('.analytics-detail-total')).toContainText(
-    /14\s020\s000,00\s₽/,
-  );
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-    )
-    .toBe(true);
-  await page.screenshot({
-    path: info.outputPath('analytics-overview-ledger.png'),
-    fullPage: true,
-    animations: 'disabled',
-  });
-  await ledger
-    .getByRole('button', { name: 'Следующая страница', exact: true })
-    .click();
-  await expect
-    .poll(() => api.analyticsPaymentDetailsQueries.at(-1))
-    .toContain('page=2');
-  expect(api.analyticsPaymentDetailsQueries.at(-1)).not.toContain('direction=');
-  await ledger
-    .getByRole('button', { name: /История платежей по договору/ })
-    .first()
-    .click();
-  const history = page.getByRole('dialog', { name: /История платежей ·/ });
-  await expect(history).toContainText(
-    'Полная история договора, вне периода аналитики.',
-  );
-  await expect(history).toContainText(/09.2026/);
-  await history.screenshot({
-    path: info.outputPath('analytics-contract-history.png'),
-    animations: 'disabled',
-  });
-  await history
-    .getByRole('button', { name: 'Закрыть историю платежей' })
-    .click();
-  await ledger.getByRole('button', { name: 'Закрыть список платежей' }).click();
-  await page.goto(`/analytics?${period}`);
-  const chart = page.locator('.analytics-cash-chart');
-  await chart.getByRole('button', { name: /Платежи за 29.10.2026:/ }).click();
-  const receipts = page.getByRole('dialog', {
-    name: 'Платежи за период',
-    exact: true,
-  });
-  await expect(receipts.locator('.analytics-detail-total')).toContainText(
-    /240\s000,00\s₽/,
-  );
-  expect(api.analyticsPaymentDetailsQueries.at(-1)).not.toContain('direction=');
-  await receipts
-    .getByRole('button', { name: 'Закрыть список платежей' })
-    .click();
-  const bar = chart.getByRole('button', { name: /Платежи за 01.10.2026:/ });
-  await bar.focus();
-  await expect(page.locator('#analytics-cash-tooltip')).toContainText(
-    'Поступления',
-  );
-  await bar.press('Enter');
-  const details = page.getByRole('dialog', {
-    name: 'Платежи за период',
-    exact: true,
-  });
-  await expect(details.locator('.analytics-detail-total')).toContainText(
-    'Записей: 2',
-  );
-  expect(api.analyticsPaymentDetailsQueries.at(-1)).toContain(
-    'dateFrom=2026-10-01',
-  );
-  expect(api.analyticsPaymentDetailsQueries.at(-1)).toContain(
-    'dateTo=2026-10-01',
-  );
-  await details
-    .getByRole('button', { name: 'Закрыть список платежей' })
-    .click();
-  await chart
-    .getByRole('button', { name: 'Показать таблицу платежей' })
-    .click();
-  await expect(
-    chart.getByRole('columnheader', { name: 'Операций всего', exact: true }),
-  ).toBeVisible();
-  await page.getByRole('link', { name: 'Сотрудники', exact: true }).click();
-  await expect(page).toHaveURL(/dateFrom=2026-10-01/);
-  await page.goBack();
-  await expect(page).not.toHaveURL(/view=payments/);
-  await page.goto(
-    '/analytics?dateFrom=2026-10-28&dateTo=2026-10-31&comparison=previous',
-  );
-  const receiptChart = page.locator('.analytics-cash-chart');
-  await expect(
-    receiptChart.getByRole('button', {
-      name: 'Показать таблицу платежей',
-      exact: true,
-    }),
-  ).toBeVisible();
-  await receiptChart.screenshot({
-    path: info.outputPath('analytics-receipt-cash.png'),
-    animations: 'disabled',
-  });
-  const receiptBar = receiptChart.getByRole('button', {
-    name: /Платежи за 28.10.2026:/,
-  });
-  await expect(receiptBar).toBeVisible();
-  expect((await receiptBar.boundingBox())?.height).toBeGreaterThan(0);
-  await receiptBar.focus();
-  await receiptBar.press('Enter');
-  await expect(
-    page
-      .getByRole('dialog', { name: 'Платежи за период', exact: true })
-      .locator('.analytics-detail-total'),
-  ).toContainText(/240\s000,00\s₽/);
-});
-
-test('company analytics overview loads payment dynamics independently and recovers without false zeros', async ({
+test('company analytics combines all sections with shared filters and independent retries', async ({
   page,
   api,
 }, info) => {
@@ -1267,41 +1106,64 @@ test('company analytics overview loads payment dynamics independently and recove
     message: 'Database unavailable.',
   });
   await page.goto(
-    `/analytics?${period}&creatorIds=2&showroomIds=${fixtureShowroom.id}`,
+    `/analytics?${period}&creatorIds=2&showroomIds=${fixtureShowroom.id}&view=payments`,
   );
+  await expect(page).not.toHaveURL(/view=/);
   await expect(
-    page.getByRole('link', { name: 'Рассрочки', exact: true }),
-  ).toBeVisible();
-  await expect(page.locator('.analytics-trend')).toBeVisible();
-  await expect(page.locator('.analytics-mix')).toBeVisible();
-  const chart = page.locator('.analytics-cash-chart');
-  await expect(chart.getByRole('alert')).toContainText(
-    'Не удалось загрузить динамику платежей',
-  );
-  await expect(
-    chart.getByRole('button', {
-      name: 'Показать таблицу платежей',
-      exact: true,
-    }),
+    page.getByRole('navigation', { name: 'Разделы аналитики' }),
   ).toHaveCount(0);
-  await chart.screenshot({
-    path: info.outputPath('analytics-overview-payment-error.png'),
-    animations: 'disabled',
-  });
-  api.recover('GET', '/api/v1/statistics/company/payments');
-  await chart.getByRole('button', { name: 'Повторить', exact: true }).click();
+  await expect(page.locator('.analytics-kpis')).toBeVisible();
+  await expect(page.locator('.analytics-mix')).toBeVisible();
+  await expect(page.locator('.analytics-team-showrooms')).toBeVisible();
+  await expect(page.locator('.analytics-team-creators')).toBeVisible();
+  await expect(page.locator('.analytics-buyer-segments')).toBeVisible();
   await expect(
-    chart.getByRole('button', {
-      name: 'Показать таблицу платежей',
-      exact: true,
-    }),
+    page.getByRole('heading', { name: 'Динамика оформленных заказов' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { name: 'Динамика платежей', exact: true }),
+  ).toHaveCount(0);
+  const installments = page.getByRole('region', {
+    name: 'Рассрочки',
+    exact: true,
+  });
+  await expect(installments.getByRole('alert')).toContainText(
+    'Не удалось загрузить данные рассрочек',
+  );
+  for (const queries of [
+    api.analyticsQueries,
+    api.analyticsTeamQueries,
+    api.analyticsCompositionQueries,
+  ]) {
+    expect(queries).toHaveLength(1);
+    expect(queries[0]).toContain('creatorIds=2');
+    expect(queries[0]).toContain(`showroomIds=${fixtureShowroom.id}`);
+    expect(queries[0]).toContain(period);
+  }
+  api.recover('GET', '/api/v1/statistics/company/payments');
+  await installments
+    .getByRole('button', { name: 'Повторить', exact: true })
+    .click();
+  await expect(
+    installments.locator('.analytics-payment-current'),
   ).toBeVisible();
   expect(api.analyticsPaymentsQueries.at(-1)).toContain('creatorIds=2');
   expect(api.analyticsPaymentsQueries.at(-1)).toContain(
     `showroomIds=${fixtureShowroom.id}`,
   );
-  await chart.screenshot({
-    path: info.outputPath('analytics-overview-payment-chart.png'),
+  expect(api.analyticsQueries).toHaveLength(1);
+  expect(api.analyticsTeamQueries).toHaveLength(1);
+  expect(api.analyticsCompositionQueries).toHaveLength(1);
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    )
+    .toBe(true);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.screenshot({
+    path: info.outputPath('analytics-combined.png'),
+    fullPage: true,
     animations: 'disabled',
   });
 });
@@ -1408,9 +1270,11 @@ test('company analytics payments recover summary, detail and history errors with
     message: 'Database unavailable.',
   });
   await page.goto(`/analytics?${period}&view=payments`);
-  await expect(page.getByRole('alert')).toContainText(
-    'Не удалось загрузить данные аналитики',
-  );
+  await expect(
+    page
+      .getByRole('region', { name: 'Рассрочки', exact: true })
+      .getByRole('alert'),
+  ).toContainText('Не удалось загрузить данные рассрочек');
   await expect(page.locator('.analytics-cash-kpis')).toHaveCount(0);
   api.recover('GET', '/api/v1/statistics/company/payments');
   api.fail('GET', '/api/v1/statistics/company/payment-details', {
@@ -1488,12 +1352,11 @@ test('company analytics payments show empty schedules and preserve dimension fil
     `showroomIds=${fixtureShowroom.id}`,
   );
   expect(api.analyticsPaymentsQueries.at(-1)).toContain('creatorIds=2');
-  await page.getByRole('link', { name: 'Обзор', exact: true }).click();
+  await page.locator('.analytics-kpis').scrollIntoViewIfNeeded();
   await expect(page).toHaveURL(/creatorIds=2/);
   await expect(page).toHaveURL(new RegExp(`showroomIds=${fixtureShowroom.id}`));
-  await expect(page.locator('.analytics-cash-chart')).toContainText(
-    'Нет платежей за выбранный период',
-  );
+  await expect(page.locator('.analytics-mix')).toBeVisible();
+  await expect(page.locator('.analytics-cash-chart')).toHaveCount(0);
 });
 
 test('company analytics composition reconciles buyers and unknown mattress quantities', async ({
@@ -1501,16 +1364,16 @@ test('company analytics composition reconciles buyers and unknown mattress quant
   api,
 }, info) => {
   await page.goto(`/analytics?${period}`);
-  await page
-    .getByRole('link', { name: 'Клиенты и состав', exact: true })
-    .click();
-  await expect(page).toHaveURL(/view=composition/);
+  await page.locator('.analytics-composition').scrollIntoViewIfNeeded();
+  await expect(page).not.toHaveURL(/view=/);
   await expect(page.locator('.analytics-composition-kpis')).toHaveCount(0);
   await expect(page.locator('.analytics-buyer-types')).toContainText(
     '5 · 17,2%',
   );
   await expect(
-    page.getByRole('heading', { name: 'Состав суммы заказов', exact: true }),
+    page
+      .locator('.analytics-composition')
+      .getByRole('heading', { name: 'Состав суммы заказов', exact: true }),
   ).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Экспорт состава заказов CSV' }),
@@ -1535,9 +1398,15 @@ test('company analytics composition reconciles buyers and unknown mattress quant
   });
   const mattress = page.locator('.analytics-mattress-series');
   const unknown = mattress
-    .locator('tbody tr.ant-table-row')
+    .locator(
+      info.project.name === 'mobile'
+        ? '.ant-list-item'
+        : 'tbody tr.ant-table-row',
+    )
     .filter({ hasText: 'Серия не указана' });
   await expect(unknown).toContainText('Неизвестно');
+  if (info.project.name === 'mobile')
+    await unknown.getByText('Другие показатели', { exact: true }).click();
   await expect(unknown).toContainText('—');
   await mattress.getByRole('button', { name: 'Комфорт', exact: true }).click();
   const series = page.getByRole('dialog', {
@@ -1597,9 +1466,11 @@ test('company analytics composition retries failed summary reads and distinguish
     message: 'Database unavailable.',
   });
   await page.goto(`/analytics?${period}&view=composition`);
-  await expect(page.getByRole('alert')).toContainText(
-    'Не удалось загрузить данные аналитики',
-  );
+  await expect(
+    page
+      .getByRole('region', { name: 'Клиенты и состав', exact: true })
+      .getByRole('alert'),
+  ).toContainText('Не удалось загрузить данные клиентов и состава');
   await expect(page.locator('.analytics-composition-kpis')).toHaveCount(0);
   api.recover('GET', '/api/v1/statistics/company/composition');
   await page.getByRole('button', { name: 'Повторить', exact: true }).click();
@@ -1640,7 +1511,7 @@ async function readAnalyticsDownload(
   return content;
 }
 
-test('company analytics CSV downloads complete order and filtered payment datasets beyond the current page', async ({
+test('company analytics CSV downloads complete orders beyond the current page and current-month payments', async ({
   page,
   api,
 }, info) => {
@@ -1678,38 +1549,7 @@ test('company analytics CSV downloads complete order and filtered payment datase
     animations: 'disabled',
   });
   await orders.getByRole('button', { name: 'Закрыть подробности' }).click();
-  await page.goto(
-    '/analytics?dateFrom=2026-01-01&dateTo=2026-12-31&comparison=none',
-  );
-  await page
-    .getByRole('button', { name: /^Платежи за 01.10.2026 — 31.10.2026:/ })
-    .click();
-  const ledger = page.getByRole('dialog', {
-    name: 'Платежи за период',
-    exact: true,
-  });
-  await expect(ledger.locator('.analytics-detail-total')).toContainText(
-    'Записей: 58',
-  );
-  const payments = await readAnalyticsDownload(
-    page,
-    ledger.getByRole('button', { name: 'Экспорт списка платежей CSV' }),
-    info,
-    'payments.csv',
-  );
-  expect(payments.match(/^"finance-payment-/gm)).toHaveLength(58);
-  const financeParams = new URLSearchParams(
-    api.analyticsCsvQueries.at(-1)!.split('?')[1],
-  );
-  expect(financeParams.get('direction')).toBeNull();
-  expect(financeParams.get('view')).toBe('ledger');
-  expect(financeParams.get('page')).toBeNull();
-  await ledger.locator('.analytics-payment-record-heading').screenshot({
-    path: info.outputPath('analytics-csv-payment-control.png'),
-    animations: 'disabled',
-  });
-  await ledger.getByRole('button', { name: 'Закрыть список платежей' }).click();
-  await page.getByRole('link', { name: 'Рассрочки', exact: true }).click();
+  await page.locator('.analytics-payments').scrollIntoViewIfNeeded();
   await page
     .getByRole('button', { name: /Остаток к оплате на текущий месяц/ })
     .click();
@@ -1739,9 +1579,7 @@ test('company analytics CSV retains showroom sorting, creator search and mattres
     `/analytics?${period}&showroomIds=${fixtureShowroom.id}&showroomIds=10000000-0000-4000-8000-000000000002&creatorIds=2`,
   );
   const showrooms = page.locator('.analytics-team-showrooms');
-  await showrooms
-    .getByRole('columnheader', { name: 'Заказов', exact: true })
-    .click();
+  await sortShowroomsByCount(page, info);
   await readAnalyticsDownload(
     page,
     showrooms.getByRole('button', { name: 'Экспорт салонов CSV' }),
@@ -1755,7 +1593,7 @@ test('company analytics CSV retains showroom sorting, creator search and mattres
   expect(sorting.get('direction')).toBe('asc');
   expect(sorting.getAll('showroomIds')).toHaveLength(2);
   expect(sorting.get('creatorIds')).toBe('2');
-  await page.getByRole('link', { name: 'Сотрудники', exact: true }).click();
+  await page.locator('.analytics-team').scrollIntoViewIfNeeded();
   const creators = page.locator('.analytics-team-creators');
   await creators
     .getByRole('textbox', { name: 'Поиск создателя в таблице' })
@@ -1816,105 +1654,6 @@ test('company analytics CSV retains showroom sorting, creator search and mattres
   });
 });
 
-test('company analytics year comparisons retain leap-day and final-day activity in order and payment charts', async ({
-  page,
-  api,
-}, info) => {
-  const scope = {
-    period: { dateFrom: '2025-02-28', dateTo: '2025-03-01' },
-    comparison: 'year' as const,
-    comparisonPeriod: { dateFrom: '2024-02-28', dateTo: '2024-03-01' },
-    showroomIds: [],
-    creatorIds: [],
-  };
-  api.analyticsOverview.daily = [
-    { date: '2025-02-28', salesAmount: '20.00', orderCount: 1 },
-    { date: '2025-03-01', salesAmount: '30.00', orderCount: 1 },
-  ];
-  api.analyticsOverview.comparisonDaily = [
-    { date: '2024-02-28', salesAmount: '10.00', orderCount: 1 },
-    { date: '2024-02-29', salesAmount: '20.00', orderCount: 1 },
-    { date: '2024-03-01', salesAmount: '100.00', orderCount: 1 },
-  ];
-  api.analyticsOverview.summary = {
-    ...api.analyticsOverview.summary,
-    salesAmount: '50.00',
-    orderCount: 2,
-    averageOrderAmount: '25.00',
-  };
-  api.analyticsOverview.comparisonSummary = {
-    ...api.analyticsOverview.summary,
-    salesAmount: '130.00',
-    orderCount: 3,
-    averageOrderAmount: '43.33',
-  };
-  const payments = analyticsFinanceResponse(
-    { ...api.analytics, scope },
-    new URLSearchParams(),
-    false,
-    'all',
-  ) as CompanyPayments;
-  payments.daily = api.analyticsOverview.daily.map((r) => ({
-    date: r.date,
-    paymentCount: r.orderCount,
-    receiptsAmount: r.salesAmount,
-  }));
-  payments.comparisonDaily = api.analyticsOverview.comparisonDaily.map((r) => ({
-    date: r.date,
-    paymentCount: r.orderCount,
-    receiptsAmount: r.salesAmount,
-  }));
-  payments.summary = {
-    paymentCount: 2,
-    receiptsAmount: '50.00',
-  };
-  payments.comparisonSummary = {
-    paymentCount: 3,
-    receiptsAmount: '130.00',
-  };
-  await page.route('**/statistics/company/payments?**', (route) =>
-    route.fulfill({ json: payments }),
-  );
-  await page.goto(
-    '/analytics?dateFrom=2025-02-28&dateTo=2025-03-01&comparison=year',
-  );
-  for (const view of ['orders', 'payments']) {
-    const chart = page.locator(
-      view === 'orders' ? '.analytics-trend' : '.analytics-cash-chart',
-    );
-    await chart
-      .getByRole('button', {
-        name:
-          view === 'orders' ? 'Показать таблицу' : 'Показать таблицу платежей',
-        exact: true,
-      })
-      .click();
-    const rows = chart.locator('tbody .ant-table-row');
-    await expect(rows).toHaveCount(2);
-    await expect(rows.first()).toContainText(/30,00\s₽/);
-    await expect(rows.last()).toContainText(/100,00\s₽/);
-    if (view === 'orders') {
-      await expect(rows.first()).toContainText('28.02.2024 — 29.02.2024');
-      await expect(rows.last()).toContainText('01.03.2024');
-    }
-    await chart
-      .getByRole('button', {
-        name: new RegExp(
-          `${view === 'orders' ? 'Заказы' : 'Платежи'} за 01.03.2025:`,
-        ),
-      })
-      .focus();
-    await expect(chart.getByRole('tooltip')).toContainText(
-      'Сравнение: 01.03.2024',
-    );
-    await expect(chart.getByRole('tooltip')).toContainText(/100,00\s₽/);
-    await chart.screenshot({
-      path: info.outputPath(`analytics-year-comparison-${view}.png`),
-      animations: 'disabled',
-    });
-  }
-});
-
 test('company analytics CSV explains export limits, permission changes and retries without partial files', async ({
   page,
   api,
@@ -1961,4 +1700,179 @@ test('company analytics CSV explains export limits, permission changes and retri
   await expect(
     page.getByRole('button', { name: 'Экспорт серий матрасов CSV' }),
   ).toBeDisabled();
+});
+
+test('company analytics UX keeps applied filters visible and drafts explicit', async ({
+  page,
+  api,
+}, info) => {
+  await page.goto(
+    `/analytics?${period}&showroomIds=${fixtureShowroom.id}&creatorIds=2`,
+  );
+  const summary = page.getByRole('region', {
+    name: 'Применённые фильтры',
+    exact: true,
+  });
+  await expect(summary).toContainText('Период: 01.10.2026 — 31.10.2026');
+  await expect(summary).toContainText(fixtureShowroom.name);
+  await expect(summary).toContainText('Иванова А. С.');
+  await expect(page.locator('.analytics-team-showrooms')).toBeVisible();
+  await expect(page.locator('.analytics-payment-current')).toBeVisible();
+  await expect(page.locator('.analytics-buyer-segments')).toBeVisible();
+  const before = [
+    api.analyticsQueries.length,
+    api.analyticsTeamQueries.length,
+    api.analyticsPaymentsQueries.length,
+    api.analyticsCompositionQueries.length,
+  ];
+  if (info.project.name === 'mobile')
+    await page.getByRole('button', { name: /^Фильтры/ }).click();
+  const form = page.locator(
+    '#analytics-filters form, .analytics-filter-drawer form',
+  );
+  await expect(form.getByRole('status')).toHaveText('Фильтры применены');
+  await form.getByRole('button', { name: 'За все время', exact: true }).click();
+  await expect(form.getByRole('status')).toHaveText(
+    'Есть неприменённые изменения',
+  );
+  await expect(summary).toContainText('Период: 01.10.2026 — 31.10.2026');
+  expect([
+    api.analyticsQueries.length,
+    api.analyticsTeamQueries.length,
+    api.analyticsPaymentsQueries.length,
+    api.analyticsCompositionQueries.length,
+  ]).toEqual(before);
+  await form.screenshot({
+    path: info.outputPath('analytics-ux-draft.png'),
+    animations: 'disabled',
+  });
+  await form.getByRole('button', { name: 'Применить', exact: true }).click();
+  await expect(summary).toContainText('Период: За всё время');
+  await expect
+    .poll(() => api.analyticsQueries.at(-1))
+    .toContain('allTime=true');
+  if (info.project.name === 'mobile')
+    await page.getByRole('button', { name: /^Фильтры/ }).click();
+  await expect(form.getByRole('status')).toHaveText('Фильтры применены');
+  await form
+    .getByRole('button', { name: 'Сбросить и применить', exact: true })
+    .click();
+  await expect(summary).toContainText('Салоны: все');
+  await expect(summary).toContainText('Создатели: все');
+  await expect(page).not.toHaveURL(/allTime|showroomIds|creatorIds/);
+});
+
+test('company analytics UX sticky links reach sections and keep filters accessible', async ({
+  page,
+}, info) => {
+  await page.goto(`/analytics?${period}`);
+  const nav = page.getByRole('navigation', { name: 'Навигация по аналитике' });
+  await expect(
+    page.locator('#analytics-composition .analytics-mattress-series'),
+  ).toBeVisible();
+  for (const [name, id] of [
+    ['Рассрочки', 'payments'],
+    ['Клиенты', 'composition'],
+    ['Сотрудники', 'team'],
+    ['Салоны', 'showrooms'],
+    ['Показатели', 'overview'],
+  ]) {
+    await nav.getByRole('link', { name, exact: true }).click();
+    const target = page.locator(`#analytics-${id}`);
+    await expect(target).toBeFocused();
+    await expect
+      .poll(async () => {
+        const [bar, section] = await Promise.all([
+          nav.boundingBox(),
+          target.boundingBox(),
+        ]);
+        return Boolean(
+          bar &&
+          section &&
+          bar.y >= 0 &&
+          section.y >= bar.y + bar.height - 1 &&
+          section.y < 400,
+        );
+      })
+      .toBe(true);
+    await expect(page).toHaveURL(new RegExp(`#analytics-${id}$`));
+  }
+  await nav.getByRole('link', { name: 'Рассрочки', exact: true }).click();
+  await expect(page.locator('.analytics-payment-current')).toContainText(
+    'Период выше не ограничивает эти суммы',
+  );
+  await page.screenshot({
+    path: info.outputPath('analytics-ux-sticky.png'),
+    animations: 'disabled',
+  });
+  await nav
+    .getByRole('button', { name: 'Изменить фильтры', exact: true })
+    .click();
+  if (info.project.name === 'mobile')
+    await expect(
+      page.getByRole('dialog', { name: 'Фильтры аналитики' }),
+    ).toBeVisible();
+  else
+    await expect(
+      page
+        .getByRole('textbox', { name: 'Период аналитики', exact: true })
+        .first(),
+    ).toBeFocused();
+});
+
+test('company analytics UX mobile records expose money and retain secondary metrics', async ({
+  page,
+}, info) => {
+  await page.goto(`/analytics?${period}`);
+  if (info.project.name === 'mobile') {
+    const showrooms = page.locator('.analytics-team-showrooms');
+    const record = showrooms
+      .locator('.ant-list-item')
+      .filter({ hasText: fixtureShowroom.name });
+    await expect(record.locator('strong').first()).toHaveText(
+      /9\s690\s000,00\s₽/,
+    );
+    await record.getByText('Другие показатели', { exact: true }).click();
+    await expect(record.getByText(/Средний чек:/)).toBeVisible();
+    await expect(record.getByText(/Доля суммы:/)).toBeVisible();
+    await record.evaluate((element) =>
+      element.scrollIntoView({ block: 'center' }),
+    );
+    await record.screenshot({
+      path: info.outputPath('analytics-ux-showrooms.png'),
+      animations: 'disabled',
+    });
+    const series = page
+      .locator('.analytics-mattress-series .ant-list-item')
+      .filter({ hasText: 'Серия не указана' });
+    await expect(series.locator('strong')).toHaveText(/160\s000,00\s₽/);
+    await expect(series).toContainText('Количество, шт.: Неизвестно');
+    await series.getByText('Другие показатели', { exact: true }).click();
+    await expect(
+      series.getByText('Средняя цена за шт.: —', { exact: true }),
+    ).toBeVisible();
+    await series.evaluate((element) =>
+      element.scrollIntoView({ block: 'center' }),
+    );
+    await series.screenshot({
+      path: info.outputPath('analytics-ux-mattress.png'),
+      animations: 'disabled',
+    });
+  } else {
+    await expect(
+      page
+        .locator('.analytics-team-showrooms')
+        .getByRole('columnheader', { name: 'Сумма заказов', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page
+        .locator('.analytics-mattress-series')
+        .getByRole('columnheader', { name: 'Сумма', exact: true }),
+    ).toBeVisible();
+  }
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    )
+    .toBe(true);
 });

@@ -268,23 +268,6 @@ export class MockCrm {
       averageOrderAmount: '264074.07',
       receiptsAmount: '12100000.00',
     },
-    daily: Array.from({ length: 31 }, (_, i) => {
-      const date = `2026-10-${String(i + 1).padStart(2, '0')}`;
-      const rows = analyticsOrderRows().filter((row) => row.date === date);
-      return {
-        date,
-        orderCount: rows.length,
-        salesAmount: rows
-          .reduce((sum, row) => sum + Number(row.amount), 0)
-          .toFixed(2),
-      };
-    }),
-    comparisonDaily: Array.from({ length: 31 }, (_, i) => ({
-      date: new Date(Date.UTC(2026, 7, 31 + i)).toISOString().slice(0, 10),
-      orderCount: i < 23 ? 2 : 1,
-      salesAmount:
-        i === 30 ? '375000.00' : i >= 10 && i < 23 ? '460000.00' : '465000.00',
-    })),
     mix: {
       furniture: '15200000.00',
       cabinetFurniture: '7340000.00',
@@ -1016,7 +999,6 @@ export const test = base.extend<{ api: MockCrm }>({
                 const overview = structuredClone(api.analyticsOverview);
                 if (comparison === 'none') {
                   overview.comparisonSummary = null;
-                  overview.comparisonDaily = [];
                 }
                 if (api.analyticsOverview.summary.orderCount === 0) {
                   overview.summary = {
@@ -1035,33 +1017,6 @@ export const test = base.extend<{ api: MockCrm }>({
                     services: '0.00',
                   };
                 }
-                const dailyFrom = (
-                  start: string,
-                  end: string,
-                  rows: CompanyOverview['daily'],
-                ) => {
-                  const length =
-                    (Date.parse(end) - Date.parse(start)) / 86400000 + 1;
-                  return Array.from({ length }, (_, i) => ({
-                    date: iso(Date.parse(start) + i * 86400000),
-                    orderCount:
-                      api.analyticsOverview.summary.orderCount === 0
-                        ? 0
-                        : (rows[i]?.orderCount ?? 0),
-                    salesAmount:
-                      api.analyticsOverview.summary.orderCount === 0
-                        ? '0.00'
-                        : (rows[i]?.salesAmount ?? '0.00'),
-                  }));
-                };
-                overview.daily = dailyFrom(dateFrom, dateTo, overview.daily);
-                overview.comparisonDaily = result.scope.comparisonPeriod
-                  ? dailyFrom(
-                      result.scope.comparisonPeriod.dateFrom,
-                      result.scope.comparisonPeriod.dateTo,
-                      overview.comparisonDaily,
-                    )
-                  : [];
                 return fulfillAnalytics({ json: { ...result, ...overview } });
               }
               if (analyticsPath.endsWith('/details')) {

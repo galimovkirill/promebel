@@ -23,11 +23,6 @@ export class CompanySummaryDto {
     string | null;
   @ApiProperty() receiptsAmount!: string;
 }
-export class CompanyDailyDto {
-  @ApiProperty({ format: 'date' }) date!: string;
-  @ApiProperty() orderCount!: number;
-  @ApiProperty() salesAmount!: string;
-}
 export class CompanyMixDto {
   @ApiProperty() furniture!: string;
   @ApiProperty() cabinetFurniture!: string;
@@ -39,8 +34,6 @@ export class CompanyOverviewDto extends CompanyAnalyticsContextDto {
   @ApiProperty({ type: CompanySummaryDto }) summary!: CompanySummaryDto;
   @ApiProperty({ type: CompanySummaryDto, nullable: true })
   comparisonSummary!: CompanySummaryDto | null;
-  @ApiProperty({ type: [CompanyDailyDto] }) daily!: CompanyDailyDto[];
-  @ApiProperty({ type: [CompanyDailyDto] }) comparisonDaily!: CompanyDailyDto[];
   @ApiProperty({ type: CompanyMixDto }) mix!: CompanyMixDto;
 }
 

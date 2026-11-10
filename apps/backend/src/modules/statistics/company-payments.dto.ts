@@ -16,13 +16,6 @@ export const PAYMENT_VIEWS = [
 ] as const;
 export type PaymentView = (typeof PAYMENT_VIEWS)[number];
 
-export class CompanyCashSummaryDto {
-  @ApiProperty() paymentCount!: number;
-  @ApiProperty() receiptsAmount!: string;
-}
-export class CompanyCashDayDto extends CompanyCashSummaryDto {
-  @ApiProperty({ format: 'date' }) date!: string;
-}
 export class CompanyPaymentExposureDto {
   @ApiProperty({ format: 'date' }) asOfDate!: string;
   @ApiProperty() balanceAmount!: string;
@@ -36,12 +29,6 @@ export class CompanyPaymentExposureDto {
   @ApiProperty() overpaidContractCount!: number;
 }
 export class CompanyPaymentsDto extends CompanyAnalyticsContextDto {
-  @ApiProperty({ type: CompanyCashSummaryDto }) summary!: CompanyCashSummaryDto;
-  @ApiProperty({ type: CompanyCashSummaryDto, nullable: true })
-  comparisonSummary!: CompanyCashSummaryDto | null;
-  @ApiProperty({ type: [CompanyCashDayDto] }) daily!: CompanyCashDayDto[];
-  @ApiProperty({ type: [CompanyCashDayDto] })
-  comparisonDaily!: CompanyCashDayDto[];
   @ApiProperty({ type: CompanyPaymentExposureDto })
   exposure!: CompanyPaymentExposureDto;
   @ApiProperty({ type: StatisticsPeriodDto })

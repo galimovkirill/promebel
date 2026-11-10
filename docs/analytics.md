@@ -9,8 +9,38 @@ restriction independently.
 
 ## Available interface
 
-The «Обзор» tab contains four KPI cards, order and payment dynamics,
-the furniture/mattress/services value mix and the «Показатели салонов» table.
+Analytics is one continuous page with shared period, comparison, showroom and
+creator filters. It displays the summary and value mix, showrooms and employees,
+installments, then customers and order composition. The former «Обзор»,
+«Сотрудники», «Рассрочки» and «Клиенты и состав» tabs and their navigation are
+removed. Old links with `view=overview|team|payments|composition` open the same
+combined page; the retired parameter is removed while filters are preserved.
+All four existing API resources load in parallel. Each section has independent
+loading, error and retry states; one failed resource does not hide successful
+sections. Filter changes apply to every section, drilldown and CSV export.
+
+Applied dates, showrooms and creators remain visible above the results on both
+viewports. A sticky section navigation links to the existing sections without
+hiding any content and keeps the applied period and «Изменить фильтры» action
+within reach. Anchors retain URL filters and support keyboard focus. The
+filter form distinguishes applied settings from «Есть неприменённые изменения»;
+presets and edits remain drafts until «Применить». «Сбросить и применить»
+explicitly resets and immediately applies the default filters.
+
+On phones, showroom and mattress-series records show names, exact amounts and
+counts/quantities without horizontal scrolling. «Другие показатели» expands
+secondary metrics; unknown quantities and averages remain unknown. Mobile
+showroom sorting retains the matching CSV order. Desktop tables remain sortable.
+Current installment balances show their calculation date and explicitly state
+that the selected date period does not limit them; showroom and creator filters
+still apply. This changes presentation only, with no API or persistence changes.
+
+The summary contains four KPI cards and the furniture/mattress/services value
+mix. Both order and payment dynamics charts and their table alternatives have
+been removed from this section. Overview and payments responses no longer
+calculate or return `daily`/`comparisonDaily`; payments also drops its unused
+`summary`/`comparisonSummary`. Deploy the frontend and narrowed API together.
+The order trend in showroom detail drawers remains supported by the team API.
 The «Оплаты под контролем» card and its overview-only detail modes
 `balance`/`upcoming` have been removed. The overview-only `overdue` detail
 mode has also been retired after moving «Требует внимания» to «Рассрочки». Those modes now return 400 on
@@ -30,9 +60,9 @@ remain separate. Each category opens its matching contract amounts and CSV
 export, with the same period/showroom/creator filters. The overview API retains
 `mix.furniture` as a compatible total and adds `mix.cabinetFurniture` and
 `mix.bed`; the displayed four parts reconcile to the full order amount.
-The «Клиенты и состав» tab retains its contract-kind breakdown.
-KPI cards, chart bars, showroom rows and mix legend entries open
-server-paginated detail drawers. The chart has an exact-value table alternative;
+The «Клиенты и состав» section retains its contract-kind breakdown.
+KPI cards, showroom rows and mix legend entries open
+server-paginated detail drawers;
 «Все салоны» opens all matching showroom aggregates within the overview.
 Supplementary coverage and methodology sections and their unused API metadata
 have been removed.
@@ -79,7 +109,7 @@ new database indexes or production-volume performance guarantees.
 
 ### Customers and composition
 
-«Клиенты и состав» is available at `/analytics?view=composition` with the shared
+«Клиенты и состав» is part of `/analytics` with the shared
 period, comparison and showroom/creator filters. The four summary tiles have
 been removed, along with «Состав суммы заказов», «Услуги в деталях», their CSV
 controls and the service-reconciliation warning. It contains a first/repeat split,
@@ -115,22 +145,14 @@ Payments represent incoming money only. The API no longer exposes refund/net
 metrics or payment-direction fields/filters; a retired `direction` query is
 rejected with 400. See the [removal and rollout plan](proposals/remove-payment-reversals.md).
 
-«Рассрочки» is available at `/analytics?view=payments`, with the same
-applied filters and tab/history preservation. The separate receipts card,
+«Рассрочки» is part of `/analytics`, with the same
+applied filters and browser-history preservation. The separate receipts card,
 «Сроки просрочки» breakdown and embedded «Платежи за период» ledger have been
-removed from this tab. The receipt chart in «Обзор» still opens its paginated
-ledger, including payment history and CSV export. Current-month and overdue
-buttons retain their separate detail lists.
+removed from this section. Current-month and overdue buttons retain their separate
+detail lists, payment history and CSV export.
 The overview retains its incoming-payment KPI for the payment-date period. Comparisons use the shared resolved
 period; zero baselines do not produce misleading percentages.
 
-In «Обзор», the payment chart loads independently with the shared applied
-filters and its own loading/retry state. It shows receipts with selected-period bars and a comparison
-line. Long periods group by day/week/month as in the overview. Exact tooltip
-and table values use kopecks; only chart coordinates convert to floating point.
-Counts are labelled «Операций всего». Opening a bar selects its date interval
-in the paginated ledger, whose total covers all matching incoming payments.
-There is no payment-direction selector.
 Desktop pages contain 25 records; phones show 10 compact records per page.
 
 The current section deliberately uses all order dates and today's Moscow date:
@@ -152,7 +174,7 @@ The current section deliberately uses all order dates and today's Moscow date:
   The card, detail drawer and CSV use the same resolved
   `currentMonthPeriod`. The API returns `currentMonthAmount`,
   `currentMonthOrderCount`. Unused `currentMonthDaily` aggregation is removed.
-  The daily chart and its date table are removed from the installments tab.
+  The daily chart and its date table are removed from the installments section.
   `view=currentMonth` returns the complete current-month list; the unused
   single-day `dueDate` filter is rejected with 400.
   Retired `dueToday`/`upcoming` modes now return 400, and their amount/count/daily
@@ -182,16 +204,14 @@ remain deferred pending their own definitions/data audit.
 
 ### Showrooms and employees
 
-«Сотрудники» is available at `/analytics?view=team`, alongside the
-shared filter parameters. Switching tabs, applying/resetting filters and browser
-back/forward preserve the active tab and applied filter scope. Draft filters
-still apply only through «Применить».
+Showroom and employee results appear together on `/analytics`, after the
+company summary. Applying/resetting filters and browser back/forward preserve
+the shared filter scope. Draft filters apply only through «Применить».
 
-Company summary KPI cards and the sortable «Показатели салонов» table appear
-in «Обзор». The showroom table loads independently with its own loading/retry
-state, uses the applied shared filters, and retains sorting, CSV export and
-showroom drilldowns. The «Сотрудники» tab contains the searchable creator table.
-Both use the existing team API and retain `view=team` for employee-tab URLs.
+The sortable «Показатели салонов» table and searchable creator table share one
+team API request and one loading/retry boundary. They retain sorting, CSV
+exports and scoped showroom/creator drilldowns. No duplicate showroom or
+employee table is rendered on the combined page.
 The comparative showroom ranking chart has been removed; showroom rows still
 open their scoped analysis. Creator lists paginate locally; on phones they use
 compact records. Wide showroom tables scroll inside their own container.
@@ -209,7 +229,7 @@ links for every order.
 Selecting a showroom opens its period summary, order dynamics, creator breakdown
 and paginated matching orders. Creator selections open orders scoped to that
 creator and, when inside a showroom, that showroom too. Closing the analysis or
-returning to «Обзор» retains the applied company filters. Attribution is
+returning to the page retains the applied company filters. Attribution is
 explicitly «По создателю заказа», includes administrators and uses today's role;
 it is not historical role, assigned responsibility or employee productivity.
 
@@ -219,7 +239,7 @@ comparison disabled. The boundary is global, so showroom/creator selections
 retain the same period. With no historical records, the period is today.
 Future-dated records are outside this period. The date control displays
 «За все время»; selecting another preset restores manual date selection.
-All analytics tabs, full-period details and CSV exports retain the mode;
+All analytics sections, full-period details and CSV exports retain the mode;
 chart drilldowns use their selected interval instead. Each request resolves
 the boundary with a separate read before its existing aggregate query, so
 concurrent edits between those reads can change the available history.
@@ -261,12 +281,10 @@ Unused comparison summaries, contract/service breakdowns and service reconciliat
 are no longer calculated or returned. Monetary amounts are decimal strings; unknown mattress
 quantities/averages are explicitly nullable.
 
-`GET /api/v1/statistics/company/payments` powers the finance tab. It accepts the
+`GET /api/v1/statistics/company/payments` powers the installments section. It accepts the
 shared period/comparison/showroom/creator filters and independently requires
-`admin`. Its response extends the shared context with cash `summary`, nullable
-`comparisonSummary`, zero-filled cash `daily`/`comparisonDaily`, current
-`exposure` (including current-month amount/count),
-`currentMonthPeriod`. The removed chart has no daily schedule aggregation. Money remains exact decimal strings.
+`admin`. Its response extends the shared context with current
+`exposure` (including current-month amount/count) and `currentMonthPeriod`. The removed chart has no daily schedule aggregation. Money remains exact decimal strings.
 
 `GET /api/v1/statistics/company/payment-details` accepts the same filters plus
 `view=ledger|balance|overdue|currentMonth`, `page` (1–1,000,000) and `pageSize`
@@ -279,7 +297,7 @@ payments, balance rows are positive-balance contracts and schedule rows are
 remaining schedule items. Current lists sort earliest date/ID first; the ledger
 sorts newest date/ID first. Each response's rows/count/sum share a SELECT snapshot.
 
-`GET /api/v1/statistics/company/team` powers the showroom/creator tab and its
+`GET /api/v1/statistics/company/team` powers the showroom/creator section and its
 showroom drilldowns. It accepts the same filters and independently requires
 `admin`. Its response contains the shared scope/options context,
 order-only `summary`, nullable `comparisonSummary`, zero-filled `daily` and
@@ -318,8 +336,7 @@ return 400. Anonymous/expired sessions return 401; designers return 403 before
 an aggregate query runs. All display errors are localized through the existing
 frontend API client.
 
-The overview adds `summary`, nullable `comparisonSummary`, zero-filled `daily`
-and `comparisonDaily`, and `mix`. Showroom rankings come from the
+The overview adds `summary`, nullable `comparisonSummary`, and `mix`. Showroom rankings come from the
 team endpoint; the unused overview `showrooms` response field was removed. All money values are
 decimal strings with two fractional digits; an average without orders is
 `null`, displayed as «—». Zero comparison values

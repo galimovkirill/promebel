@@ -147,7 +147,6 @@ export function analyticsFinanceResponse(
   const period = (rows: Row[], p: typeof foundation.scope.comparisonPeriod) =>
     p ? rows.filter((r) => r.date >= p.dateFrom && r.date <= p.dateTo) : [];
   const cash = period(allCash, foundation.scope.period);
-  const previous = period(allCash, foundation.scope.comparisonPeriod);
   const month = { dateFrom: `${AS_OF.slice(0, 7)}-01`, dateTo: '2026-11-30' };
   const overdue = schedule.filter((r) => r.date < AS_OF),
     currentMonth = schedule.filter(
@@ -185,33 +184,8 @@ export function analyticsFinanceResponse(
         .map(({ showroomId: _s, creatorId: _c, ...r }) => r),
     };
   }
-  const summary = (rows: Row[]) => ({
-    paymentCount: rows.length,
-    receiptsAmount: sum(rows),
-  });
-  const daily = (rows: Row[], p: typeof foundation.scope.comparisonPeriod) =>
-    p
-      ? Array.from(
-          {
-            length:
-              (Date.parse(p.dateTo) - Date.parse(p.dateFrom)) / 86400000 + 1,
-          },
-          (_, i) => {
-            const date = new Date(Date.parse(p.dateFrom) + i * 86400000)
-              .toISOString()
-              .slice(0, 10);
-            return { date, ...summary(rows.filter((r) => r.date === date)) };
-          },
-        )
-      : [];
   return {
     ...foundation,
-    summary: summary(cash),
-    comparisonSummary: foundation.scope.comparisonPeriod
-      ? summary(previous)
-      : null,
-    daily: daily(cash, foundation.scope.period),
-    comparisonDaily: daily(previous, foundation.scope.comparisonPeriod),
     exposure: {
       asOfDate: AS_OF,
       balanceAmount: sum(balances),

@@ -848,15 +848,138 @@ a {
   margin: 14px 0 22px;
   font-size: 12px;
 }
-.analytics-view-nav {
+
+.analytics-filter-status {
+  margin: 0 0 10px;
+  color: var(--color-primary);
+  font-size: 13px;
+}
+.analytics-filter-summary {
   display: flex;
   flex-wrap: wrap;
-  gap: 28px;
-  padding: 0 0 12px;
-  margin-bottom: 20px;
-  border-bottom: 1px solid #dce3da;
+  gap: 6px 22px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.analytics-filter-summary strong {
+  flex-basis: 100%;
+}
+.analytics-filter-summary span {
+  color: #68796d;
+}
+.analytics-section-nav {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 24px;
+  padding: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: 0 4px 12px #25332f0a;
+}
+.analytics-section-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+}
+.analytics-section-links a {
+  flex: 0 0 auto;
+  padding: 10px 12px;
+  border-radius: 8px;
   color: var(--color-primary);
-  font-weight: 650;
+  font-weight: 600;
+  font-size: 13px;
+}
+.analytics-section-links a:hover,
+.analytics-section-links a:focus-visible {
+  background: #e8efe6;
+}
+.analytics-section-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.analytics-section-tools > span {
+  font-size: 12px;
+  color: #68796d;
+}
+.analytics-section,
+.analytics-team,
+.analytics-showrooms,
+#analytics-filters {
+  scroll-margin-top: 120px;
+}
+.analytics-payment-scope.ant-typography {
+  margin: 0;
+}
+.analytics-record-sort {
+  width: 100%;
+  margin-bottom: 12px;
+}
+.analytics-mobile-record {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.analytics-mobile-record > .ant-btn-link {
+  justify-content: flex-start;
+  white-space: normal;
+  height: auto;
+  padding: 0;
+  text-align: left;
+}
+.analytics-mobile-record > strong {
+  font-size: 21px;
+  color: var(--color-primary);
+}
+.analytics-mobile-record details > span {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.analytics-mobile-record details > span:not(.analytics-team-change) {
+  display: block;
+}
+.analytics-mobile-record summary {
+  color: var(--color-primary);
+  cursor: pointer;
+  padding: 6px 0;
+}
+@media (max-width: 1050px) {
+  .analytics-section-nav {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .analytics-section-links,
+  .analytics-section-tools {
+    width: 100%;
+  }
+  .analytics-section-tools {
+    justify-content: space-between;
+  }
+}
+
+.analytics-sections,
+.analytics-section {
+  display: grid;
+  gap: 28px;
+  min-width: 0;
+}
+.analytics-section .analytics-overview-grid,
+.analytics-section .analytics-kpis,
+.analytics-section .analytics-team,
+.analytics-section .analytics-payments,
+.analytics-section .analytics-composition {
+  margin-bottom: 0;
 }
 
 /* Analytics: shared panels and payments */
@@ -896,7 +1019,6 @@ a {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
 }
-.analytics-cash-chart-heading,
 .analytics-payment-record-heading {
   display: flex;
   align-items: flex-start;
@@ -905,7 +1027,6 @@ a {
   gap: 12px 20px;
   margin-bottom: 20px;
 }
-.analytics-cash-chart-heading .ant-typography,
 .analytics-payment-record-heading .ant-typography {
   font-size: 12px;
   margin: 0;
@@ -1038,14 +1159,6 @@ a {
   .analytics-payment-history-row {
     flex-wrap: wrap;
   }
-}
-.analytics-view-nav a {
-  padding-bottom: 13px;
-  border-bottom: 2px solid var(--color-primary);
-}
-.analytics-view-nav a:not([aria-current='page']) {
-  color: #748078;
-  border-bottom-color: transparent;
 }
 .analytics-export-control {
   display: inline-flex;
@@ -1350,9 +1463,6 @@ a {
     display: block;
     font-size: 12px;
   }
-  .analytics-view-nav {
-    gap: 20px;
-  }
   .analytics-team-summary {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
@@ -1536,8 +1646,7 @@ a {
   align-items: stretch;
 }
 .analytics-overview-grid > .analytics-mix,
-.analytics-overview-grid > .analytics-trend,
-.analytics-overview-grid > .analytics-cash-chart {
+.analytics-overview-grid > .analytics-trend {
   grid-column: 1 / -1;
 }
 .analytics-overview-grid > .ant-card {

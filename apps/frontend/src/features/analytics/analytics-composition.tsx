@@ -2,7 +2,16 @@ import {
   AnalyticsExportButton,
   analyticsExportParams,
 } from './analytics-export';
-import { Alert, Button, Card, Empty, Table, Typography } from 'antd';
+import {
+  Alert,
+  Button,
+  Card,
+  Empty,
+  Grid,
+  List,
+  Table,
+  Typography,
+} from 'antd';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import type { CompanyComposition } from '../../api/types';
 import { russianPaginationItemRender } from '../../components/table-pagination';
@@ -22,6 +31,22 @@ export function AnalyticsComposition({
   filters: AnalyticsFilters;
   openDetails: OpenDetails;
 }) {
+  const mobile = Grid.useBreakpoint().md === false;
+  const openSeries = (series: string | null) =>
+    openDetails({
+      title: `Матрасы · ${series ?? 'Серия не указана'}`,
+      view: 'orders',
+      kind: 'mattress',
+      ...(series === null
+        ? { mattressDetails: 'unknown' as const }
+        : { mattressSeries: series }),
+    });
+  const quantity = (row: CompanyComposition['mattressSeries'][number]) =>
+    row.quantity === null
+      ? row.knownQuantity > 0
+        ? `≥ ${analyticsCount(row.knownQuantity)}`
+        : 'Неизвестно'
+      : analyticsCount(row.quantity);
   const s = data.summary;
   const typeRows = [
     {
@@ -194,79 +219,101 @@ export function AnalyticsComposition({
           </div>
         }
       >
-        <div role="region" aria-label="Таблица серий матрасов" tabIndex={0}>
-          <Table
-            rowKey={(r) => r.series ?? 'unknown'}
-            size="small"
+        {mobile ? (
+          <List
             dataSource={data.mattressSeries}
             pagination={{
               pageSize: 10,
               showSizeChanger: false,
               itemRender: russianPaginationItemRender,
             }}
-            scroll={{ x: 750 }}
             locale={{
               emptyText: (
                 <Empty description="Нет договоров на матрасы за период" />
               ),
             }}
-            columns={[
-              {
-                title: 'Серия',
-                dataIndex: 'series',
-                render: (v: string | null) => (
-                  <Button
-                    type="link"
-                    onClick={() =>
-                      openDetails({
-                        title: `Матрасы · ${v ?? 'Серия не указана'}`,
-                        view: 'orders',
-                        kind: 'mattress',
-                        ...(v === null
-                          ? { mattressDetails: 'unknown' as const }
-                          : { mattressSeries: v }),
-                      })
-                    }
-                  >
-                    {v ?? 'Серия не указана'}
+            renderItem={(row) => (
+              <List.Item>
+                <div className="analytics-mobile-record">
+                  <Button type="link" onClick={() => openSeries(row.series)}>
+                    {row.series ?? 'Серия не указана'}
                   </Button>
-                ),
-              },
-              {
-                title: 'Количество, шт.',
-                key: 'quantity',
-                align: 'right',
-                render: (
-                  _: unknown,
-                  r: CompanyComposition['mattressSeries'][number],
-                ) =>
-                  r.quantity === null
-                    ? r.knownQuantity > 0
-                      ? `≥ ${analyticsCount(r.knownQuantity)}`
-                      : 'Неизвестно'
-                    : analyticsCount(r.quantity),
-              },
-              {
-                title: 'Сумма',
-                dataIndex: 'amount',
-                align: 'right',
-                render: analyticsMoney,
-              },
-              {
-                title: 'Средняя цена за шт.',
-                dataIndex: 'averageUnitAmount',
-                align: 'right',
-                render: (v: string | null) =>
-                  v === null ? '—' : analyticsMoney(v),
-              },
-              {
-                title: 'Без количества',
-                dataIndex: 'missingDetailsCount',
-                align: 'right',
-              },
-            ]}
+                  <strong>{analyticsMoney(row.amount)}</strong>
+                  <span>Количество, шт.: {quantity(row)}</span>
+                  <details>
+                    <summary>Другие показатели</summary>
+                    <span>
+                      Средняя цена за шт.:{' '}
+                      {row.averageUnitAmount === null
+                        ? '—'
+                        : analyticsMoney(row.averageUnitAmount)}
+                    </span>
+                    <span>
+                      Без количества: {analyticsCount(row.missingDetailsCount)}
+                    </span>
+                  </details>
+                </div>
+              </List.Item>
+            )}
           />
-        </div>
+        ) : (
+          <div role="region" aria-label="Таблица серий матрасов" tabIndex={0}>
+            <Table
+              rowKey={(r) => r.series ?? 'unknown'}
+              size="small"
+              dataSource={data.mattressSeries}
+              pagination={{
+                pageSize: 10,
+                showSizeChanger: false,
+                itemRender: russianPaginationItemRender,
+              }}
+              scroll={{ x: 750 }}
+              locale={{
+                emptyText: (
+                  <Empty description="Нет договоров на матрасы за период" />
+                ),
+              }}
+              columns={[
+                {
+                  title: 'Серия',
+                  dataIndex: 'series',
+                  render: (v: string | null) => (
+                    <Button type="link" onClick={() => openSeries(v)}>
+                      {v ?? 'Серия не указана'}
+                    </Button>
+                  ),
+                },
+                {
+                  title: 'Количество, шт.',
+                  key: 'quantity',
+                  align: 'right',
+                  render: (
+                    _: unknown,
+                    row: CompanyComposition['mattressSeries'][number],
+                  ) => quantity(row),
+                },
+                {
+                  title: 'Сумма',
+                  dataIndex: 'amount',
+                  align: 'right',
+                  render: analyticsMoney,
+                },
+                {
+                  title: 'Средняя цена за шт.',
+                  dataIndex: 'averageUnitAmount',
+                  align: 'right',
+                  render: (v: string | null) =>
+                    v === null ? '—' : analyticsMoney(v),
+                },
+                {
+                  title: 'Без количества',
+                  dataIndex: 'missingDetailsCount',
+                  align: 'right',
+                },
+              ]}
+            />
+          </div>
+        )}
       </Card>
     </div>
   );

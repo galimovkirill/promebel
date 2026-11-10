@@ -1,6 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { CompanyAnalyticsContextDto } from './company-statistics.dto';
-import { CompanyDailyDto } from './company-overview.dto';
+
+export class CompanyDailyDto {
+  @ApiProperty({ format: 'date' }) date!: string;
+  @ApiProperty() orderCount!: number;
+  @ApiProperty() salesAmount!: string;
+}
 
 export class CompanyOrderMetricsDto {
   @ApiProperty() orderCount!: number;

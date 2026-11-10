@@ -5802,41 +5802,6 @@
           "mattressSeries"
         ]
       },
-      "CompanyCashSummaryDto": {
-        "type": "object",
-        "properties": {
-          "paymentCount": {
-            "type": "number"
-          },
-          "receiptsAmount": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "paymentCount",
-          "receiptsAmount"
-        ]
-      },
-      "CompanyCashDayDto": {
-        "type": "object",
-        "properties": {
-          "paymentCount": {
-            "type": "number"
-          },
-          "receiptsAmount": {
-            "type": "string"
-          },
-          "date": {
-            "type": "string",
-            "format": "date"
-          }
-        },
-        "required": [
-          "paymentCount",
-          "receiptsAmount",
-          "date"
-        ]
-      },
       "CompanyPaymentExposureDto": {
         "type": "object",
         "properties": {
@@ -5894,30 +5859,6 @@
           "options": {
             "$ref": "#/components/schemas/AnalyticsFilterOptionsDto"
           },
-          "summary": {
-            "$ref": "#/components/schemas/CompanyCashSummaryDto"
-          },
-          "comparisonSummary": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CompanyCashSummaryDto"
-              }
-            ]
-          },
-          "daily": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CompanyCashDayDto"
-            }
-          },
-          "comparisonDaily": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CompanyCashDayDto"
-            }
-          },
           "exposure": {
             "$ref": "#/components/schemas/CompanyPaymentExposureDto"
           },
@@ -5928,10 +5869,6 @@
         "required": [
           "scope",
           "options",
-          "summary",
-          "comparisonSummary",
-          "daily",
-          "comparisonDaily",
           "exposure",
           "currentMonthPeriod"
         ]
@@ -6298,18 +6235,6 @@
               }
             ]
           },
-          "daily": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CompanyDailyDto"
-            }
-          },
-          "comparisonDaily": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CompanyDailyDto"
-            }
-          },
           "mix": {
             "$ref": "#/components/schemas/CompanyMixDto"
           }
@@ -6319,8 +6244,6 @@
           "options",
           "summary",
           "comparisonSummary",
-          "daily",
-          "comparisonDaily",
           "mix"
         ]
       },

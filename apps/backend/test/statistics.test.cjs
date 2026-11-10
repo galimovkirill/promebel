@@ -209,8 +209,6 @@ test('company analytics validates scopes and restricts aggregate reads to admini
           options,
           summary: { orderCount: 0, salesAmount: '0', receiptsAmount: '0' },
           comparisonSummary: null,
-          daily: [],
-          comparisonDaily: [],
           mix: {
             furniture: '0',
             cabinetFurniture: '0',
@@ -310,7 +308,7 @@ test('company analytics validates scopes and restricts aggregate reads to admini
     assert.equal(allTime.body.scope.period.dateFrom, '2020-01-01');
     assert.equal(allTime.body.scope.comparison, 'none');
     assert.equal(allTime.body.scope.comparisonPeriod, null);
-    assert.ok(allTime.body.daily.length > 366);
+    assert.equal('daily' in allTime.body, false);
     assert.ok(queries.at(-1).values.includes('2020-01-01'));
     assert.match(queries.at(-2).sql, /min\(order_date\)/);
     assert.match(queries.at(-2).sql, /Europe\/Moscow/);
@@ -351,10 +349,6 @@ test('company overview keeps exact aggregate money, independent cash dates and p
       salesAmount: '0',
       receiptsAmount: '0',
     },
-    daily: [
-      { date: '2026-10-01', orderCount: 3, salesAmount: '9007199254740993.25' },
-    ],
-    comparisonDaily: [],
     showrooms: [
       {
         id: null,
@@ -461,10 +455,10 @@ test('company overview keeps exact aggregate money, independent cash dates and p
     assert.equal(result.body.summary.salesAmount, '9007199254740993.25');
     assert.equal(result.body.summary.averageOrderAmount, '3002399751580331.08');
     assert.equal(result.body.comparisonSummary.averageOrderAmount, null);
-    assert.deepEqual(result.body.daily.slice(1), [
-      { date: '2026-10-02', orderCount: 0, salesAmount: '0.00' },
-      { date: '2026-10-03', orderCount: 0, salesAmount: '0.00' },
-    ]);
+    assert.equal('daily' in result.body, false);
+    assert.equal('comparisonDaily' in result.body, false);
+    assert.ok(!queries[0].sql.includes(' AS daily'));
+    assert.ok(!queries[0].sql.includes('AS "comparisonDaily"'));
     assert.equal('exposure' in result.body, false);
     assert.equal('overdueOrderCount' in result.body, false);
     assert.ok(!queries[0].sql.includes('schedule_balances'));
@@ -528,7 +522,7 @@ test('company overview keeps exact aggregate money, independent cash dates and p
       .set('x-test-user', '1')
       .expect(200);
     assert.equal(noComparison.body.comparisonSummary, null);
-    assert.deepEqual(noComparison.body.comparisonDaily, []);
+    assert.equal('comparisonDaily' in noComparison.body, false);
   } finally {
     await app.close();
   }
@@ -713,10 +707,6 @@ test('company payment analytics validate independent cash and current-schedule s
     showrooms: [],
     creators: [{ id: '1', name: 'Администратор Тест', role: 'admin' }],
   };
-  const cash = {
-    paymentCount: 2,
-    receiptsAmount: '9007199254740993.25',
-  };
   let valid = true;
   const prisma = {
     user: {
@@ -764,14 +754,6 @@ test('company payment analytics validate independent cash and current-schedule s
         {
           options,
           coverage: {},
-          summary: cash,
-          comparisonSummary: query.sql.includes(
-            'NULL::jsonb AS "comparisonSummary"',
-          )
-            ? null
-            : { paymentCount: 0, receiptsAmount: '0' },
-          daily: [{ date: '2026-10-01', ...cash }],
-          comparisonDaily: [],
           exposure: {
             asOfDate: '2026-11-05',
             balanceAmount: '100.10',
@@ -821,11 +803,12 @@ test('company payment analytics validate independent cash and current-schedule s
       .set('x-test-user', '1')
       .expect(200);
     const data = response.body;
-    assert.equal(data.summary.receiptsAmount, cash.receiptsAmount);
-    assert.equal('refundsAmount' in data.summary, false);
-    assert.equal('netReceiptsAmount' in data.summary, false);
-    assert.equal(data.daily.length, 3);
-    assert.equal(data.daily[1].receiptsAmount, '0.00');
+    assert.equal('summary' in data, false);
+    assert.equal('comparisonSummary' in data, false);
+    assert.ok(!calls[0].sql.includes('scoped_payments'));
+    assert.equal('daily' in data, false);
+    assert.equal('comparisonDaily' in data, false);
+    assert.ok(!calls[0].sql.includes('GROUP BY (p.received_at'));
     assert.equal(data.exposure.overdueAmount, '50.10');
     assert.equal(data.exposure.currentMonthAmount, '20.00');
     assert.equal('dueTodayAmount' in data.exposure, false);
@@ -839,8 +822,8 @@ test('company payment analytics validate independent cash and current-schedule s
       .get(`${base}/payments?comparison=none`)
       .set('x-test-user', '1')
       .expect(200);
-    assert.equal(noCompare.body.comparisonSummary, null);
-    assert.deepEqual(noCompare.body.comparisonDaily, []);
+    assert.equal('comparisonSummary' in noCompare.body, false);
+    assert.equal('comparisonDaily' in noCompare.body, false);
     for (const view of ['ledger', 'balance', 'overdue', 'currentMonth']) {
       const detail = await request(server)
         .get(`${base}/payment-details?view=${view}&page=2&pageSize=1`)

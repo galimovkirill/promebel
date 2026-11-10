@@ -13,6 +13,7 @@ import {
   Grid,
   Input,
   List,
+  Select,
   Skeleton,
   Table,
   Tag,
@@ -26,7 +27,7 @@ import { russianPaginationItemRender } from '../../components/table-pagination';
 import { analyticsSearchParams } from './analytics-filters';
 import type { AnalyticsFilters } from './analytics-filters';
 import type { AnalyticsDetailSelection } from './analytics-details';
-import { AnalyticsTrend } from './analytics-overview';
+import { AnalyticsTrend } from './analytics-trend';
 import {
   analyticsChange,
   analyticsCount,
@@ -364,11 +365,26 @@ export function AnalyticsShowrooms({
   filters: AnalyticsFilters;
   openDetails: OpenDetails;
 }) {
+  const mobile = Grid.useBreakpoint().md === false;
   const [showroomSort, setShowroomSort] = useState({
     sort: 'amount',
     direction: 'desc',
   });
   const [focused, setFocused] = useState<Showroom | null>(null);
+  const mobileRows = [...data.showrooms].sort((a, b) => {
+    const order =
+      showroomSort.sort === 'name'
+        ? a.name.localeCompare(b.name, 'ru')
+        : showroomSort.sort === 'count'
+          ? a.metrics.orderCount - b.metrics.orderCount
+          : showroomSort.sort === 'average'
+            ? moneySort(
+                a.metrics.averageOrderAmount ?? '0',
+                b.metrics.averageOrderAmount ?? '0',
+              )
+            : moneySort(a.metrics.salesAmount, b.metrics.salesAmount);
+    return showroomSort.direction === 'asc' ? order : -order;
+  });
   const label = (row: Showroom) => (
     <>
       <span>{row.name}</span>
@@ -390,98 +406,169 @@ export function AnalyticsShowrooms({
           <Typography.Title level={2}>Показатели салонов</Typography.Title>
         }
       >
-        <Typography.Paragraph
-          type="secondary"
-          className="analytics-team-scroll-note"
-        >
-          Таблица прокручивается по горизонтали.
-        </Typography.Paragraph>
-        <div
-          role="region"
-          aria-label="Таблица показателей салонов"
-          tabIndex={0}
-        >
-          <Table
-            rowKey={(r) => r.id ?? 'unassigned'}
-            dataSource={data.showrooms}
-            onChange={(_p, _f, sorter) =>
-              setShowroomSort(
-                analyticsExportSort(Array.isArray(sorter) ? sorter[0] : sorter),
-              )
-            }
-            pagination={false}
-            scroll={{ x: 950 }}
-            showSorterTooltip={false}
-            locale={{
-              emptyText: <Empty description="Нет салонов в выборке" />,
-            }}
-            columns={[
-              {
-                title: 'Салон',
-                key: 'name',
-                render: (_: unknown, r: Showroom) => (
-                  <Button type="link" onClick={() => setFocused(r)}>
-                    {label(r)}
-                  </Button>
-                ),
-                sorter: (a, b) => a.name.localeCompare(b.name, 'ru'),
-              },
-              {
-                title: 'Заказов',
-                key: 'count',
-                align: 'right',
-                render: (_: unknown, r: Showroom) =>
-                  analyticsCount(r.metrics.orderCount),
-                sorter: (a, b) => a.metrics.orderCount - b.metrics.orderCount,
-              },
-              {
-                title: 'Сумма заказов',
-                key: 'amount',
-                align: 'right',
-                render: (_: unknown, r: Showroom) => (
-                  <strong>{analyticsMoney(r.metrics.salesAmount)}</strong>
-                ),
-                sorter: (a, b) =>
-                  moneySort(a.metrics.salesAmount, b.metrics.salesAmount),
-              },
-              {
-                title: 'Средний чек',
-                key: 'average',
-                align: 'right',
-                render: (_: unknown, r: Showroom) =>
-                  r.metrics.averageOrderAmount === null
-                    ? '—'
-                    : analyticsMoney(r.metrics.averageOrderAmount),
-                sorter: (a, b) =>
-                  moneySort(
-                    a.metrics.averageOrderAmount ?? '0',
-                    b.metrics.averageOrderAmount ?? '0',
-                  ),
-              },
-              {
-                title: 'Доля суммы',
-                key: 'share',
-                align: 'right',
-                render: (_: unknown, r: Showroom) =>
-                  share(r.metrics.salesAmount, data.summary.salesAmount),
-              },
-              ...(data.comparisonSummary
-                ? [
-                    {
-                      title: 'Изменение суммы',
-                      key: 'change',
-                      render: (_: unknown, r: Showroom) => (
+        {mobile ? (
+          <>
+            <Select
+              className="analytics-record-sort"
+              aria-label="Сортировка салонов"
+              value={`${showroomSort.sort}:${showroomSort.direction}`}
+              onChange={(value) => {
+                const [sort, direction] = value.split(':');
+                setShowroomSort({ sort, direction });
+              }}
+              options={[
+                ['amount', 'Сумма'],
+                ['count', 'Заказов'],
+                ['name', 'Название'],
+                ['average', 'Средний чек'],
+              ].flatMap(([sort, label]) =>
+                ['desc', 'asc'].map((direction) => ({
+                  value: `${sort}:${direction}`,
+                  label: `${label}: ${direction === 'asc' ? 'по возрастанию' : 'по убыванию'}`,
+                })),
+              )}
+            />
+            <List
+              dataSource={mobileRows}
+              locale={{
+                emptyText: <Empty description="Нет салонов в выборке" />,
+              }}
+              renderItem={(row) => (
+                <List.Item>
+                  <div className="analytics-mobile-record">
+                    <Button type="link" onClick={() => setFocused(row)}>
+                      {label(row)}
+                    </Button>
+                    <strong>{analyticsMoney(row.metrics.salesAmount)}</strong>
+                    <span>
+                      Заказов: {analyticsCount(row.metrics.orderCount)}
+                    </span>
+                    <details>
+                      <summary>Другие показатели</summary>
+                      <span>
+                        Средний чек:{' '}
+                        {row.metrics.averageOrderAmount === null
+                          ? '—'
+                          : analyticsMoney(row.metrics.averageOrderAmount)}
+                      </span>
+                      <span>
+                        Доля суммы:{' '}
+                        {share(
+                          row.metrics.salesAmount,
+                          data.summary.salesAmount,
+                        )}
+                      </span>
+                      {data.comparisonSummary && (
                         <Change
-                          current={r.metrics.salesAmount}
-                          previous={r.comparison?.salesAmount ?? null}
+                          current={row.metrics.salesAmount}
+                          previous={row.comparison?.salesAmount ?? null}
                         />
+                      )}
+                    </details>
+                  </div>
+                </List.Item>
+              )}
+            />
+          </>
+        ) : (
+          <>
+            <Typography.Paragraph
+              type="secondary"
+              className="analytics-team-scroll-note"
+            >
+              Таблица прокручивается по горизонтали.
+            </Typography.Paragraph>
+            <div
+              role="region"
+              aria-label="Таблица показателей салонов"
+              tabIndex={0}
+            >
+              <Table
+                rowKey={(r) => r.id ?? 'unassigned'}
+                dataSource={data.showrooms}
+                onChange={(_p, _f, sorter) =>
+                  setShowroomSort(
+                    analyticsExportSort(
+                      Array.isArray(sorter) ? sorter[0] : sorter,
+                    ),
+                  )
+                }
+                pagination={false}
+                scroll={{ x: 950 }}
+                showSorterTooltip={false}
+                locale={{
+                  emptyText: <Empty description="Нет салонов в выборке" />,
+                }}
+                columns={[
+                  {
+                    title: 'Салон',
+                    key: 'name',
+                    render: (_: unknown, r: Showroom) => (
+                      <Button type="link" onClick={() => setFocused(r)}>
+                        {label(r)}
+                      </Button>
+                    ),
+                    sorter: (a, b) => a.name.localeCompare(b.name, 'ru'),
+                  },
+                  {
+                    title: 'Заказов',
+                    key: 'count',
+                    align: 'right',
+                    render: (_: unknown, r: Showroom) =>
+                      analyticsCount(r.metrics.orderCount),
+                    sorter: (a, b) =>
+                      a.metrics.orderCount - b.metrics.orderCount,
+                  },
+                  {
+                    title: 'Сумма заказов',
+                    key: 'amount',
+                    align: 'right',
+                    render: (_: unknown, r: Showroom) => (
+                      <strong>{analyticsMoney(r.metrics.salesAmount)}</strong>
+                    ),
+                    sorter: (a, b) =>
+                      moneySort(a.metrics.salesAmount, b.metrics.salesAmount),
+                  },
+                  {
+                    title: 'Средний чек',
+                    key: 'average',
+                    align: 'right',
+                    render: (_: unknown, r: Showroom) =>
+                      r.metrics.averageOrderAmount === null
+                        ? '—'
+                        : analyticsMoney(r.metrics.averageOrderAmount),
+                    sorter: (a, b) =>
+                      moneySort(
+                        a.metrics.averageOrderAmount ?? '0',
+                        b.metrics.averageOrderAmount ?? '0',
                       ),
-                    },
-                  ]
-                : []),
-            ]}
-          />
-        </div>
+                  },
+                  {
+                    title: 'Доля суммы',
+                    key: 'share',
+                    align: 'right',
+                    render: (_: unknown, r: Showroom) =>
+                      share(r.metrics.salesAmount, data.summary.salesAmount),
+                  },
+                  ...(data.comparisonSummary
+                    ? [
+                        {
+                          title: 'Изменение суммы',
+                          key: 'change',
+                          render: (_: unknown, r: Showroom) => (
+                            <Change
+                              current={r.metrics.salesAmount}
+                              previous={r.comparison?.salesAmount ?? null}
+                            />
+                          ),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            </div>
+          </>
+        )}
       </Card>
       {focused && (
         <ShowroomDrilldown
@@ -506,7 +593,7 @@ export function AnalyticsTeam({
   openDetails: OpenDetails;
 }) {
   return (
-    <div className="analytics-team">
+    <div id="analytics-team" tabIndex={-1} className="analytics-team">
       <div className="analytics-team-intro">
         <div>
           <span className="eyebrow">СОТРУДНИКИ</span>

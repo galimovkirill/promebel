@@ -1,4 +1,4 @@
-import type { CompanyOverview } from '../../api/types';
+import type { CompanyTeam } from '../../api/types';
 import { formatOrderDate } from '../orders/order-date';
 
 const integer = new Intl.NumberFormat('ru-RU');
@@ -70,7 +70,7 @@ export type AnalyticsChartPoint = {
   comparedAmount: number | null;
 };
 export function analyticsChartPoints(
-  data: Pick<CompanyOverview, 'daily' | 'comparisonDaily' | 'scope'>,
+  data: Pick<CompanyTeam, 'daily' | 'comparisonDaily' | 'scope'>,
   metric: 'amount' | 'count',
 ): AnalyticsChartPoint[] {
   const resolution =
@@ -79,7 +79,7 @@ export function analyticsChartPoints(
       : data.daily.length <= 183
         ? 'week'
         : 'month';
-  const groups: { start: number; rows: CompanyOverview['daily'] }[] = [];
+  const groups: { start: number; rows: CompanyTeam['daily'] }[] = [];
   for (const [index, row] of data.daily.entries()) {
     const last = groups.at(-1);
     const key =
@@ -112,7 +112,7 @@ export function analyticsChartPoints(
       : null;
   let comparisonEnd = 0;
   return groups.map(({ start, rows }, index) => {
-    let compared: CompanyOverview['comparisonDaily'];
+    let compared: CompanyTeam['comparisonDaily'];
     if (comparisonDates) {
       const comparisonStart = comparisonEnd;
       // The first/last bucket also retains clamped endpoint counterparts, e.g.

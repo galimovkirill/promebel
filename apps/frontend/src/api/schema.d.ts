@@ -1397,16 +1397,6 @@ export interface components {
             summary: components["schemas"]["CompanyBuyerSummaryDto"];
             mattressSeries: components["schemas"]["CompanyMattressSeriesDto"][];
         };
-        CompanyCashSummaryDto: {
-            paymentCount: number;
-            receiptsAmount: string;
-        };
-        CompanyCashDayDto: {
-            paymentCount: number;
-            receiptsAmount: string;
-            /** Format: date */
-            date: string;
-        };
         CompanyPaymentExposureDto: {
             /** Format: date */
             asOfDate: string;
@@ -1423,10 +1413,6 @@ export interface components {
         CompanyPaymentsDto: {
             scope: components["schemas"]["CompanyStatisticsScopeDto"];
             options: components["schemas"]["AnalyticsFilterOptionsDto"];
-            summary: components["schemas"]["CompanyCashSummaryDto"];
-            comparisonSummary: components["schemas"]["CompanyCashSummaryDto"] | null;
-            daily: components["schemas"]["CompanyCashDayDto"][];
-            comparisonDaily: components["schemas"]["CompanyCashDayDto"][];
             exposure: components["schemas"]["CompanyPaymentExposureDto"];
             currentMonthPeriod: components["schemas"]["StatisticsPeriodDto"];
         };
@@ -1514,8 +1500,6 @@ export interface components {
             options: components["schemas"]["AnalyticsFilterOptionsDto"];
             summary: components["schemas"]["CompanySummaryDto"];
             comparisonSummary: components["schemas"]["CompanySummaryDto"] | null;
-            daily: components["schemas"]["CompanyDailyDto"][];
-            comparisonDaily: components["schemas"]["CompanyDailyDto"][];
             mix: components["schemas"]["CompanyMixDto"];
         };
         CompanyDetailRowDto: {

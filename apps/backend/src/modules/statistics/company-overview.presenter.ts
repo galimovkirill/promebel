@@ -1,10 +1,6 @@
 import { Prisma } from '../../generated/prisma/client';
 import type { OptionsRow } from './company-statistics.query';
-import type {
-  CompanyDailyDto,
-  CompanyMixDto,
-  CompanySummaryDto,
-} from './company-overview.dto';
+import type { CompanyMixDto, CompanySummaryDto } from './company-overview.dto';
 import type { CompanyStatisticsScopeDto } from './company-statistics.dto';
 
 const AnalyticsDecimal = Prisma.Decimal.clone({ precision: 40 });
@@ -16,8 +12,6 @@ type RawSummary = Pick<
 export type OverviewRow = OptionsRow & {
   summary: RawSummary;
   comparisonSummary: RawSummary | null;
-  daily: CompanyDailyDto[];
-  comparisonDaily: CompanyDailyDto[];
   mix: CompanyMixDto;
 };
 export const analyticsMoney = (value: string) =>
@@ -46,25 +40,6 @@ function summary(row: RawSummary): CompanySummaryDto {
     averageOrderAmount: analyticsOrderMetrics(row).averageOrderAmount,
   };
 }
-export function analyticsDaily(
-  rows: CompanyDailyDto[],
-  period: CompanyStatisticsScopeDto['comparisonPeriod'],
-) {
-  if (!period) return [];
-  const byDate = new Map(rows.map((row) => [row.date, row]));
-  const start = Date.parse(`${period.dateFrom}T00:00:00Z`);
-  const days =
-    (Date.parse(`${period.dateTo}T00:00:00Z`) - start) / 86400000 + 1;
-  return Array.from({ length: days }, (_, i) => {
-    const date = new Date(start + i * 86400000).toISOString().slice(0, 10);
-    const row = byDate.get(date);
-    return {
-      date,
-      orderCount: row?.orderCount ?? 0,
-      salesAmount: analyticsMoney(row?.salesAmount ?? '0'),
-    };
-  });
-}
 export function presentCompanyOverview(
   row: OverviewRow,
   scope: CompanyStatisticsScopeDto,
@@ -76,11 +51,6 @@ export function presentCompanyOverview(
     comparisonSummary: row.comparisonSummary
       ? summary(row.comparisonSummary)
       : null,
-    daily: analyticsDaily(row.daily, scope.period),
-    comparisonDaily: analyticsDaily(
-      row.comparisonDaily,
-      scope.comparisonPeriod,
-    ),
     mix: {
       furniture: analyticsMoney(row.mix.furniture),
       cabinetFurniture: analyticsMoney(row.mix.cabinetFurniture),

@@ -38,11 +38,6 @@ function summary(orders: Prisma.Sql, payments: Prisma.Sql) {
     'receiptsAmount', (SELECT COALESCE(sum(p.amount), 0)::text FROM contract_payments p JOIN scoped_contracts c ON c.id = p.contract_id WHERE ${payments})
   )`;
 }
-function daily(period: Prisma.Sql) {
-  return Prisma.sql`COALESCE((SELECT jsonb_agg(jsonb_build_object('date', date, 'orderCount', count, 'salesAmount', amount) ORDER BY date)
-    FROM (SELECT order_date::text AS date, count(*)::int AS count, sum(amount)::text AS amount FROM order_values WHERE ${period} GROUP BY order_date) d), '[]'::jsonb)`;
-}
-
 export function companyOverviewQuery(scope: CompanyStatisticsScopeDto) {
   const current = orderPeriod(scope.period.dateFrom, scope.period.dateTo);
   const previous = orderPeriod(
@@ -64,7 +59,6 @@ export function companyOverviewQuery(scope: CompanyStatisticsScopeDto) {
     SELECT foundation.*,
       ${summary(current, paymentPeriod(scope.period.dateFrom, scope.period.dateTo))} AS summary,
       ${scope.comparisonPeriod ? summary(previous, paymentPeriod(scope.comparisonPeriod.dateFrom, scope.comparisonPeriod.dateTo)) : Prisma.sql`NULL::jsonb`} AS "comparisonSummary",
-      ${daily(current)} AS daily, ${daily(previous)} AS "comparisonDaily",
       (SELECT jsonb_build_object('furniture', COALESCE(sum(furniture), 0)::text, 'cabinetFurniture', COALESCE(sum(cabinet_furniture), 0)::text, 'bed', COALESCE(sum(bed), 0)::text, 'mattress', COALESCE(sum(mattress), 0)::text, 'services', COALESCE(sum(services), 0)::text) FROM order_values WHERE ${current}) AS mix
     FROM foundation
   `;

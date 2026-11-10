@@ -47,29 +47,9 @@ export function companyPaymentsQuery(
   scope: CompanyStatisticsScopeDto,
   today: string,
 ) {
-  const current = paymentPeriod(scope.period.dateFrom, scope.period.dateTo);
-  const previous = paymentPeriod(
-    scope.comparisonPeriod?.dateFrom,
-    scope.comparisonPeriod?.dateTo,
-  );
-  const summary = (where: Prisma.Sql) => Prisma.sql`(SELECT jsonb_build_object(
-    'paymentCount',count(*)::int,
-    'receiptsAmount', COALESCE(sum(p.amount),0)::text)
-    FROM scoped_payments p WHERE ${where})`;
-  const daily = (
-    where: Prisma.Sql,
-  ) => Prisma.sql`COALESCE((SELECT jsonb_agg(jsonb_build_object(
-    'date',date,'paymentCount',count,'receiptsAmount',receipts) ORDER BY date)
-    FROM (SELECT (p.received_at AT TIME ZONE 'Europe/Moscow')::date::text AS date, count(*)::int AS count,
-      COALESCE(sum(p.amount),0)::text AS receipts
-      FROM scoped_payments p WHERE ${where} GROUP BY (p.received_at AT TIME ZONE 'Europe/Moscow')::date) d),'[]'::jsonb)`;
   return Prisma.sql`
-    WITH foundation AS (${companyOptionsQuery()}), ${companyPaymentFacts(scope)},
-    scoped_payments AS (SELECT p.* FROM contract_payments p JOIN scoped_contracts c ON c.id=p.contract_id)
+    WITH foundation AS (${companyOptionsQuery()}), ${companyPaymentFacts(scope)}
     SELECT foundation.*,
-      ${summary(current)} AS summary,
-      ${scope.comparisonPeriod ? summary(previous) : Prisma.sql`NULL::jsonb`} AS "comparisonSummary",
-      ${daily(current)} AS daily, ${daily(previous)} AS "comparisonDaily",
       ${companyPaymentExposure(today)} AS exposure
     FROM foundation
   `;

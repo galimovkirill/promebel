@@ -1,33 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
-import {
-  Alert,
-  Button,
-  Card,
-  Drawer,
-  Empty,
-  Grid,
-  Skeleton,
-  Space,
-  Table,
-  Typography,
-} from 'antd';
-import { useCallback, useMemo, useState } from 'react';
-import {
-  Bar,
-  CartesianGrid,
-  ComposedChart,
-  Line,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import type { TooltipContentProps, TooltipValueType } from 'recharts';
+import { Alert, Button, Drawer, Grid, Typography } from 'antd';
+import { useState } from 'react';
 import type { CompanyPayments } from '../../api/types';
 import { formatOrderDate } from '../orders/order-date';
-import { api } from '../../api/client';
-import { queryKeys } from '../../api/query-keys';
-import { analyticsSearchParams } from './analytics-filters';
 import type { AnalyticsFilters } from './analytics-filters';
 import type { AnalyticsDetailSelection } from './analytics-details';
 import {
@@ -36,41 +10,8 @@ import {
   PAYMENT_TITLES,
 } from './analytics-payment-records';
 import type { PaymentSelection, PaymentRow } from './analytics-payment-records';
-import {
-  analyticsChartPoints,
-  analyticsCount,
-  analyticsMoney,
-  analyticsRange,
-} from './analytics-values';
-import type { AnalyticsChartPoint } from './analytics-values';
+import { analyticsCount, analyticsMoney } from './analytics-values';
 
-type OpenSelection = (selection: PaymentSelection) => void;
-const compact = (v: number) =>
-  new Intl.NumberFormat('ru-RU', {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }).format(v);
-
-function CashTooltip({ point }: { point: AnalyticsChartPoint }) {
-  return (
-    <div className="statistics-chart-tooltip" role="tooltip">
-      <strong>{analyticsRange(point.dateFrom, point.dateTo)}</strong>
-      <span>Поступления: {analyticsMoney(point.salesAmount)}</span>
-      <span>Операций всего: {analyticsCount(point.orderCount)}</span>
-      {point.comparisonFrom &&
-        point.comparisonTo &&
-        point.comparisonSalesAmount !== null && (
-          <>
-            <span>
-              Сравнение:{' '}
-              {analyticsRange(point.comparisonFrom, point.comparisonTo)}
-            </span>
-            <span>{analyticsMoney(point.comparisonSalesAmount)}</span>
-          </>
-        )}
-    </div>
-  );
-}
 function PaymentDrawer({
   selection,
   filters,
@@ -106,265 +47,6 @@ function PaymentDrawer({
         />
       )}
     </>
-  );
-}
-
-export function AnalyticsPaymentTrend({
-  filters,
-}: {
-  filters: AnalyticsFilters;
-}) {
-  const [selection, setSelection] = useState<PaymentSelection | null>(null);
-  const query = analyticsSearchParams(filters).toString();
-  const result = useQuery<CompanyPayments>({
-    queryKey: queryKeys.companyAnalyticsPayments(query),
-    queryFn: () => api(`/statistics/company/payments?${query}`),
-    retry: false,
-  });
-  if (result.isPending || result.isError) {
-    return (
-      <Card
-        className="analytics-cash-chart"
-        title={<Typography.Title level={2}>Динамика платежей</Typography.Title>}
-      >
-        {result.isPending ? (
-          <Skeleton active />
-        ) : (
-          <Alert
-            type="error"
-            showIcon
-            message="Не удалось загрузить динамику платежей"
-            description={
-              <Space direction="vertical">
-                <span>{result.error.message}</span>
-                <Button onClick={() => void result.refetch()}>Повторить</Button>
-              </Space>
-            }
-          />
-        )}
-      </Card>
-    );
-  }
-  return (
-    <>
-      <CashChart data={result.data} open={setSelection} />
-      {selection && (
-        <PaymentDrawer
-          selection={selection}
-          filters={filters}
-          onClose={() => setSelection(null)}
-        />
-      )}
-    </>
-  );
-}
-
-function CashChart({
-  data,
-  open,
-}: {
-  data: CompanyPayments;
-  open: OpenSelection;
-}) {
-  const [table, setTable] = useState(false);
-  const [focused, setFocused] = useState<AnalyticsChartPoint | null>(null);
-  const points = useMemo(
-    () =>
-      analyticsChartPoints(
-        {
-          scope: data.scope,
-          daily: data.daily.map((r) => ({
-            date: r.date,
-            orderCount: r.paymentCount,
-            salesAmount: r.receiptsAmount,
-          })),
-          comparisonDaily: data.comparisonDaily.map((r) => ({
-            date: r.date,
-            orderCount: r.paymentCount,
-            salesAmount: r.receiptsAmount,
-          })),
-        },
-        'amount',
-      ),
-    [data],
-  );
-  const openPoint = useCallback(
-    (p: AnalyticsChartPoint) =>
-      open({
-        view: 'ledger',
-        dateFrom: p.dateFrom,
-        dateTo: p.dateTo,
-      }),
-    [open],
-  );
-  const shape = useCallback(
-    (props: unknown) => {
-      const { x, y, width, height, index } = props as {
-        x: number;
-        y: number;
-        width: number;
-        height: number;
-        index: number;
-      };
-      const point = points[index];
-      if (!point) return <g />;
-      return (
-        <rect
-          x={x}
-          y={height < 0 ? y + height : y}
-          width={width}
-          height={Math.abs(height)}
-          rx={3}
-          fill="#326b5b"
-          role="button"
-          tabIndex={0}
-          aria-label={`Платежи за ${analyticsRange(point.dateFrom, point.dateTo)}: ${analyticsMoney(point.salesAmount)}`}
-          aria-describedby="analytics-cash-tooltip"
-          onClick={() => openPoint(point)}
-          onFocus={() => setFocused(point)}
-          onBlur={() => setFocused(null)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              openPoint(point);
-            }
-          }}
-        />
-      );
-    },
-    [points, openPoint],
-  );
-  const hover = ({
-    active,
-    payload,
-  }: TooltipContentProps<TooltipValueType, string | number>) =>
-    active && payload?.[0] ? (
-      <CashTooltip point={payload[0].payload as AnalyticsChartPoint} />
-    ) : null;
-  return (
-    <Card
-      className="analytics-cash-chart"
-      title={<Typography.Title level={2}>Динамика платежей</Typography.Title>}
-    >
-      <div className="analytics-cash-chart-heading">
-        <Typography.Text type="secondary">
-          По дате платежа, включая заказы прошлых периодов.
-        </Typography.Text>
-      </div>
-      {!data.summary.paymentCount && !data.comparisonSummary?.paymentCount ? (
-        <Empty description="Нет платежей за выбранный период" />
-      ) : (
-        <div
-          className="analytics-trend-chart"
-          role="group"
-          aria-label="График платежей"
-        >
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart
-              data={points}
-              margin={{ top: 16, left: 0, right: 12, bottom: 0 }}
-            >
-              <CartesianGrid vertical={false} stroke="#e8ede6" />
-              <XAxis
-                dataKey="label"
-                tick={{ fontSize: 11, fill: '#76837b' }}
-                axisLine={false}
-                tickLine={false}
-                minTickGap={24}
-              />
-              <YAxis
-                width={66}
-                tick={{ fontSize: 11, fill: '#76837b' }}
-                axisLine={false}
-                tickLine={false}
-                tickFormatter={compact}
-              />
-              <Tooltip
-                active={focused ? false : undefined}
-                content={hover}
-                cursor={{ fill: '#eef3ed' }}
-              />
-              <Bar
-                dataKey="amount"
-                maxBarSize={34}
-                minPointSize={3}
-                isAnimationActive={false}
-                shape={shape}
-              />
-              {data.comparisonSummary && (
-                <Line
-                  dataKey="comparedAmount"
-                  stroke="#92a783"
-                  strokeWidth={2}
-                  strokeDasharray="5 4"
-                  dot={false}
-                  connectNulls={false}
-                  isAnimationActive={false}
-                />
-              )}
-            </ComposedChart>
-          </ResponsiveContainer>
-          {focused && (
-            <div className="analytics-bar-focus" id="analytics-cash-tooltip">
-              <CashTooltip point={focused} />
-            </div>
-          )}
-        </div>
-      )}
-      <div className="analytics-chart-footer">
-        <div className="analytics-chart-legend">
-          <span>
-            <i className="analytics-current-mark" />
-            Выбранный период
-          </span>
-          {data.comparisonSummary && (
-            <span>
-              <i className="analytics-previous-mark" />
-              Период сравнения
-            </span>
-          )}
-        </div>
-        <Button type="link" onClick={() => setTable(!table)}>
-          {table ? 'Скрыть таблицу' : 'Показать таблицу платежей'}
-        </Button>
-      </div>
-      {table && (
-        <Table
-          size="small"
-          rowKey="dateFrom"
-          dataSource={points}
-          pagination={false}
-          scroll={{ x: 500 }}
-          columns={[
-            {
-              title: 'Период',
-              key: 'period',
-              render: (_: unknown, p: AnalyticsChartPoint) => (
-                <Button type="link" onClick={() => openPoint(p)}>
-                  {analyticsRange(p.dateFrom, p.dateTo)}
-                </Button>
-              ),
-            },
-            {
-              title: 'Поступления',
-              dataIndex: 'salesAmount',
-              render: analyticsMoney,
-            },
-            { title: 'Операций всего', dataIndex: 'orderCount' },
-            ...(data.comparisonSummary
-              ? [
-                  {
-                    title: 'Сравнение',
-                    dataIndex: 'comparisonSalesAmount',
-                    render: (v: string | null) =>
-                      v === null ? '—' : analyticsMoney(v),
-                  },
-                ]
-              : []),
-          ]}
-        />
-      )}
-    </Card>
   );
 }
 
@@ -405,11 +87,20 @@ export function AnalyticsPayments({
         aria-label="Текущие остатки и рассрочки"
       >
         <div className="analytics-payment-section-heading">
-          <Typography.Title level={2}>Остатки и рассрочки</Typography.Title>
+          <Typography.Title level={2}>
+            Текущие остатки и рассрочки
+          </Typography.Title>
           <Typography.Text type="secondary">
-            На {formatOrderDate(data.exposure.asOfDate)} · по всем датам заказов
+            На {formatOrderDate(data.exposure.asOfDate)}
           </Typography.Text>
         </div>
+        <Typography.Paragraph
+          type="secondary"
+          className="analytics-payment-scope"
+        >
+          Период выше не ограничивает эти суммы. Салоны и создатели учитываются
+          по фильтрам.
+        </Typography.Paragraph>
         <div className="analytics-payment-exposure">
           {exposure.map((item) => (
             <button

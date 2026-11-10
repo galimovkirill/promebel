@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { UseQueryResult } from '@tanstack/react-query';
 import {
   Alert,
   Button,
@@ -9,8 +10,9 @@ import {
   Space,
   Typography,
 } from 'antd';
-import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import { useSearchParams } from 'react-router';
 import { api } from '../../api/client';
 import { queryKeys } from '../../api/query-keys';
 import type {
@@ -21,7 +23,7 @@ import type {
 } from '../../api/types';
 import { AnalyticsOverview } from './analytics-overview';
 import { AnalyticsShowrooms, AnalyticsTeam } from './analytics-team';
-import { AnalyticsPayments, AnalyticsPaymentTrend } from './analytics-payments';
+import { AnalyticsPayments } from './analytics-payments';
 import { AnalyticsComposition } from './analytics-composition';
 import { AnalyticsDetails } from './analytics-details';
 import type { AnalyticsDetailSelection } from './analytics-details';
@@ -31,22 +33,73 @@ import {
   AnalyticsFilterForm,
   defaultAnalyticsFilters,
   readAnalyticsFilters,
+  shortCreatorName,
 } from './analytics-filters';
 import type { AnalyticsFilters } from './analytics-filters';
 
 const range = (period: { dateFrom: string; dateTo: string }) =>
   `${formatOrderDate(period.dateFrom)} — ${formatOrderDate(period.dateTo)}`;
 
+function AnalyticsSection({
+  id,
+  label,
+  loadingLabel,
+  errorMessage,
+  result,
+  children,
+}: {
+  id?: string;
+  label: string;
+  loadingLabel: string;
+  errorMessage: string;
+  result: Pick<
+    UseQueryResult,
+    'data' | 'isError' | 'error' | 'isPending' | 'isPlaceholderData' | 'refetch'
+  >;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      id={id}
+      tabIndex={-1}
+      className="analytics-section"
+      aria-label={label}
+    >
+      {result.isError && (
+        <Alert
+          type="error"
+          showIcon
+          message={errorMessage}
+          description={
+            <Space direction="vertical">
+              <span>{result.error?.message}</span>
+              {Boolean(result.data) && (
+                <span>Показаны ранее загруженные данные.</span>
+              )}
+              <Button onClick={() => void result.refetch()}>Повторить</Button>
+            </Space>
+          }
+        />
+      )}
+      {(result.isPending || result.isPlaceholderData) && (
+        <Card aria-label={loadingLabel}>
+          <Skeleton active paragraph={{ rows: 5 }} />
+        </Card>
+      )}
+      {Boolean(result.data) && !result.isPlaceholderData && children}
+    </section>
+  );
+}
+
 export function AnalyticsPage() {
   const [params, setParams] = useSearchParams();
-  const view =
-    params.get('view') === 'composition'
-      ? 'composition'
-      : params.get('view') === 'payments'
-        ? 'payments'
-        : params.get('view') === 'team'
-          ? 'team'
-          : 'overview';
+  useEffect(() => {
+    if (params.has('view')) {
+      const next = new URLSearchParams(params);
+      next.delete('view');
+      setParams(next, { replace: true });
+    }
+  }, [params, setParams]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [detail, setDetail] = useState<AnalyticsDetailSelection | null>(null);
   const screens = Grid.useBreakpoint();
@@ -62,48 +115,43 @@ export function AnalyticsPage() {
   const overviewResult = useQuery<CompanyOverview>({
     queryKey: queryKeys.companyAnalyticsOverview(query),
     queryFn: () => api(`/statistics/company/overview?${query}`),
-    enabled: !urlError && view === 'overview',
+    enabled: !urlError,
     retry: false,
     placeholderData: (previous) => previous,
   });
   const teamResult = useQuery<CompanyTeam>({
     queryKey: queryKeys.companyAnalyticsTeam(query),
     queryFn: () => api(`/statistics/company/team?${query}`),
-    enabled: !urlError && (view === 'team' || view === 'overview'),
+    enabled: !urlError,
     retry: false,
     placeholderData: (previous) => previous,
   });
   const paymentsResult = useQuery<CompanyPayments>({
     queryKey: queryKeys.companyAnalyticsPayments(query),
     queryFn: () => api(`/statistics/company/payments?${query}`),
-    enabled: !urlError && view === 'payments',
+    enabled: !urlError,
     retry: false,
     placeholderData: (previous) => previous,
   });
   const compositionResult = useQuery<CompanyComposition>({
     queryKey: queryKeys.companyAnalyticsComposition(query),
     queryFn: () => api(`/statistics/company/composition?${query}`),
-    enabled: !urlError && view === 'composition',
+    enabled: !urlError,
     retry: false,
     placeholderData: (previous) => previous,
   });
-  const result =
-    view === 'composition'
-      ? compositionResult
-      : view === 'payments'
-        ? paymentsResult
-        : view === 'team'
-          ? teamResult
-          : overviewResult;
-  const data = result.data;
-  const resolvedFilters =
-    filters.allTime && data && !result.isPlaceholderData
-      ? { ...filters, ...data.scope.period }
-      : filters;
+  const context = [
+    overviewResult,
+    teamResult,
+    paymentsResult,
+    compositionResult,
+  ].find((result) => result.data && !result.isPlaceholderData)?.data;
+  const resolveFilters = (data: { scope: CompanyOverview['scope'] }) =>
+    filters.allTime ? { ...filters, ...data.scope.period } : filters;
+  const resolvedFilters = context ? resolveFilters(context) : filters;
   const apply = (next: AnalyticsFilters) => {
     setDetail(null);
     const nextParams = analyticsSearchParams(next);
-    if (view !== 'overview') nextParams.set('view', view);
     setParams(nextParams);
     setFiltersOpen(false);
   };
@@ -112,12 +160,37 @@ export function AnalyticsPage() {
     <AnalyticsFilterForm
       key={params.toString()}
       initial={filters}
-      options={data?.options}
+      options={context?.options}
       onApply={apply}
       onReset={reset}
     />
   );
   const selectedCount = filters.showroomIds.length + filters.creatorIds.length;
+  const appliedPeriod = filters.allTime ? 'За всё время' : range(filters);
+  const summarize = (labels: string[], empty: string) =>
+    labels.length
+      ? `${labels.slice(0, 2).join(', ')}${labels.length > 2 ? ` · ещё ${labels.length - 2}` : ''}`
+      : empty;
+  const showroomNames = filters.showroomIds.map(
+    (id) =>
+      context?.options.showrooms.find((s) => s.id === id)?.name ??
+      'Выбранный салон',
+  );
+  const creatorNames = filters.creatorIds.map((id) => {
+    const creator = context?.options.creators.find((c) => c.id === id);
+    return creator ? shortCreatorName(creator.name) : 'Выбранный сотрудник';
+  });
+  const openFilters = () => {
+    if (mobile) setFiltersOpen(true);
+    else {
+      document
+        .getElementById('analytics-filters')
+        ?.scrollIntoView({ block: 'start' });
+      document
+        .querySelector<HTMLElement>('#analytics-filters input')
+        ?.focus({ preventScroll: true });
+    }
+  };
   return (
     <div className="analytics-page">
       <header className="analytics-heading">
@@ -142,7 +215,11 @@ export function AnalyticsPage() {
           }
         />
       )}
-      <section className="analytics-filters" aria-label="Фильтры аналитики">
+      <section
+        id="analytics-filters"
+        className="analytics-filters"
+        aria-label="Фильтры аналитики"
+      >
         {mobile ? (
           <Button block onClick={() => setFiltersOpen(true)}>
             Фильтры{selectedCount ? ` · ${selectedCount}` : ''}
@@ -164,125 +241,136 @@ export function AnalyticsPage() {
           {filterForm}
         </Drawer>
       )}
+      {!urlError && (
+        <div
+          className="analytics-filter-summary"
+          role="region"
+          aria-label="Применённые фильтры"
+        >
+          <strong>Период: {appliedPeriod}</strong>
+          <span>Салоны: {summarize(showroomNames, 'все')}</span>
+          <span>Создатели: {summarize(creatorNames, 'все')}</span>
+        </div>
+      )}
       <section className="analytics-scope" aria-label="Период сравнения">
-        {!urlError && data && !result.isPlaceholderData && (
+        {!urlError && context && (
           <Typography.Text type="secondary">
-            {data.scope.comparisonPeriod
-              ? `Сравнение: ${range(data.scope.comparisonPeriod)}`
+            {context.scope.comparisonPeriod
+              ? `Сравнение: ${range(context.scope.comparisonPeriod)}`
               : 'Без сравнения'}
           </Typography.Text>
         )}
       </section>
-      <nav className="analytics-view-nav" aria-label="Разделы аналитики">
-        {(
-          [
-            { id: 'overview', label: 'Обзор' },
-            { id: 'team', label: 'Сотрудники' },
-            { id: 'payments', label: 'Рассрочки' },
-            { id: 'composition', label: 'Клиенты и состав' },
-          ] as const
-        ).map((tab) => {
-          const nextParams = new URLSearchParams(params);
-          if (tab.id === 'overview') nextParams.delete('view');
-          else nextParams.set('view', tab.id);
-          return (
-            <Link
-              key={tab.id}
-              to={`?${nextParams}`}
-              aria-current={view === tab.id ? 'page' : undefined}
-              onClick={() => setDetail(null)}
-            >
-              {tab.label}
-            </Link>
-          );
-        })}
-      </nav>
-      {result.isError && !urlError && (
-        <Alert
-          type="error"
-          showIcon
-          message="Не удалось загрузить данные аналитики"
-          description={
-            <Space direction="vertical">
-              <span>{result.error.message}</span>
-              {data && <span>Показаны ранее загруженные данные.</span>}
-              <Button onClick={() => void result.refetch()}>Повторить</Button>
-            </Space>
-          }
-        />
+      {!urlError && (
+        <nav
+          className="analytics-section-nav"
+          aria-label="Навигация по аналитике"
+        >
+          <div className="analytics-section-links">
+            {[
+              ['overview', 'Показатели'],
+              ['showrooms', 'Салоны'],
+              ['team', 'Сотрудники'],
+              ['payments', 'Рассрочки'],
+              ['composition', 'Клиенты'],
+            ].map(([id, label]) => (
+              <a
+                key={id}
+                href={`#analytics-${id === 'team' && (!teamResult.data || teamResult.isPlaceholderData) ? 'showrooms' : id}`}
+                onClick={() => {
+                  document
+                    .getElementById(`analytics-${id}`)
+                    ?.focus({ preventScroll: true });
+                }}
+              >
+                {label}
+              </a>
+            ))}
+          </div>
+          <div className="analytics-section-tools">
+            <span>{appliedPeriod}</span>
+            <Button onClick={openFilters}>Изменить фильтры</Button>
+          </div>
+        </nav>
       )}
-      {!urlError && (result.isPending || result.isPlaceholderData) && (
-        <Card aria-label="Загрузка данных аналитики">
-          <Skeleton active paragraph={{ rows: 5 }} />
-        </Card>
-      )}
-      {!urlError && data && !result.isPlaceholderData && (
-        <>
-          {view === 'composition' ? (
-            <AnalyticsComposition
-              key={query}
-              data={data as CompanyComposition}
-              filters={resolvedFilters}
-              openDetails={setDetail}
-            />
-          ) : view === 'payments' ? (
-            <AnalyticsPayments
-              key={query}
-              data={data as CompanyPayments}
-              filters={resolvedFilters}
-              openDetails={setDetail}
-            />
-          ) : view === 'team' ? (
-            <AnalyticsTeam
-              key={query}
-              data={data as CompanyTeam}
-              filters={resolvedFilters}
-              openDetails={setDetail}
-            />
-          ) : (
-            <AnalyticsOverview
-              showrooms={
+      {!urlError && (
+        <div className="analytics-sections">
+          <AnalyticsSection
+            id="analytics-overview"
+            label="Обзор"
+            loadingLabel="Загрузка данных аналитики"
+            errorMessage="Не удалось загрузить данные аналитики"
+            result={overviewResult}
+          >
+            {overviewResult.data && (
+              <AnalyticsOverview
+                data={overviewResult.data}
+                openDetails={setDetail}
+              />
+            )}
+          </AnalyticsSection>
+          <AnalyticsSection
+            id="analytics-showrooms"
+            label="Салоны и сотрудники"
+            loadingLabel="Загрузка показателей салонов"
+            errorMessage="Не удалось загрузить показатели салонов и сотрудников"
+            result={teamResult}
+          >
+            {teamResult.data && (
+              <>
                 <section
                   className="analytics-showrooms"
                   aria-label="Показатели салонов"
                 >
-                  {teamResult.isError ? (
-                    <Alert
-                      type="error"
-                      showIcon
-                      message="Не удалось загрузить показатели салонов"
-                      description={
-                        <Button onClick={() => void teamResult.refetch()}>
-                          Повторить загрузку салонов
-                        </Button>
-                      }
-                    />
-                  ) : teamResult.isPending || teamResult.isPlaceholderData ? (
-                    <Card aria-label="Загрузка показателей салонов">
-                      <Skeleton active paragraph={{ rows: 5 }} />
-                    </Card>
-                  ) : (
-                    <AnalyticsShowrooms
-                      key={query}
-                      data={teamResult.data}
-                      filters={
-                        filters.allTime
-                          ? { ...filters, ...teamResult.data.scope.period }
-                          : filters
-                      }
-                      openDetails={setDetail}
-                    />
-                  )}
+                  <AnalyticsShowrooms
+                    key={query}
+                    data={teamResult.data}
+                    filters={resolveFilters(teamResult.data)}
+                    openDetails={setDetail}
+                  />
                 </section>
-              }
-              paymentTrend={
-                <AnalyticsPaymentTrend key={query} filters={resolvedFilters} />
-              }
-              data={data as CompanyOverview}
-              openDetails={setDetail}
-            />
-          )}
-        </>
+                <AnalyticsTeam
+                  key={query}
+                  data={teamResult.data}
+                  filters={resolveFilters(teamResult.data)}
+                  openDetails={setDetail}
+                />
+              </>
+            )}
+          </AnalyticsSection>
+          <AnalyticsSection
+            id="analytics-payments"
+            label="Рассрочки"
+            loadingLabel="Загрузка данных рассрочек"
+            errorMessage="Не удалось загрузить данные рассрочек"
+            result={paymentsResult}
+          >
+            {paymentsResult.data && (
+              <AnalyticsPayments
+                key={query}
+                data={paymentsResult.data}
+                filters={resolveFilters(paymentsResult.data)}
+                openDetails={setDetail}
+              />
+            )}
+          </AnalyticsSection>
+          <AnalyticsSection
+            id="analytics-composition"
+            label="Клиенты и состав"
+            loadingLabel="Загрузка данных клиентов и состава"
+            errorMessage="Не удалось загрузить данные клиентов и состава"
+            result={compositionResult}
+          >
+            {compositionResult.data && (
+              <AnalyticsComposition
+                key={query}
+                data={compositionResult.data}
+                filters={resolveFilters(compositionResult.data)}
+                openDetails={setDetail}
+              />
+            )}
+          </AnalyticsSection>
+        </div>
       )}
       {detail && (
         <AnalyticsDetails
