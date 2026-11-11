@@ -4,9 +4,13 @@ The editable DOCX templates are derived from the corresponding worksheets in
 `Копия HSSL 2109.xlsx`. The source XLSX is not required at application runtime.
 The backend reads the selected DOCX for every new document revision, replaces
 its placeholders, and converts the result to PDF with LibreOffice Writer. In
-the Docker development stack, saved template changes are therefore used by the
-next generation request without rebuilding the image. Already generated PDF
-revisions remain unchanged.
+the Docker development stack, saved bundled template changes are used by the
+next generation request without rebuilding the image unless an administrator
+has uploaded a replacement. Uploaded replacements take priority and persist in
+`storage/contract-templates`; see [template management](../../../docs/settings.md#шаблоны-договоров).
+Already generated PDF revisions remain unchanged. The seven supported types
+are fixed in `src/modules/documents/contract-templates.ts`; introducing a new
+type also requires renderer and contract-generation code changes.
 
 `production_days` is stored on the order and defaults to 25 working days. The
 standard, installment, and legal-entity furniture templates use that saved

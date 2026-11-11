@@ -15,3 +15,5 @@ storage/contracts/*
 !storage/contracts/.gitkeep
 storage/order-attachments/*
 !storage/order-attachments/.gitkeep
+storage/contract-templates/*
+!storage/contract-templates/.gitkeep

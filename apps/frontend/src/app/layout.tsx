@@ -40,6 +40,7 @@ export function AppLayout() {
     '/analytics',
     '/users',
     '/app-settings',
+    '/contract-templates',
     '/mattresses',
   ].some(
     (path) =>
@@ -109,6 +110,13 @@ export function AppLayout() {
                       onClick={() => setAdminMenuOpen(false)}
                     >
                       Настройки фабрики
+                    </NavLink>
+                    <NavLink
+                      className="admin-menu-link"
+                      to="/contract-templates"
+                      onClick={() => setAdminMenuOpen(false)}
+                    >
+                      Шаблоны договоров
                     </NavLink>
                     <NavLink
                       className="admin-menu-link"

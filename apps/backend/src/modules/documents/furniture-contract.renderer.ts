@@ -1,10 +1,11 @@
+import { readContractTemplate } from './contract-templates';
 import Docxtemplater from 'docxtemplater';
 import PizZip from 'pizzip';
 import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -118,13 +119,6 @@ export type MandatoryContractRenderData = {
   totalAmount: string;
   customerDisplayName: string;
 };
-
-function templatePath(filename: string) {
-  return resolve(
-    process.env.DOCUMENT_TEMPLATE_DIR ?? resolve(process.cwd(), 'templates'),
-    filename,
-  );
-}
 
 function formatDate(value: Date) {
   return new Intl.DateTimeFormat('ru-RU', {
@@ -275,8 +269,7 @@ async function convertDocxToPdf(docx: Buffer) {
 export async function renderFurnitureContract(
   data: FurnitureContractRenderData,
 ): Promise<RenderedFurnitureContract> {
-  const path = templatePath('furniture-contract.docx');
-  const template = await readFile(path);
+  const template = await readContractTemplate('furniture-contract.docx');
   const templateHash = createHash('sha256').update(template).digest('hex');
   const templateVersion = `furniture-docx-v1-${templateHash.slice(0, 12)}`;
   const docx = renderDocx(template, {
@@ -294,7 +287,7 @@ async function renderTemplate(
   prefix: string,
   values: Record<string, unknown>,
 ) {
-  const template = await readFile(templatePath(filename));
+  const template = await readContractTemplate(filename);
   const templateHash = createHash('sha256').update(template).digest('hex');
   const docx = renderDocx(template, values);
   return {

@@ -83,6 +83,7 @@ services:
     networks: [web, database]
     volumes:
       - ./storage/contracts:/app/storage/contracts
+      - ./storage/contract-templates:/app/storage/contract-templates
       - ./storage/order-attachments:/app/storage/order-attachments
     read_only: true
     tmpfs: [/tmp]

@@ -17,7 +17,7 @@ make verify SCOPE=backend
 
 This generates the Prisma client without connecting to a database, builds the
 backend once, then runs an explicit allowlist: configuration, blacklist access, factory-settings
-access, mattress catalogue access/validation, customer pagination, payment access, employee filtering and statistics controller tests. Controller
+access, contract-template access/file validation, mattress catalogue access/validation, customer pagination, payment access, employee filtering and statistics controller tests. Controller
 suites use real validation/guards with an in-memory Prisma substitute. Working
 database/admin environment variables are removed from child processes. Local
 HTTP sockets are still required. No PostgreSQL, migrations or data fixtures run.

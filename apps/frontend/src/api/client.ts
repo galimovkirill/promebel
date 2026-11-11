@@ -107,48 +107,50 @@ async function executeRequest<T>(
       message?: string | string[];
     };
     const messages: Record<number, string> = {
-      400: path.includes('/attachments')
-        ? 'Проверьте файл и его название и попробуйте ещё раз.'
-        : path.startsWith('/users')
-          ? 'Проверьте данные пользователя и попробуйте ещё раз.'
-          : path.startsWith('/orders')
-            ? body.message === 'Invalid customer assignment.'
-              ? 'Выбранный покупатель недоступен. Выберите другого покупателя и попробуйте ещё раз.'
-              : body.message === 'Invalid showroom assignment.'
-                ? 'Выбранный салон недоступен. Выберите другой салон и попробуйте ещё раз.'
-                : 'Проверьте данные заказа и попробуйте ещё раз.'
-            : path.includes('/payments') &&
-                body.message ===
-                  'Payment cannot exceed the remaining installment balance.'
-              ? 'Сумма превышает общий остаток по графику рассрочки.'
+      400: path.startsWith('/contract-templates')
+        ? 'Некорректный шаблон DOCX. Используйте переменные исходного шаблона и файл размером до 5 МБ.'
+        : path.includes('/attachments')
+          ? 'Проверьте файл и его название и попробуйте ещё раз.'
+          : path.startsWith('/users')
+            ? 'Проверьте данные пользователя и попробуйте ещё раз.'
+            : path.startsWith('/orders')
+              ? body.message === 'Invalid customer assignment.'
+                ? 'Выбранный покупатель недоступен. Выберите другого покупателя и попробуйте ещё раз.'
+                : body.message === 'Invalid showroom assignment.'
+                  ? 'Выбранный салон недоступен. Выберите другой салон и попробуйте ещё раз.'
+                  : 'Проверьте данные заказа и попробуйте ещё раз.'
               : path.includes('/payments') &&
-                  body.message === 'Select an installment schedule payment.'
-                ? 'Выберите платёж по графику.'
+                  body.message ===
+                    'Payment cannot exceed the remaining installment balance.'
+                ? 'Сумма превышает общий остаток по графику рассрочки.'
                 : path.includes('/payments') &&
-                    body.message ===
-                      'Payment amount cannot be less than the required installment amount.'
-                  ? 'Сумма не может быть меньше обязательного платежа по графику.'
+                    body.message === 'Select an installment schedule payment.'
+                  ? 'Выберите платёж по графику.'
                   : path.includes('/payments') &&
                       body.message ===
-                        'Installment payments must be recorded in schedule order.'
-                    ? 'Сначала необходимо оплатить предыдущий платёж по графику.'
+                        'Payment amount cannot be less than the required installment amount.'
+                    ? 'Сумма не может быть меньше обязательного платежа по графику.'
                     : path.includes('/payments') &&
                         body.message ===
-                          'Installment contracts require schedule payments after prepayment.'
-                      ? 'После предоплаты вносите платежи по графику рассрочки.'
+                          'Installment payments must be recorded in schedule order.'
+                      ? 'Сначала необходимо оплатить предыдущий платёж по графику.'
                       : path.includes('/payments') &&
                           body.message ===
-                            'A payment purpose is required for furniture and mattress contracts.'
-                        ? 'Выберите назначение платежа.'
+                            'Installment contracts require schedule payments after prepayment.'
+                        ? 'После предоплаты вносите платежи по графику рассрочки.'
                         : path.includes('/payments') &&
                             body.message ===
-                              'The required prepayment must be fully paid before additional or installment payments.'
-                          ? 'Сначала полностью внесите обязательную предоплату.'
+                              'A payment purpose is required for furniture and mattress contracts.'
+                          ? 'Выберите назначение платежа.'
                           : path.includes('/payments') &&
                               body.message ===
-                                'Prepayment cannot exceed the remaining required prepayment.'
-                            ? 'Сумма превышает остаток обязательной предоплаты.'
-                            : 'Проверьте введённые данные и попробуйте ещё раз.',
+                                'The required prepayment must be fully paid before additional or installment payments.'
+                            ? 'Сначала полностью внесите обязательную предоплату.'
+                            : path.includes('/payments') &&
+                                body.message ===
+                                  'Prepayment cannot exceed the remaining required prepayment.'
+                              ? 'Сумма превышает остаток обязательной предоплаты.'
+                              : 'Проверьте введённые данные и попробуйте ещё раз.',
       401:
         path === '/auth/login'
           ? 'Неверная электронная почта или пароль.'

@@ -23,6 +23,7 @@ test('admin sections are grouped in the management menu', async ({
     'Аналитика',
     'Сотрудники',
     'Настройки фабрики',
+    'Шаблоны договоров',
     'Матрасы',
   ]);
   await page.screenshot({

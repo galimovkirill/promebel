@@ -41,6 +41,9 @@ export function canAccess(
   if (resource === 'mattresses') {
     return ['list', 'create', 'edit'].includes(action) && role === 'admin';
   }
+  if (resource === 'contract-templates') {
+    return ['list', 'show', 'edit'].includes(action) && role === 'admin';
+  }
   if (resource === 'factory-settings') {
     return ['list', 'edit'].includes(action) && role === 'admin';
   }

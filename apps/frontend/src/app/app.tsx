@@ -48,6 +48,11 @@ const MattressesPage = lazy(() =>
     default: module.MattressesPage,
   })),
 );
+const ContractTemplatesPage = lazy(() =>
+  import('../features/contract-templates/contract-templates-page').then(
+    (module) => ({ default: module.ContractTemplatesPage }),
+  ),
+);
 const SettingsPage = lazy(() =>
   import('../features/settings/settings-page').then((module) => ({
     default: module.SettingsPage,
@@ -153,6 +158,11 @@ function RefineApp() {
           list: '/app-settings',
           meta: { label: 'Настройки фабрики' },
         },
+        {
+          name: 'contract-templates',
+          list: '/contract-templates',
+          meta: { label: 'Шаблоны договоров' },
+        },
         { name: 'mattresses', list: '/mattresses', meta: { label: 'Матрасы' } },
         { name: 'showrooms', list: '/showrooms', meta: { label: 'Салоны' } },
         {
@@ -197,6 +207,14 @@ function RefineApp() {
               element={
                 <AdminOnly>
                   <UsersPage />
+                </AdminOnly>
+              }
+            />
+            <Route
+              path="/contract-templates"
+              element={
+                <AdminOnly>
+                  <ContractTemplatesPage />
                 </AdminOnly>
               }
             />
