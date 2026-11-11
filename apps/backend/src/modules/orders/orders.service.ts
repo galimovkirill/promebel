@@ -157,8 +157,31 @@ function jsonEquals(left: Prisma.JsonValue, right: Prisma.InputJsonValue) {
   return isDeepStrictEqual(left, right);
 }
 
-type NormalizedMattress = MattressInputDto & { key: string };
-function normalizeMattresses(input: MattressInputDto[] | undefined) {
+type ResolvedMattress = MattressInputDto & {
+  modelName: string | null;
+  modelDescription: string | null;
+};
+type NormalizedMattress = ResolvedMattress & { key: string };
+function mattressKey(value: {
+  catalogueVariantId?: string | null;
+  modelName?: string | null;
+  series: string;
+  widthMm: number;
+  lengthMm: number;
+  cover: string;
+}) {
+  return (
+    value.catalogueVariantId?.toLowerCase() ??
+    [
+      value.series.toLocaleLowerCase('en-US'),
+      value.modelName?.toLocaleLowerCase('en-US') ?? '',
+      value.widthMm,
+      value.lengthMm,
+      value.cover.toLocaleLowerCase('en-US'),
+    ].join('|')
+  );
+}
+function normalizeMattresses(input: ResolvedMattress[] | undefined) {
   if (input === undefined) return undefined;
   const grouped = new Map<string, NormalizedMattress>();
   for (const mattress of input) {
@@ -167,12 +190,7 @@ function normalizeMattresses(input: MattressInputDto[] | undefined) {
       series: mattress.series.trim(),
       cover: mattress.cover.trim(),
     };
-    const key = [
-      normalized.series.toLocaleLowerCase('en-US'),
-      normalized.widthMm,
-      normalized.lengthMm,
-      normalized.cover.toLocaleLowerCase('en-US'),
-    ].join('|');
+    const key = mattressKey(normalized);
     const existing = grouped.get(key);
     if (!existing) {
       grouped.set(key, { ...normalized, key });
@@ -655,9 +673,9 @@ export class OrdersService {
     baseNumber: string,
     contractDate: Date,
     snapshot: Prisma.InputJsonValue,
-    mattresses: NormalizedMattress[] | undefined,
+    input: MattressInputDto[] | undefined,
   ) {
-    if (mattresses === undefined) return;
+    if (input === undefined) return;
     const existing = await tx.contract.findMany({
       where: { orderId, kind: 'mattress' },
       include: {
@@ -667,22 +685,78 @@ export class OrdersService {
       orderBy: { sequence: 'asc' },
     });
     const byId = new Map(existing.map((contract) => [contract.id, contract]));
+    const resolved: ResolvedMattress[] = [];
+    for (const item of input) {
+      const prior = item.id ? byId.get(item.id) : undefined;
+      if (item.id && !prior)
+        throw new BadRequestException('Invalid mattress contract assignment.');
+      const saved = prior?.mattressDetails;
+      if (
+        saved &&
+        (!item.catalogueVariantId ||
+          item.catalogueVariantId.toLowerCase() === saved.catalogueVariantId)
+      ) {
+        // Catalogue edits/archiving never rewrite an agreed contract snapshot.
+        if (saved.modelName !== null) {
+          if (!saved.unitPrice.equals(item.unitPrice))
+            throw new ConflictException(
+              'Цена сохранённого матраса недоступна для ручного изменения.',
+            );
+          resolved.push({
+            ...item,
+            series: saved.series,
+            widthMm: saved.widthMm,
+            lengthMm: saved.lengthMm,
+            cover: saved.cover,
+            catalogueVariantId: saved.catalogueVariantId ?? undefined,
+            modelName: saved.modelName,
+            modelDescription: saved.modelDescription,
+            unitPrice: saved.unitPrice.toFixed(2),
+          });
+        } else {
+          // Historical contracts predate the catalogue and remain editable via API.
+          resolved.push({ ...item, modelName: null, modelDescription: null });
+        }
+        continue;
+      }
+      if (!item.catalogueVariantId)
+        throw new BadRequestException('Выберите матрас из каталога.');
+      const variant = await tx.mattressVariant.findFirst({
+        where: {
+          id: item.catalogueVariantId,
+          isActive: true,
+          cover: { isActive: true },
+          model: { isActive: true, series: { isActive: true } },
+        },
+        include: { cover: true, model: { include: { series: true } } },
+      });
+      if (!variant)
+        throw new BadRequestException(
+          'Выбранный матрас больше недоступен. Обновите каталог и выберите другой вариант.',
+        );
+      if (!variant.unitPrice.equals(item.unitPrice))
+        throw new ConflictException(
+          'Цена матраса изменилась. Обновите каталог и выберите вариант повторно.',
+        );
+      resolved.push({
+        ...item,
+        catalogueVariantId: variant.id,
+        series: variant.model.series.name,
+        modelName: variant.model.name,
+        modelDescription: variant.model.description,
+        widthMm: variant.widthMm,
+        lengthMm: variant.lengthMm,
+        cover: variant.cover.name,
+        unitPrice: variant.unitPrice.toFixed(2),
+      });
+    }
+    const mattresses = normalizeMattresses(resolved)!;
     const byKey = new Map(
-      existing.flatMap((contract) => {
-        const details = contract.mattressDetails;
-        if (!details) return [];
-        return [
-          [
-            [
-              details.series.toLocaleLowerCase('en-US'),
-              details.widthMm,
-              details.lengthMm,
-              details.cover.toLocaleLowerCase('en-US'),
-            ].join('|'),
-            contract,
-          ] as const,
-        ];
-      }),
+      existing.flatMap((contract) =>
+        contract.mattressDetails
+          ? [[mattressKey(contract.mattressDetails), contract] as const]
+          : [],
+      ),
     );
     const retained = new Set<string>();
     let nextSequence =
@@ -727,7 +801,11 @@ export class OrdersService {
               match.totalAmount.equals(totalAmount) &&
               match.requiredPrepayment.equals(requiredPrepayment) &&
               jsonEquals(match.customerSnapshot, snapshot) &&
-              details?.series === mattress.series &&
+              details?.catalogueVariantId ===
+                (mattress.catalogueVariantId ?? null) &&
+              details.modelName === mattress.modelName &&
+              details.modelDescription === mattress.modelDescription &&
+              details.series === mattress.series &&
               details.widthMm === mattress.widthMm &&
               details.lengthMm === mattress.lengthMm &&
               details.cover === mattress.cover &&
@@ -753,6 +831,9 @@ export class OrdersService {
         await tx.mattressContractDetails.update({
           where: { contractId },
           data: {
+            catalogueVariantId: mattress.catalogueVariantId ?? null,
+            modelName: mattress.modelName,
+            modelDescription: mattress.modelDescription,
             series: mattress.series,
             widthMm: mattress.widthMm,
             lengthMm: mattress.lengthMm,
@@ -776,6 +857,9 @@ export class OrdersService {
             customerSnapshot: snapshot,
             mattressDetails: {
               create: {
+                catalogueVariantId: mattress.catalogueVariantId ?? null,
+                modelName: mattress.modelName,
+                modelDescription: mattress.modelDescription,
                 series: mattress.series,
                 widthMm: mattress.widthMm,
                 lengthMm: mattress.lengthMm,
@@ -1059,7 +1143,7 @@ export class OrdersService {
     createdById?: string,
   ) {
     const baseNumber = input.contractNumber.replace(/(?:\/Р|\/ЮР)+$/u, '');
-    const mattresses = normalizeMattresses(input.mattresses);
+    const mattresses = input.mattresses;
     if (!input.hasFurniture && input.hasInstallment) {
       throw new BadRequestException(
         'Installments require a furniture contract.',

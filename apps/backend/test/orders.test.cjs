@@ -109,6 +109,12 @@ test('employees manage orders; only administrators may delete', async (t) => {
   }
   const suffix = randomBytes(6).toString('hex');
   let assignments;
+  const catalogueSeriesId = randomUUID();
+  const catalogueCoverId = randomUUID();
+  const catalogueModelId = randomUUID();
+  const catalogueVariants = Object.fromEntries(
+    ['60000', '30000', '100.03', '50'].map((price) => [price, randomUUID()]),
+  );
   const password = 'Orders-test-password-42';
   const agents = {};
   const users = {};
@@ -132,6 +138,30 @@ test('employees manage orders; only administrators may delete', async (t) => {
     assemblyCost: '5000.25',
   };
   try {
+    await prisma.mattressSeries.create({
+      data: { id: catalogueSeriesId, name: `Order test ${suffix}` },
+    });
+    await prisma.mattressCover.create({
+      data: { id: catalogueCoverId, name: `Test cover ${suffix}` },
+    });
+    await prisma.mattressModel.create({
+      data: {
+        id: catalogueModelId,
+        seriesId: catalogueSeriesId,
+        name: 'Order model',
+        description: 'Catalogue snapshot test',
+      },
+    });
+    await prisma.mattressVariant.createMany({
+      data: Object.entries(catalogueVariants).map(([price, id]) => ({
+        id,
+        modelId: catalogueModelId,
+        coverId: catalogueCoverId,
+        widthMm: { 60000: 800, 30000: 900, 100.03: 1000, 50: 1100 }[price],
+        lengthMm: 2000,
+        unitPrice: price,
+      })),
+    });
     assignments = await createOrderAssignments(prisma, suffix);
     Object.assign(input, assignments);
     for (const role of roles) {
@@ -168,6 +198,218 @@ test('employees manage orders; only administrators may delete', async (t) => {
       agents[role]
         .delete(`/api/v1/orders/${id}`)
         .set('X-CSRF-Token', agents[role].token);
+    await t.test(
+      'catalogue mattresses validate availability and price, preserve snapshots and roll back invalid replacements',
+      async () => {
+        const line = {
+          catalogueVariantId: catalogueVariants['60000'],
+          series: 'forged series',
+          widthMm: 1,
+          lengthMm: 2,
+          cover: 'forged cover',
+          quantity: 1,
+          unitPrice: '60000',
+          requiredPrepayment: '20000',
+          modelName: 'forged model',
+          modelDescription: 'forged description',
+        };
+        const manual = { ...line };
+        delete manual.catalogueVariantId;
+        const before = await prisma.order.count();
+        await create('designer', {
+          ...input,
+          contractNumber: `Catalogue-missing-${suffix}`,
+          mattresses: [manual],
+        }).expect(400);
+        await create('designer', {
+          ...input,
+          contractNumber: `Catalogue-price-${suffix}`,
+          mattresses: [{ ...line, unitPrice: '1' }],
+        }).expect(409);
+        for (const [table, id] of [
+          [prisma.mattressVariant, line.catalogueVariantId],
+          [prisma.mattressModel, catalogueModelId],
+          [prisma.mattressCover, catalogueCoverId],
+          [prisma.mattressSeries, catalogueSeriesId],
+        ]) {
+          await table.update({ where: { id }, data: { isActive: false } });
+          try {
+            await create('designer', {
+              ...input,
+              contractNumber: `Catalogue-inactive-${suffix}`,
+              mattresses: [line],
+            }).expect(400);
+          } finally {
+            await table.update({ where: { id }, data: { isActive: true } });
+          }
+        }
+        assert.equal(await prisma.order.count(), before);
+        const created = (
+          await create('designer', {
+            ...input,
+            contractNumber: `Catalogue-${suffix}`,
+            mattresses: [line],
+          }).expect(201)
+        ).body;
+        ids.push(created.id);
+        const mattress = created.contracts.find(
+          (contract) => contract.kind === 'mattress',
+        );
+        assert.equal(
+          mattress.mattressDetails.catalogueVariantId,
+          line.catalogueVariantId,
+        );
+        assert.equal(mattress.mattressDetails.modelName, 'Order model');
+        assert.equal(
+          mattress.mattressDetails.modelDescription,
+          'Catalogue snapshot test',
+        );
+        assert.equal(mattress.mattressDetails.series, `Order test ${suffix}`);
+        assert.equal(mattress.mattressDetails.widthMm, 800);
+        assert.equal(mattress.mattressDetails.cover, `Test cover ${suffix}`);
+        await prisma.mattressModel.update({
+          where: { id: catalogueModelId },
+          data: {
+            name: 'Renamed',
+            description: 'New description',
+            isActive: false,
+          },
+        });
+        await prisma.mattressVariant.update({
+          where: { id: line.catalogueVariantId },
+          data: { unitPrice: '61000' },
+        });
+        try {
+          const saved = (
+            await update('designer', created.id, {
+              ...input,
+              contractNumber: created.number,
+              version: created.version,
+              mattresses: [{ ...line, id: mattress.id, quantity: 2 }],
+            }).expect(200)
+          ).body;
+          const details = saved.contracts.find(
+            (contract) => contract.kind === 'mattress',
+          ).mattressDetails;
+          assert.deepEqual(details, {
+            ...mattress.mattressDetails,
+            quantity: 2,
+          });
+          await update('designer', created.id, {
+            ...input,
+            contractNumber: created.number,
+            version: saved.version,
+            comment: 'Must roll back',
+            mattresses: [
+              {
+                ...line,
+                id: mattress.id,
+                catalogueVariantId: catalogueVariants['30000'],
+                unitPrice: '30000',
+              },
+            ],
+          }).expect(400);
+          const unchanged = (await readOrder(agents.designer, created.id)).body;
+          assert.equal(unchanged.version, saved.version);
+          assert.equal(unchanged.comment, saved.comment);
+          assert.deepEqual(
+            unchanged.contracts.find((contract) => contract.kind === 'mattress')
+              .mattressDetails,
+            details,
+          );
+        } finally {
+          await prisma.mattressModel.update({
+            where: { id: catalogueModelId },
+            data: {
+              name: 'Order model',
+              description: 'Catalogue snapshot test',
+              isActive: true,
+            },
+          });
+          await prisma.mattressVariant.update({
+            where: { id: line.catalogueVariantId },
+            data: { unitPrice: '60000' },
+          });
+        }
+        const spare = await prisma.mattressVariant.create({
+          data: {
+            id: randomUUID(),
+            modelId: catalogueModelId,
+            coverId: catalogueCoverId,
+            widthMm: 999,
+            lengthMm: 2000,
+            unitPrice: '60000',
+          },
+        });
+        const linked = (
+          await create('admin', {
+            ...input,
+            contractNumber: `Catalogue-delete-${suffix}`,
+            mattresses: [{ ...line, catalogueVariantId: spare.id }],
+          }).expect(201)
+        ).body;
+        ids.push(linked.id);
+        const linkedDetails = linked.contracts.find(
+          (contract) => contract.kind === 'mattress',
+        ).mattressDetails;
+        await prisma.mattressVariant.delete({ where: { id: spare.id } });
+        const detached = (
+          await readOrder(agents.admin, linked.id)
+        ).body.contracts.find(
+          (contract) => contract.kind === 'mattress',
+        ).mattressDetails;
+        assert.deepEqual(detached, {
+          ...linkedDetails,
+          catalogueVariantId: null,
+        });
+        const otherModelId = randomUUID();
+        try {
+          await prisma.mattressModel.create({
+            data: {
+              id: otherModelId,
+              seriesId: catalogueSeriesId,
+              name: 'Different model',
+              description: 'Same size and cover',
+            },
+          });
+          const otherVariant = await prisma.mattressVariant.create({
+            data: {
+              id: randomUUID(),
+              modelId: otherModelId,
+              coverId: catalogueCoverId,
+              widthMm: 800,
+              lengthMm: 2000,
+              unitPrice: '60000',
+            },
+          });
+          const distinct = (
+            await create('designer', {
+              ...input,
+              contractNumber: `Catalogue-models-${suffix}`,
+              mattresses: [
+                line,
+                { ...line, catalogueVariantId: otherVariant.id },
+              ],
+            }).expect(201)
+          ).body;
+          ids.push(distinct.id);
+          assert.deepEqual(
+            distinct.contracts
+              .filter((contract) => contract.kind === 'mattress')
+              .map((contract) => contract.mattressDetails.modelName)
+              .sort(),
+            ['Different model', 'Order model'],
+          );
+        } finally {
+          await prisma.mattressVariant.deleteMany({
+            where: { modelId: otherModelId },
+          });
+          await prisma.mattressModel.deleteMany({
+            where: { id: otherModelId },
+          });
+        }
+      },
+    );
     await t.test(
       'authentication, CSRF and user management boundaries',
       async () => {
@@ -329,6 +571,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
                 lengthMm: 2000,
                 cover: 'Тест',
                 quantity: 1,
+                catalogueVariantId: catalogueVariants['50'],
                 unitPrice: '50',
                 requiredPrepayment: '50',
               },
@@ -437,6 +680,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
               mattresses: mattress
                 ? [
                     {
+                      catalogueVariantId: catalogueVariants['100.03'],
                       series: 'Проверка',
                       widthMm: 900,
                       lengthMm: 2000,
@@ -466,12 +710,12 @@ test('employees manage orders; only administrators may delete', async (t) => {
         assert.equal(overview.summary.salesAmount, '1335.41');
         assert.equal(overview.summary.orderCount, 3);
         assert.equal(overview.summary.averageOrderAmount, '445.14');
-        assert.equal(overview.daily[0].salesAmount, '1335.41');
         assert.equal(overview.mix.services, '35.35');
         const team = (
           await agents.admin.get(`${base}/team?${params}`).expect(200)
         ).body;
         assert.equal(team.summary.salesAmount, '1335.41');
+        assert.equal(team.daily[0].salesAmount, '1335.41');
         assert.equal(
           team.showrooms.find((row) => row.id === assignments.showroomId)
             .metrics.salesAmount,
@@ -636,6 +880,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
           contractNumber: `Агрегат-${suffix}`,
           mattresses: [
             {
+              catalogueVariantId: catalogueVariants['60000'],
               series: 'Privilege Mustang',
               widthMm: 1800,
               lengthMm: 1900,
@@ -645,6 +890,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
               requiredPrepayment: '20000',
             },
             {
+              catalogueVariantId: catalogueVariants['60000'],
               series: ' privilege mustang ',
               widthMm: 1800,
               lengthMm: 1900,
@@ -865,6 +1111,15 @@ test('employees manage orders; only administrators may delete', async (t) => {
           mattressDocument.body.templateVersion,
           /^mattress-docx-v1-[0-9a-f]{12}$/,
         );
+        const renderedMattressXml = new (require('pizzip'))(
+          readFileSync(join(documentStorage, 'last-rendered.docx')),
+        )
+          .file('word/document.xml')
+          .asText();
+        assert.ok(renderedMattressXml.includes('Order model'));
+        assert.ok(renderedMattressXml.includes(`Order test ${suffix}`));
+        assert.ok(!renderedMattressXml.includes('{{'));
+
         const download = await agents.designer
           .get(`/api/v1/contracts/${furniture.id}/documents/latest`)
           .expect('Content-Type', /application\/pdf/)
@@ -929,6 +1184,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
               requiredPrepayment: issuedMattress.requiredPrepayment,
             },
             {
+              catalogueVariantId: catalogueVariants['30000'],
               series: 'Separate model',
               widthMm: 900,
               lengthMm: 2000,
@@ -1003,6 +1259,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
           assemblyCost: '0',
           mattresses: [
             {
+              catalogueVariantId: catalogueVariants['30000'],
               series: 'Solo',
               widthMm: 900,
               lengthMm: 2000,
@@ -1067,6 +1324,7 @@ test('employees manage orders; only administrators may delete', async (t) => {
           contractNumber: `Payment-history-${suffix}`,
           mattresses: [
             {
+              catalogueVariantId: catalogueVariants['30000'],
               series: 'Protected mattress',
               widthMm: 1600,
               lengthMm: 2000,
@@ -3064,6 +3322,14 @@ test('employees manage orders; only administrators may delete', async (t) => {
       data: originalSellerSettings,
     });
     await prisma.order.deleteMany({ where: { id: { in: ids } } });
+    await prisma.mattressVariant.deleteMany({
+      where: { modelId: catalogueModelId },
+    });
+    await prisma.mattressModel.deleteMany({ where: { id: catalogueModelId } });
+    await prisma.mattressCover.deleteMany({ where: { id: catalogueCoverId } });
+    await prisma.mattressSeries.deleteMany({
+      where: { id: catalogueSeriesId },
+    });
     await prisma.customer.deleteMany({ where: { id: { in: customerIds } } });
     await prisma.user.deleteMany({
       where: { email: { endsWith: `${suffix}@orders.test` } },

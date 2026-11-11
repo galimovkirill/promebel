@@ -1046,20 +1046,26 @@ test('order editing adds a mattress contract without installment controls', asyn
   await dialog
     .getByRole('button', { name: 'Добавить договор на матрас' })
     .click();
-  await expect(dialog.getByLabel('Серия')).toHaveAttribute(
-    'placeholder',
-    'Например, Комфорт',
+  for (const [label, value] of [
+    ['Серия', 'Optimal'],
+    ['Модель', 'Clipper'],
+    ['Ширина (мм)', '800'],
+    ['Длина (мм)', '1900'],
+    ['Чехол', 'Трикотаж'],
+  ]) {
+    await dialog.getByRole('combobox', { name: label, exact: true }).click();
+    await page
+      .locator('.ant-select-dropdown:visible .ant-select-item-option-content')
+      .filter({ hasText: new RegExp(`^${value}$`) })
+      .click();
+    await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+  }
+  await expect(dialog.getByLabel('Цена за единицу')).toHaveValue('18.430');
+  await expect(dialog.getByLabel('Цена за единицу')).toHaveAttribute(
+    'readonly',
+    '',
   );
-  await expect(dialog.getByLabel('Ширина (мм)')).toHaveAttribute(
-    'placeholder',
-    'Например, 1600',
-  );
-  await dialog.getByLabel('Серия').fill('Privilege Mustang');
-  await dialog.getByLabel('Чехол').fill('Jersey');
-  await dialog.getByLabel('Ширина (мм)').fill('1800');
-  await dialog.getByLabel('Длина (мм)').fill('1900');
   await dialog.getByLabel('Количество').fill('2');
-  await dialog.getByLabel('Цена за единицу').fill('60000');
   await dialog.getByLabel('Предоплата за матрас').fill('20000');
   await expect(
     dialog.getByRole('checkbox', { name: 'Рассрочка' }),
@@ -1069,12 +1075,13 @@ test('order editing adds a mattress contract without installment controls', asyn
   expect(api.mutations.at(-1)?.body).toMatchObject({
     mattresses: [
       {
-        series: 'Privilege Mustang',
-        cover: 'Jersey',
-        widthMm: 1800,
+        catalogueVariantId: '60000000-0000-4000-8004-000000000002',
+        series: 'Optimal',
+        cover: 'Трикотаж',
+        widthMm: 800,
         lengthMm: 1900,
         quantity: 2,
-        unitPrice: '60000',
+        unitPrice: '18430.00',
         requiredPrepayment: '20000',
       },
     ],
@@ -1318,6 +1325,9 @@ test('admin can generate every supported unissued contract from the download lis
         latestMandatoryDocument: null,
         paidAmount: '0.00',
         mattressDetails: {
+          catalogueVariantId: null,
+          modelName: null,
+          modelDescription: null,
           series: 'Privilege Mustang',
           widthMm: 1800,
           lengthMm: 2000,

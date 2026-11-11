@@ -20,6 +20,8 @@ import {
 } from 'antd';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
+import type { components } from '../../api/schema';
+import { MattressCatalogueFields } from './mattress-catalogue-fields';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { ELEVATOR_LABELS } from '../../api/types';
@@ -125,6 +127,14 @@ export function OrderModal({
     retry: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
+  });
+  const mattressCatalogue = useQuery({
+    queryKey: ['mattresses', 'order-selection'],
+    queryFn: () =>
+      api<components['schemas']['MattressCatalogueDto']>('/mattresses'),
+    enabled: open && activeFormTab === 'mattresses' && !isLegalEntity,
+    retry: false,
+    refetchOnWindowFocus: false,
   });
   const prepaymentPercent = hasInstallment
     ? prepaymentSettings.data?.installmentPrepaymentPercent
@@ -325,6 +335,8 @@ export function OrderModal({
         )
         .map((contract) => ({
           id: contract.id,
+          catalogueVariantId:
+            contract.mattressDetails!.catalogueVariantId ?? undefined,
           series: contract.mattressDetails!.series,
           widthMm: contract.mattressDetails!.widthMm,
           lengthMm: contract.mattressDetails!.lengthMm,
@@ -385,6 +397,13 @@ export function OrderModal({
     };
     const onError = (error: HttpError) => {
       setError(error.message);
+      if (
+        (error.statusCode === 409 &&
+          error.message.startsWith('Цена матраса изменилась.')) ||
+        (error.statusCode === 400 &&
+          error.message.startsWith('Выбранный матрас больше недоступен.'))
+      )
+        void mattressCatalogue.refetch();
       if (
         error.statusCode === 409 &&
         error.message.startsWith('Заказ с таким номером договора')
@@ -1147,6 +1166,33 @@ export function OrderModal({
                       size="middle"
                       style={{ width: '100%' }}
                     >
+                      {mattressCatalogue.isFetching && (
+                        <Typography.Text role="status">
+                          Загрузка каталога матрасов…
+                        </Typography.Text>
+                      )}
+                      {mattressCatalogue.isError && (
+                        <Alert
+                          type="error"
+                          message="Не удалось загрузить каталог матрасов."
+                          action={
+                            <Button
+                              onClick={() => void mattressCatalogue.refetch()}
+                            >
+                              Повторить загрузку каталога
+                            </Button>
+                          }
+                        />
+                      )}
+                      {mattressCatalogue.data &&
+                        !mattressCatalogue.data.models.some(
+                          (model) => model.variants.length > 0,
+                        ) && (
+                          <Alert
+                            type="info"
+                            message="В каталоге нет доступных матрасов."
+                          />
+                        )}
                       {fields.map((field, index) => (
                         <div className="mattress-contract-card" key={field.key}>
                           <div className="mattress-contract-heading">
@@ -1165,75 +1211,12 @@ export function OrderModal({
                           <Form.Item name={[field.name, 'id']} hidden>
                             <Input />
                           </Form.Item>
+                          <MattressCatalogueFields
+                            name={field.name}
+                            catalogue={mattressCatalogue.data}
+                            contracts={editing?.contracts ?? []}
+                          />
                           <div className="order-form-grid">
-                            <Form.Item
-                              name={[field.name, 'series']}
-                              label="Серия"
-                              rules={[
-                                {
-                                  required: true,
-                                  whitespace: true,
-                                  message: 'Введите серию матраса.',
-                                },
-                              ]}
-                            >
-                              <Input
-                                maxLength={255}
-                                placeholder="Например, Комфорт"
-                              />
-                            </Form.Item>
-                            <Form.Item
-                              name={[field.name, 'cover']}
-                              label="Чехол"
-                              rules={[
-                                {
-                                  required: true,
-                                  whitespace: true,
-                                  message: 'Введите название чехла.',
-                                },
-                              ]}
-                            >
-                              <Input
-                                maxLength={255}
-                                placeholder="Например, трикотажный"
-                              />
-                            </Form.Item>
-                            <Form.Item
-                              name={[field.name, 'widthMm']}
-                              label="Ширина (мм)"
-                              rules={[
-                                {
-                                  required: true,
-                                  message: 'Укажите ширину.',
-                                },
-                              ]}
-                            >
-                              <InputNumber
-                                min={1}
-                                max={10000}
-                                precision={0}
-                                placeholder="Например, 1600"
-                                style={{ width: '100%' }}
-                              />
-                            </Form.Item>
-                            <Form.Item
-                              name={[field.name, 'lengthMm']}
-                              label="Длина (мм)"
-                              rules={[
-                                {
-                                  required: true,
-                                  message: 'Укажите длину.',
-                                },
-                              ]}
-                            >
-                              <InputNumber
-                                min={1}
-                                max={10000}
-                                precision={0}
-                                placeholder="Например, 2000"
-                                style={{ width: '100%' }}
-                              />
-                            </Form.Item>
                             <Form.Item
                               name={[field.name, 'quantity']}
                               label="Количество"
@@ -1252,13 +1235,6 @@ export function OrderModal({
                                 placeholder="Например, 1"
                                 style={{ width: '100%' }}
                               />
-                            </Form.Item>
-                            <Form.Item
-                              name={[field.name, 'unitPrice']}
-                              label="Цена за единицу"
-                              rules={moneyRules('цену за единицу')}
-                            >
-                              <MoneyInput />
                             </Form.Item>
                             <Form.Item
                               name={[field.name, 'requiredPrepayment']}

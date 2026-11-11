@@ -13,7 +13,11 @@ import { ApiErrorFilter } from './common/api-error.filter';
 import './modules/auth/session.types';
 import { SessionStoreService } from './modules/auth/session-store.service';
 
+// Covers 2000 catalogue variants plus maximum-length UTF-8 model metadata.
+export const API_JSON_BODY_LIMIT_BYTES = 512 * 1024;
+
 export function configureApi(app: NestExpressApplication) {
+  app.useBodyParser('json', { limit: API_JSON_BODY_LIMIT_BYTES });
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(
     new ValidationPipe({

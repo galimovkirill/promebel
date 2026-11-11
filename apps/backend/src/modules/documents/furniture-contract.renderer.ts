@@ -92,6 +92,7 @@ export type InstallmentFurnitureContractRenderData =
 
 export type MattressContractRenderData = FurnitureContractRenderData & {
   series: string;
+  modelName?: string | null;
   widthMm: number;
   lengthMm: number;
   cover: string;
@@ -367,7 +368,7 @@ export function renderMattressContract(data: MattressContractRenderData) {
     ...individualCustomerValues(data.customer),
     prepayment: formatMoney(data.prepayment),
     balance: formatMoney(data.balance),
-    mattress_series: data.series,
+    mattress_series: [data.series, data.modelName].filter(Boolean).join(' / '),
     mattress_size: `${data.widthMm} × ${data.lengthMm} мм`,
     mattress_cover: data.cover,
     mattress_quantity: data.quantity,

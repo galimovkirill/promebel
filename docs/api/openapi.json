@@ -15,6 +15,290 @@
         ]
       }
     },
+    "/api/v1/mattresses": {
+      "get": {
+        "operationId": "MattressesController_get",
+        "parameters": [
+          {
+            "name": "includeArchived",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MattressCatalogueDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "mattresses"
+        ]
+      }
+    },
+    "/api/v1/mattresses/series": {
+      "post": {
+        "operationId": "MattressesController_createSeries",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogueEntryInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MattressCatalogueDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "mattresses"
+        ]
+      }
+    },
+    "/api/v1/mattresses/series/{id}": {
+      "patch": {
+        "operationId": "MattressesController_updateSeries",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCatalogueEntryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MattressCatalogueDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "mattresses"
+        ]
+      }
+    },
+    "/api/v1/mattresses/covers": {
+      "post": {
+        "operationId": "MattressesController_createCover",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogueEntryInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MattressCatalogueDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "mattresses"
+        ]
+      }
+    },
+    "/api/v1/mattresses/covers/{id}": {
+      "patch": {
+        "operationId": "MattressesController_updateCover",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCatalogueEntryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MattressCatalogueDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "mattresses"
+        ]
+      }
+    },
+    "/api/v1/mattresses/models": {
+      "post": {
+        "operationId": "MattressesController_createModel",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MattressModelInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MattressCatalogueDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Размер JSON-запроса превышает 512 КиБ."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "mattresses"
+        ]
+      }
+    },
+    "/api/v1/mattresses/models/{id}": {
+      "patch": {
+        "operationId": "MattressesController_updateModel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMattressModelDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MattressCatalogueDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Размер JSON-запроса превышает 512 КиБ."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "mattresses"
+        ]
+      }
+    },
     "/api/v1/auth/csrf": {
       "get": {
         "operationId": "AuthController_csrf",
@@ -3382,6 +3666,349 @@
       }
     },
     "schemas": {
+      "CatalogueEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "number"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sortOrder",
+          "isActive",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "MattressVariantDto": {
+        "type": "object",
+        "properties": {
+          "coverId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "widthMm": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "lengthMm": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "unitPrice": {
+            "type": "string",
+            "example": "46000.00",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "coverId",
+          "widthMm",
+          "lengthMm",
+          "unitPrice",
+          "isActive",
+          "id",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "MattressModelDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "number"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "seriesId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": {
+            "type": "string"
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MattressVariantDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sortOrder",
+          "isActive",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "seriesId",
+          "description",
+          "variants"
+        ]
+      },
+      "MattressCatalogueDto": {
+        "type": "object",
+        "properties": {
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogueEntryDto"
+            }
+          },
+          "covers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogueEntryDto"
+            }
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MattressModelDto"
+            }
+          }
+        },
+        "required": [
+          "series",
+          "covers",
+          "models"
+        ]
+      },
+      "CatalogueEntryInputDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "sortOrder": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "sortOrder",
+          "isActive"
+        ]
+      },
+      "UpdateCatalogueEntryDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "sortOrder": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483646
+          }
+        },
+        "required": [
+          "name",
+          "sortOrder",
+          "isActive",
+          "version"
+        ]
+      },
+      "MattressVariantInputDto": {
+        "type": "object",
+        "properties": {
+          "coverId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "widthMm": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "lengthMm": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "unitPrice": {
+            "type": "string",
+            "example": "46000.00",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "coverId",
+          "widthMm",
+          "lengthMm",
+          "unitPrice",
+          "isActive"
+        ]
+      },
+      "MattressModelInputDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "sortOrder": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "seriesId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "variants": {
+            "maxItems": 2000,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MattressVariantInputDto"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "sortOrder",
+          "isActive",
+          "seriesId",
+          "description",
+          "variants"
+        ]
+      },
+      "UpdateMattressModelDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "sortOrder": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "seriesId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "variants": {
+            "maxItems": 2000,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MattressVariantInputDto"
+            }
+          },
+          "version": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483646
+          }
+        },
+        "required": [
+          "name",
+          "sortOrder",
+          "isActive",
+          "seriesId",
+          "description",
+          "variants",
+          "version"
+        ]
+      },
       "CsrfDto": {
         "type": "object",
         "properties": {
@@ -3971,6 +4598,19 @@
       "MattressDetailsDto": {
         "type": "object",
         "properties": {
+          "catalogueVariantId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "modelName": {
+            "type": "string",
+            "nullable": true
+          },
+          "modelDescription": {
+            "type": "string",
+            "nullable": true
+          },
           "series": {
             "type": "string"
           },
@@ -3991,6 +4631,9 @@
           }
         },
         "required": [
+          "catalogueVariantId",
+          "modelName",
+          "modelDescription",
           "series",
           "widthMm",
           "lengthMm",
@@ -4434,6 +5077,23 @@
       "MattressInputDto": {
         "type": "object",
         "properties": {
+          "modelName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 255,
+            "readOnly": true
+          },
+          "modelDescription": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 5000,
+            "readOnly": true
+          },
+          "catalogueVariantId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Required for a new mattress line; existing contracts retain their snapshots."
+          },
           "id": {
             "type": "string",
             "format": "uuid"

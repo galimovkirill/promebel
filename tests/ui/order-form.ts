@@ -15,6 +15,9 @@ export async function selectOrderAssignments(page: Page, dialog: Locator) {
   await expect(
     dialog.getByRole('combobox', { name: 'Салон', exact: true }),
   ).toHaveAttribute('aria-expanded', 'false');
+  // Selection restores focus while the popup closes. Finish that transition
+  // before sending a key to another combobox.
+  await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
   await dialog
     .getByRole('combobox', { name: 'Покупатель', exact: true })
     .press('ArrowDown');

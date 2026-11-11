@@ -28,6 +28,32 @@ test('reset demo data supports both roles and representative application reads',
       'designer',
       'designer',
     ]);
+    assert.equal(await prisma.mattressSeries.count(), 4);
+    assert.equal(await prisma.mattressModel.count(), 15);
+    assert.equal(await prisma.mattressCover.count(), 2);
+    assert.equal(await prisma.mattressVariant.count(), 505);
+    assert.equal(
+      await prisma.mattressVariant.count({ where: { isActive: false } }),
+      1,
+    );
+    const linkedMattress =
+      await prisma.mattressContractDetails.findFirstOrThrow({
+        where: { catalogueVariantId: { not: null } },
+        include: { catalogueVariant: { include: { model: true } } },
+      });
+    assert.equal(
+      linkedMattress.modelName,
+      linkedMattress.catalogueVariant.model.name,
+    );
+    assert.equal(
+      linkedMattress.unitPrice.toFixed(2),
+      linkedMattress.catalogueVariant.unitPrice.toFixed(2),
+    );
+    assert.ok(
+      await prisma.mattressContractDetails.count({
+        where: { catalogueVariantId: null, modelName: null },
+      }),
+    );
     assert.equal(await prisma.blacklistEntry.count(), 2);
     const requests = await prisma.blacklistRequest.findMany({
       orderBy: { id: 'asc' },
@@ -108,6 +134,17 @@ test('reset demo data supports both roles and representative application reads',
       );
       await agent.get('/api/v1/customers').expect(200);
       await agent.get('/api/v1/showrooms').expect(200);
+      const catalogue = (await agent.get('/api/v1/mattresses').expect(200))
+        .body;
+      assert.equal(catalogue.series.length, 3);
+      assert.equal(catalogue.models.length, 14);
+      assert.equal(
+        catalogue.models.flatMap((model) => model.variants).length,
+        504,
+      );
+      await agent
+        .get('/api/v1/mattresses?includeArchived=true')
+        .expect(role === 'admin' ? 200 : 403);
       await agent.get('/api/v1/blacklist').expect(200);
       const queue = (await agent.get('/api/v1/blacklist/requests').expect(200))
         .body;
@@ -159,24 +196,29 @@ test('reset demo data supports both roles and representative application reads',
           await agent.get(`${base}/details?${period}&view=payments`).expect(200)
         ).body;
         assert.equal(overview.summary.receiptsAmount, expectedAmount);
-        assert.equal(cash.summary.receiptsAmount, expectedAmount);
-        assert.equal(cash.summary.paymentCount, payments._count);
+        assert.equal(Object.hasOwn(cash, 'summary'), false);
+        assert.equal(typeof cash.exposure.balanceAmount, 'string');
         assert.equal(ledger.totalAmount, expectedAmount);
         assert.equal(ledger.total, payments._count);
         assert.equal(detail.totalAmount, expectedAmount);
         assert.ok(
-          !('refundsAmount' in cash.summary) &&
-            !('netReceiptsAmount' in cash.summary),
+          !('refundsAmount' in cash.exposure) &&
+            !('netReceiptsAmount' in cash.exposure),
         );
         assert.ok(
           [...ledger.data, ...detail.data].every(
             (row) => !('direction' in row),
           ),
         );
-        for (const view of ['balance', 'overdue', 'dueToday', 'upcoming']) {
+        for (const view of ['balance', 'overdue', 'currentMonth']) {
           await agent
             .get(`${base}/payment-details?${period}&view=${view}`)
             .expect(200);
+        }
+        for (const view of ['dueToday', 'upcoming']) {
+          await agent
+            .get(`${base}/payment-details?${period}&view=${view}`)
+            .expect(400);
         }
         await agent
           .get(`${base}/payment-details?${period}&direction=refund`)

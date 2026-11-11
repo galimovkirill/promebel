@@ -94,3 +94,14 @@ were unchanged. There are 24 overpaid services contracts totaling 41,400.00 ₽,
 and no lifting service lines. Disposable `make verify SCOPE=db` passed seven
 migration cases; `make verify SCOPE=api` passed 61 integration tests and two demo
 resets. The working database was not reset. Backend and frontend were healthy.
+
+## Order mattress catalogue snapshots (202611110001)
+
+`202611110001_order_mattress_catalogue` is pending working-database deployment.
+It adds nullable variant linkage and model name/description snapshots to
+mattress contract details, with an indexed foreign key using ON DELETE SET NULL.
+Existing contracts, prices and payments remain unchanged and unlinked. No
+historical catalogue mapping is inferred. The API resolves new selections from
+the active catalogue inside the order transaction; saved snapshots survive
+catalogue edits and deletion. Disposable verification is recorded in
+[the implementation record](../proposals/order-mattress-catalogue.md).

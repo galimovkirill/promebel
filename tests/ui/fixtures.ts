@@ -1,3 +1,4 @@
+import { mattressFixture, handleMattressRoute } from './mattress-fixture';
 import { analyticsCompositionFixture } from './analytics-composition-fixtures';
 import {
   analyticsFinanceResponse,
@@ -351,6 +352,7 @@ export class MockCrm {
     body: Record<string, unknown> | null;
   }[] = [];
   allowMutations = false;
+  catalogue = structuredClone(mattressFixture);
 
   fail(method: string, path: string, failure: Failure) {
     this.failures.set(`${method} ${path}`, failure);
@@ -389,6 +391,8 @@ export const test = base.extend<{ api: MockCrm }>({
               status: failure.status,
               json: { message: failure.message },
             });
+          if (path.startsWith('/api/v1/mattresses'))
+            return handleMattressRoute(route, api);
           const user: User = {
             id: '1',
             ...api.identity,

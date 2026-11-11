@@ -220,3 +220,19 @@ Existing payments remain intact; excess receipts become overpayments. The
 transaction locks affected tables and refuses mismatched totals or nonzero
 legacy `other` services rather than discarding financial data. Demo reset seeds
 informational lifting separately and creates delivery/assembly lines only.
+
+Миграция `202611100001_mattress_catalogue` добавляет независимый каталог
+матрасов: четыре таблицы серий, моделей, чехлов и точных размерных вариантов.
+Она заполняет 3 серии, 14 моделей, 2 чехла и 504 варианта; прежние таблицы,
+заказы и договоры не изменяются. Обновлены полное сопоставление таблиц reset
+и демонстрационный seed с начальным каталогом и архивными примерами.
+См. [каталог](../mattresses.md) и [согласованный проект](../proposals/mattress-catalogue.md).
+
+Миграция `202611110001_order_mattress_catalogue` добавляет в
+`mattress_contract_details` nullable-поля `catalogue_variant_id`, `model_name`
+и `model_description`. Старые данные и суммы не меняются, ссылки не угадываются.
+Внешний ключ с `ON DELETE SET NULL` сохраняет снимок при удалении варианта;
+по ссылке добавлен индекс. Названия/описания и цена нового матраса разрешаются
+сервером в той же serializable-транзакции, что и заказ. При изменении каталога
+сохранённые снимки не обновляются. Seed содержит как связанные с каталогом,
+так и исторические матрасные договоры. Состав таблиц и порядок reset не меняются.

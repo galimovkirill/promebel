@@ -20,6 +20,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mattresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MattressesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mattresses/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MattressesController_createSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mattresses/series/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["MattressesController_updateSeries"];
+        trace?: never;
+    };
+    "/api/v1/mattresses/covers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MattressesController_createCover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mattresses/covers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["MattressesController_updateCover"];
+        trace?: never;
+    };
+    "/api/v1/mattresses/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MattressesController_createModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mattresses/models/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["MattressesController_updateModel"];
+        trace?: never;
+    };
     "/api/v1/auth/csrf": {
         parameters: {
             query?: never;
@@ -744,6 +856,94 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CatalogueEntryDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            sortOrder: number;
+            isActive: boolean;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        MattressVariantDto: {
+            /** Format: uuid */
+            coverId: string;
+            widthMm: number;
+            lengthMm: number;
+            /** @example 46000.00 */
+            unitPrice: string;
+            isActive: boolean;
+            /** Format: uuid */
+            id: string;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        MattressModelDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            sortOrder: number;
+            isActive: boolean;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: uuid */
+            seriesId: string;
+            description: string;
+            variants: components["schemas"]["MattressVariantDto"][];
+        };
+        MattressCatalogueDto: {
+            series: components["schemas"]["CatalogueEntryDto"][];
+            covers: components["schemas"]["CatalogueEntryDto"][];
+            models: components["schemas"]["MattressModelDto"][];
+        };
+        CatalogueEntryInputDto: {
+            name: string;
+            sortOrder: number;
+            isActive: boolean;
+        };
+        UpdateCatalogueEntryDto: {
+            name: string;
+            sortOrder: number;
+            isActive: boolean;
+            version: number;
+        };
+        MattressVariantInputDto: {
+            /** Format: uuid */
+            coverId: string;
+            widthMm: number;
+            lengthMm: number;
+            /** @example 46000.00 */
+            unitPrice: string;
+            isActive: boolean;
+        };
+        MattressModelInputDto: {
+            name: string;
+            sortOrder: number;
+            isActive: boolean;
+            /** Format: uuid */
+            seriesId: string;
+            description: string;
+            variants: components["schemas"]["MattressVariantInputDto"][];
+        };
+        UpdateMattressModelDto: {
+            name: string;
+            sortOrder: number;
+            isActive: boolean;
+            /** Format: uuid */
+            seriesId: string;
+            description: string;
+            variants: components["schemas"]["MattressVariantInputDto"][];
+            version: number;
+        };
         CsrfDto: {
             csrfToken: string;
         };
@@ -891,6 +1091,10 @@ export interface components {
             id: string;
         };
         MattressDetailsDto: {
+            /** Format: uuid */
+            catalogueVariantId: string | null;
+            modelName: string | null;
+            modelDescription: string | null;
             series: string;
             widthMm: number;
             lengthMm: number;
@@ -1003,6 +1207,13 @@ export interface components {
             creators: components["schemas"]["OrderFilterCreatorDto"][];
         };
         MattressInputDto: {
+            readonly modelName?: string | null;
+            readonly modelDescription?: string | null;
+            /**
+             * Format: uuid
+             * @description Required for a new mattress line; existing contracts retain their snapshots.
+             */
+            catalogueVariantId?: string;
             /** Format: uuid */
             id?: string;
             series: string;
@@ -1563,6 +1774,185 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MattressesController_get: {
+        parameters: {
+            query?: {
+                includeArchived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MattressCatalogueDto"];
+                };
+            };
+        };
+    };
+    MattressesController_createSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogueEntryInputDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MattressCatalogueDto"];
+                };
+            };
+        };
+    };
+    MattressesController_updateSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCatalogueEntryDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MattressCatalogueDto"];
+                };
+            };
+        };
+    };
+    MattressesController_createCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogueEntryInputDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MattressCatalogueDto"];
+                };
+            };
+        };
+    };
+    MattressesController_updateCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCatalogueEntryDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MattressCatalogueDto"];
+                };
+            };
+        };
+    };
+    MattressesController_createModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MattressModelInputDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MattressCatalogueDto"];
+                };
+            };
+            /** @description Размер JSON-запроса превышает 512 КиБ. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MattressesController_updateModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMattressModelDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MattressCatalogueDto"];
+                };
+            };
+            /** @description Размер JSON-запроса превышает 512 КиБ. */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

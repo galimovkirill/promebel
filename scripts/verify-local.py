@@ -91,7 +91,7 @@ try:
         run(['pnpm', '--filter', '@promebel/backend', 'exec', 'node', '--test', '--test-concurrency=1',
              'test/attachments.test.cjs', 'test/auth-users.test.cjs', 'test/blacklist.test.cjs',
              'test/orders.test.cjs',
-             'test/settings.test.cjs', 'test/showrooms.test.cjs'])
+             'test/settings.test.cjs', 'test/showrooms.test.cjs', 'test/mattresses.test.cjs'])
         demo_reset_environment = {
             'DEMO_ADMIN_EMAIL': 'verification-admin@example.test',
             'DEMO_PASSWORD': 'Verification-demo-password-42',

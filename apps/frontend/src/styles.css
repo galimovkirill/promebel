@@ -1895,3 +1895,101 @@ a {
     transition: none;
   }
 }
+
+.mattress-filter-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.mattress-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 20px;
+}
+.mattress-details {
+  width: min(100%, calc(100vw - 112px));
+}
+.mattress-full-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mattress-catalogue-table {
+  margin-top: 20px;
+}
+.mattress-add-size {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.mattress-add-size label {
+  display: grid;
+  gap: 6px;
+  min-width: 120px;
+}
+.mattress-add-size .ant-select {
+  min-width: 240px;
+}
+.mattress-length-actions {
+  margin-bottom: 20px;
+}
+.mattress-price-list {
+  overflow-x: auto;
+}
+.mattress-price-header,
+.mattress-price-row {
+  display: grid;
+  grid-template-columns:
+    150px repeat(var(--cover-count), minmax(150px, 1fr))
+    100px;
+  gap: 16px;
+  padding: 12px 0;
+  align-items: start;
+}
+.mattress-price-header {
+  font-weight: 600;
+}
+.mattress-price-row {
+  border-top: 1px solid #e3e9e6;
+}
+.mattress-price-cell .ant-checkbox-wrapper {
+  margin-top: 6px;
+}
+.mattress-cover-label {
+  display: none;
+}
+@media (max-width: 600px) {
+  .mattress-filter-grid,
+  .mattress-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .mattress-price-header {
+    display: none;
+  }
+  .mattress-price-row {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .mattress-price-cell {
+    width: 100%;
+  }
+  .mattress-cover-label {
+    display: block;
+    margin-bottom: 4px;
+  }
+  .mattress-length-actions .ant-btn {
+    white-space: normal;
+    height: auto;
+    min-height: 32px;
+  }
+}
+
+.mattress-price-cell .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

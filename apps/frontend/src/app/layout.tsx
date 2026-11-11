@@ -36,8 +36,14 @@ export function AppLayout() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [adminMenuOpen, setAdminMenuOpen] = useState(false);
   const shortName = user ? userShortName(user) : '';
-  const adminSectionActive = ['/analytics', '/users', '/app-settings'].includes(
-    location.pathname,
+  const adminSectionActive = [
+    '/analytics',
+    '/users',
+    '/app-settings',
+    '/mattresses',
+  ].some(
+    (path) =>
+      location.pathname === path || location.pathname.startsWith(`${path}/`),
   );
 
   const logoutUser = () => {
@@ -103,6 +109,13 @@ export function AppLayout() {
                       onClick={() => setAdminMenuOpen(false)}
                     >
                       Настройки фабрики
+                    </NavLink>
+                    <NavLink
+                      className="admin-menu-link"
+                      to="/mattresses"
+                      onClick={() => setAdminMenuOpen(false)}
+                    >
+                      Матрасы
                     </NavLink>
                   </nav>
                 }

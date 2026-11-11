@@ -1,10 +1,25 @@
-import { Catch, HttpException, HttpStatus } from '@nestjs/common';
+import {
+  Catch,
+  HttpException,
+  HttpStatus,
+  PayloadTooLargeException,
+} from '@nestjs/common';
 import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common';
 import type { Response } from 'express';
 
 @Catch()
 export class ApiErrorFilter implements ExceptionFilter {
   catch(error: unknown, host: ArgumentsHost) {
+    if (
+      error &&
+      typeof error === 'object' &&
+      'type' in error &&
+      error.type === 'entity.too.large'
+    ) {
+      error = new PayloadTooLargeException(
+        'Размер JSON-запроса превышает 512 КиБ.',
+      );
+    }
     const response = host.switchToHttp().getResponse<Response>();
     const status =
       error instanceof HttpException

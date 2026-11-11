@@ -1,4 +1,8 @@
 import 'reflect-metadata';
+import {
+  initialCatalogueRecords,
+  catalogueId,
+} from '../modules/mattresses/initial-catalogue';
 import { Writable } from 'node:stream';
 import { createInterface } from 'node:readline/promises';
 import { hash } from 'bcryptjs';
@@ -293,6 +297,46 @@ async function seedDemoData(email: string, password: string) {
         const administrators = employees.filter(({ role }) => role === 'admin');
         const designers = employees.filter(({ role }) => role === 'designer');
         const creators = [...administrators, ...designers];
+        const catalogue = initialCatalogueRecords();
+        await tx.mattressSeries.createMany({
+          data: [
+            ...catalogue.series,
+            {
+              id: catalogueId(1, 99),
+              name: 'Архивная серия',
+              sortOrder: 99,
+              isActive: false,
+            },
+          ],
+        });
+        await tx.mattressCover.createMany({ data: catalogue.covers });
+        await tx.mattressModel.createMany({
+          data: [
+            ...catalogue.models,
+            {
+              id: catalogueId(3, 99),
+              seriesId: catalogueId(1, 99),
+              name: 'Архивная модель',
+              description: 'Модель снята с продажи.',
+              sortOrder: 0,
+              isActive: false,
+            },
+          ],
+        });
+        await tx.mattressVariant.createMany({
+          data: [
+            ...catalogue.variants,
+            {
+              id: catalogueId(4, 999),
+              modelId: catalogueId(3, 99),
+              coverId: catalogue.covers[0].id,
+              widthMm: 800,
+              lengthMm: 2000,
+              unitPrice: '10000.00',
+              isActive: false,
+            },
+          ],
+        });
         await tx.showroom.createMany({ data: showrooms });
         await tx.customer.createMany({ data: customers });
 
@@ -470,7 +514,22 @@ async function seedDemoData(email: string, password: string) {
           if (!legal && hasFurniture && index % 5 === 0) {
             const mattressId = uuid(10, index + 1);
             const quantity = 1 + (index % 2);
-            const unitPrice = money(28000 + (index % 4) * 4000);
+            const variant =
+              index % 10 === 0
+                ? catalogue.variants[index % catalogue.variants.length]
+                : undefined;
+            const model = variant
+              ? catalogue.models.find((m) => m.id === variant.modelId)!
+              : undefined;
+            const series = model
+              ? catalogue.series.find((s) => s.id === model.seriesId)!
+              : undefined;
+            const cover = variant
+              ? catalogue.covers.find((c) => c.id === variant.coverId)!
+              : undefined;
+            const unitPrice = variant
+              ? money(variant.unitPrice)
+              : money(28000 + (index % 4) * 4000);
             const total = money(unitPrice.mul(quantity));
             contracts.push({
               id: mattressId,
@@ -489,10 +548,14 @@ async function seedDemoData(email: string, password: string) {
             });
             mattressDetails.push({
               contractId: mattressId,
-              series: ['Комфорт', 'Премиум', 'Баланс'][index % 3],
-              widthMm: [900, 1400, 1600, 1800][index % 4],
-              lengthMm: 2000,
-              cover: ['Трикотаж', 'Жаккард'][index % 2],
+              catalogueVariantId: variant?.id ?? null,
+              modelName: model?.name ?? null,
+              modelDescription: model?.description ?? null,
+              series:
+                series?.name ?? ['Комфорт', 'Премиум', 'Баланс'][index % 3],
+              widthMm: variant?.widthMm ?? [900, 1400, 1600, 1800][index % 4],
+              lengthMm: variant?.lengthMm ?? 2000,
+              cover: cover?.name ?? ['Трикотаж', 'Жаккард'][index % 2],
               quantity,
               unitPrice,
             });

@@ -1735,3 +1735,100 @@ test('informational lifting migration preserves values and payments, and rolls b
     await pool.end();
   }
 });
+
+test('mattress catalogue migration preserves historical order and mattress data', async () => {
+  const pool = new Pool({ connectionString: testUrl });
+  const client = await pool.connect();
+  const schema = `mattress_catalogue_${randomBytes(6).toString('hex')}`;
+  try {
+    await client.query(`CREATE SCHEMA ${schema}`);
+    await client.query(`SET search_path TO ${schema}`);
+    await client.query(`CREATE TABLE orders (id UUID PRIMARY KEY, comment TEXT, version INTEGER);
+      CREATE TABLE mattress_contract_details (contract_id UUID PRIMARY KEY, series TEXT, width_mm INTEGER, length_mm INTEGER, cover TEXT, quantity INTEGER, unit_price NUMERIC(12,2));
+      INSERT INTO orders VALUES ('10000000-0000-4000-8000-000000000001','Исторический заказ',9);
+      INSERT INTO mattress_contract_details VALUES ('20000000-0000-4000-8000-000000000001','Старая серия',800,2000,'Старый чехол',2,12345.67);`);
+    const before = await client.query('SELECT * FROM orders');
+    const details = await client.query(
+      'SELECT * FROM mattress_contract_details',
+    );
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202611100001_mattress_catalogue/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    assert.deepEqual(
+      (await client.query('SELECT * FROM orders')).rows,
+      before.rows,
+    );
+    assert.deepEqual(
+      (await client.query('SELECT * FROM mattress_contract_details')).rows,
+      details.rows,
+    );
+    assert.equal(
+      (
+        await client.query(
+          'SELECT count(*)::int AS count FROM mattress_variants',
+        )
+      ).rows[0].count,
+      504,
+    );
+    assert.equal(
+      (await client.query('SELECT count(*)::int AS count FROM mattress_models'))
+        .rows[0].count,
+      14,
+    );
+  } finally {
+    await client.query('ROLLBACK');
+    await client.query('SET search_path TO public');
+    await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+    client.release();
+    await pool.end();
+  }
+});
+
+test('order catalogue migration preserves historical mattress snapshots without guessing links', async () => {
+  const pool = new Pool({ connectionString: testUrl });
+  const client = await pool.connect();
+  const schema = `mattress_link_${randomBytes(6).toString('hex')}`;
+  try {
+    await client.query(`CREATE SCHEMA ${schema}`);
+    await client.query(`SET search_path TO ${schema}`);
+    await client.query('CREATE TABLE mattress_variants (id UUID PRIMARY KEY)');
+    await client.query(
+      'CREATE TABLE mattress_contract_details (contract_id UUID PRIMARY KEY, series VARCHAR(255), width_mm INT, length_mm INT, cover VARCHAR(255), quantity INT, unit_price NUMERIC(12,2))',
+    );
+    await client.query(
+      "INSERT INTO mattress_contract_details VALUES ('11111111-1111-4111-8111-111111111111', 'Историческая серия', 900, 1950, 'Исторический чехол', 2, 12345.67)",
+    );
+    const before = (
+      await client.query('SELECT * FROM mattress_contract_details')
+    ).rows[0];
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202611110001_order_mattress_catalogue/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    const after = (
+      await client.query('SELECT * FROM mattress_contract_details')
+    ).rows[0];
+    assert.deepEqual(after, {
+      ...before,
+      catalogue_variant_id: null,
+      model_name: null,
+      model_description: null,
+    });
+  } finally {
+    await client.query('SET search_path TO public');
+    await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+    client.release();
+    await pool.end();
+  }
+});

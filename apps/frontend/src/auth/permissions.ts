@@ -38,6 +38,9 @@ export function canAccess(
       ['list', 'create', 'edit', 'delete'].includes(action) && role === 'admin'
     );
   }
+  if (resource === 'mattresses') {
+    return ['list', 'create', 'edit'].includes(action) && role === 'admin';
+  }
   if (resource === 'factory-settings') {
     return ['list', 'edit'].includes(action) && role === 'admin';
   }

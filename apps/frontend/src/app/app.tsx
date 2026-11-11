@@ -5,7 +5,13 @@ import { App as AntApp, ConfigProvider, Spin } from 'antd';
 import ruRU from 'antd/es/locale/ru_RU';
 import 'dayjs/locale/ru';
 import dayjs from 'dayjs';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+import {
+  createBrowserRouter,
+  RouterProvider,
+  Navigate,
+  Route,
+  Routes,
+} from 'react-router';
 import { lazy, Suspense } from 'react';
 import type { ReactNode } from 'react';
 import type { User } from '../api/types';
@@ -35,6 +41,11 @@ const OrdersPage = lazy(() =>
 const ClientsPage = lazy(() =>
   import('../features/clients/clients-page').then((module) => ({
     default: module.ClientsPage,
+  })),
+);
+const MattressesPage = lazy(() =>
+  import('../features/mattresses/mattresses-page').then((module) => ({
+    default: module.MattressesPage,
   })),
 );
 const SettingsPage = lazy(() =>
@@ -142,6 +153,7 @@ function RefineApp() {
           list: '/app-settings',
           meta: { label: 'Настройки фабрики' },
         },
+        { name: 'mattresses', list: '/mattresses', meta: { label: 'Матрасы' } },
         { name: 'showrooms', list: '/showrooms', meta: { label: 'Салоны' } },
         {
           name: 'my-statistics',
@@ -197,6 +209,18 @@ function RefineApp() {
                 </AdminOnly>
               }
             />
+            <Route
+              path="/mattresses"
+              element={
+                <AdminOnly>
+                  <MattressesPage />
+                </AdminOnly>
+              }
+            />
+            <Route
+              path="/app-settings/mattresses"
+              element={<Navigate to="/mattresses" replace />}
+            />
             <Route path="*" element={<HomeRedirect />} />
           </Route>
         </Routes>
@@ -205,44 +229,48 @@ function RefineApp() {
   );
 }
 
-export function App() {
+function AppProviders() {
   return (
-    <BrowserRouter>
-      <ConfigProvider
-        locale={ruRU}
-        theme={{
-          components: {
-            Select: {
-              optionSelectedColor: '#fff',
-            },
-            Alert: {
-              colorInfoBg: '#174f46',
-              colorSuccessBg: '#236636',
-              colorWarningBg: '#805400',
-              colorErrorBg: '#a52727',
+    <ConfigProvider
+      locale={ruRU}
+      theme={{
+        components: {
+          Select: {
+            optionSelectedColor: '#fff',
+          },
+          Alert: {
+            colorInfoBg: '#174f46',
+            colorSuccessBg: '#236636',
+            colorWarningBg: '#805400',
+            colorErrorBg: '#a52727',
 
-              colorText: '#fff',
-              colorTextHeading: '#fff',
-              colorInfo: '#fff',
-              colorSuccess: '#fff',
-              colorWarning: '#fff',
-              colorError: '#fff',
-            },
+            colorText: '#fff',
+            colorTextHeading: '#fff',
+            colorInfo: '#fff',
+            colorSuccess: '#fff',
+            colorWarning: '#fff',
+            colorError: '#fff',
           },
-          token: {
-            colorPrimary: '#174f46',
-            colorInfo: '#174f46',
-            borderRadius: 8,
-            fontFamily:
-              '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-            colorText: '#25332f',
-          },
-        }}
-      >
-        <AntApp>
-          <RefineApp />
-        </AntApp>
-      </ConfigProvider>
-    </BrowserRouter>
+        },
+        token: {
+          colorPrimary: '#174f46',
+          colorInfo: '#174f46',
+          borderRadius: 8,
+          fontFamily:
+            '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+          colorText: '#25332f',
+        },
+      }}
+    >
+      <AntApp>
+        <RefineApp />
+      </AntApp>
+    </ConfigProvider>
   );
+}
+
+const router = createBrowserRouter([{ path: '*', element: <AppProviders /> }]);
+
+export function App() {
+  return <RouterProvider router={router} />;
 }

@@ -247,15 +247,20 @@ model Contract {
 }
 
 model MattressContractDetails {
-  contractId String   @id @map("contract_id") @db.Uuid
-  contract   Contract @relation(fields: [contractId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "mattress_contract_details_contract_id_foreign")
-  series     String   @db.VarChar(255)
-  widthMm    Int      @map("width_mm")
-  lengthMm   Int      @map("length_mm")
-  cover      String   @db.VarChar(255)
-  quantity   Int
-  unitPrice  Decimal  @map("unit_price") @db.Decimal(12, 2)
+  contractId         String           @id @map("contract_id") @db.Uuid
+  contract           Contract         @relation(fields: [contractId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "mattress_contract_details_contract_id_foreign")
+  series             String           @db.VarChar(255)
+  widthMm            Int              @map("width_mm")
+  lengthMm           Int              @map("length_mm")
+  cover              String           @db.VarChar(255)
+  quantity           Int
+  unitPrice          Decimal          @map("unit_price") @db.Decimal(12, 2)
+  catalogueVariantId String?          @map("catalogue_variant_id") @db.Uuid
+  catalogueVariant   MattressVariant? @relation(fields: [catalogueVariantId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "mattress_details_catalogue_variant_foreign")
+  modelName          String?          @map("model_name") @db.VarChar(255)
+  modelDescription   String?          @map("model_description") @db.Text
 
+  @@index([catalogueVariantId], map: "mattress_details_catalogue_variant_idx")
   @@map("mattress_contract_details")
 }
 
@@ -368,4 +373,69 @@ model FactorySettings {
   updatedAt                    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   @@map("factory_settings")
+}
+
+model MattressSeries {
+  id        String          @id @db.Uuid
+  name      String          @db.VarChar(255)
+  sortOrder Int             @default(0) @map("sort_order")
+  isActive  Boolean         @default(true) @map("is_active")
+  version   Int             @default(0)
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  models    MattressModel[]
+
+  @@index([sortOrder, id], map: "mattress_series_order_idx")
+  @@map("mattress_series")
+}
+
+model MattressCover {
+  id        String            @id @db.Uuid
+  name      String            @db.VarChar(255)
+  sortOrder Int               @default(0) @map("sort_order")
+  isActive  Boolean           @default(true) @map("is_active")
+  version   Int               @default(0)
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  variants  MattressVariant[]
+
+  @@index([sortOrder, id], map: "mattress_covers_order_idx")
+  @@map("mattress_covers")
+}
+
+model MattressModel {
+  id          String            @id @db.Uuid
+  name        String            @db.VarChar(255)
+  seriesId    String            @map("series_id") @db.Uuid
+  description String
+  sortOrder   Int               @default(0) @map("sort_order")
+  isActive    Boolean           @default(true) @map("is_active")
+  version     Int               @default(0)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  series      MattressSeries    @relation(fields: [seriesId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "mattress_models_series_id_foreign")
+  variants    MattressVariant[]
+
+  @@index([seriesId, sortOrder, id], map: "mattress_models_series_order_idx")
+  @@map("mattress_models")
+}
+
+model MattressVariant {
+  contractDetails MattressContractDetails[]
+  id              String                    @id @db.Uuid
+  modelId         String                    @map("model_id") @db.Uuid
+  coverId         String                    @map("cover_id") @db.Uuid
+  widthMm         Int                       @map("width_mm")
+  lengthMm        Int                       @map("length_mm")
+  unitPrice       Decimal                   @map("unit_price") @db.Decimal(12, 2)
+  isActive        Boolean                   @default(true) @map("is_active")
+  version         Int                       @default(0)
+  createdAt       DateTime                  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  model           MattressModel             @relation(fields: [modelId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "mattress_variants_model_id_foreign")
+  cover           MattressCover             @relation(fields: [coverId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "mattress_variants_cover_id_foreign")
+
+  @@unique([modelId, widthMm, lengthMm, coverId], map: "mattress_variants_combination_key")
+  @@index([coverId], map: "mattress_variants_cover_id_idx")
+  @@map("mattress_variants")
 }

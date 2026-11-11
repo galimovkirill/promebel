@@ -244,6 +244,7 @@ export class DocumentsService {
           .minus(contract.requiredPrepayment)
           .toFixed(2),
         series: contract.mattressDetails.series,
+        modelName: contract.mattressDetails.modelName,
         widthMm: contract.mattressDetails.widthMm,
         lengthMm: contract.mattressDetails.lengthMm,
         cover: contract.mattressDetails.cover,

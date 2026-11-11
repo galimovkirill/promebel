@@ -23,6 +23,7 @@ test('admin sections are grouped in the management menu', async ({
     'Аналитика',
     'Сотрудники',
     'Настройки фабрики',
+    'Матрасы',
   ]);
   await page.screenshot({
     path: info.outputPath('management-menu.png'),
@@ -36,6 +37,11 @@ test('admin sections are grouped in the management menu', async ({
   await trigger.click();
   await menu.getByRole('link', { name: 'Сотрудники', exact: true }).click();
   await expect(page).toHaveURL(/\/users$/);
+  await expect(trigger).toHaveClass(/active/);
+  await expect(menu).not.toBeVisible();
+  await trigger.click();
+  await menu.getByRole('link', { name: 'Матрасы', exact: true }).click();
+  await expect(page).toHaveURL(/\/mattresses$/);
   await expect(trigger).toHaveClass(/active/);
   await expect(menu).not.toBeVisible();
 });

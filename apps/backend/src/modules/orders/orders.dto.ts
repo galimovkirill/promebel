@@ -36,6 +36,41 @@ const optionalBoolean = ({ value }: { value: unknown }) => {
 };
 
 export class MattressInputDto {
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    maxLength: 255,
+    readOnly: true,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  modelName?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    maxLength: 5000,
+    readOnly: true,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  modelDescription?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    format: 'uuid',
+    description:
+      'Required for a new mattress line; existing contracts retain their snapshots.',
+  })
+  @IsOptional()
+  @IsUUID('4')
+  catalogueVariantId?: string;
+
   @ApiProperty({ type: String, required: false, format: 'uuid' })
   @IsOptional()
   @IsUUID('4')
@@ -508,6 +543,11 @@ export class OrderDto {
 }
 
 export class MattressDetailsDto {
+  @ApiProperty({ type: String, nullable: true, format: 'uuid' })
+  catalogueVariantId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) modelName!: string | null;
+  @ApiProperty({ type: String, nullable: true }) modelDescription!:
+    string | null;
   @ApiProperty({ type: String }) series!: string;
   @ApiProperty({ type: Number }) widthMm!: number;
   @ApiProperty({ type: Number }) lengthMm!: number;

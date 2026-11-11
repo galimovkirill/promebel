@@ -84,6 +84,9 @@ function publicContract(contract: StoredOrder['contracts'][number]) {
     paidAmount: paidAmount.toFixed(2),
     mattressDetails: contract.mattressDetails
       ? {
+          catalogueVariantId: contract.mattressDetails.catalogueVariantId,
+          modelName: contract.mattressDetails.modelName,
+          modelDescription: contract.mattressDetails.modelDescription,
           series: contract.mattressDetails.series,
           widthMm: contract.mattressDetails.widthMm,
           lengthMm: contract.mattressDetails.lengthMm,

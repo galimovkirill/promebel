@@ -34,6 +34,7 @@ try {
       'test/config.test.cjs',
       'test/blacklist-access.test.cjs',
       'test/assembly-settings.test.cjs',
+      'test/mattresses-access.test.cjs',
       'test/customers-page.test.cjs',
       'test/payments-access.test.cjs',
       'test/statistics.test.cjs',

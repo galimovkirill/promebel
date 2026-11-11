@@ -1,3 +1,4 @@
+import { MattressesModule } from './modules/mattresses/mattresses.module';
 import { Module } from '@nestjs/common';
 import { HealthController } from './health.controller';
 import { PrismaModule } from './prisma/prisma.module';
@@ -16,6 +17,7 @@ import { StatisticsModule } from './modules/statistics/statistics.module';
 @Module({
   imports: [
     PrismaModule,
+    MattressesModule,
     AuthModule,
     UsersModule,
     CustomersModule,

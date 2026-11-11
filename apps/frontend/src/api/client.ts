@@ -222,10 +222,31 @@ async function executeRequest<T>(
                                                 'The required prepayment is already fully paid.'
                                             ? 'Обязательная предоплата уже полностью оплачена.'
                                             : 'Данные изменились. Обновите страницу и повторите действие.',
-      413: 'Файл слишком большой. Максимальный размер — 50 МБ.',
+      413: path.startsWith('/mattresses')
+        ? 'Данные каталога слишком велики. Максимальный размер запроса — 512 КиБ.'
+        : 'Файл слишком большой. Максимальный размер — 50 МБ.',
       429: 'Слишком много запросов. Подождите минуту и попробуйте ещё раз.',
     };
+    const catalogueMessages = [
+      'Каталог уже изменён. Загрузите актуальные данные.',
+      'Запись с таким названием или сочетанием характеристик уже существует.',
+      'Выбранная серия или чехол не найдены.',
+      'Размер и чехол повторяются в таблице цен.',
+      'Цена должна быть больше нуля.',
+      'Выберите матрас из каталога.',
+      'Выбранный матрас больше недоступен. Обновите каталог и выберите другой вариант.',
+      'Цена матраса изменилась. Обновите каталог и выберите вариант повторно.',
+      'Цена сохранённого матраса недоступна для ручного изменения.',
+    ];
+    const catalogueMessage =
+      (path.startsWith('/mattresses/') || path.startsWith('/orders')) &&
+      [400, 409].includes(response.status) &&
+      typeof body.message === 'string' &&
+      catalogueMessages.includes(body.message)
+        ? body.message
+        : undefined;
     const message =
+      catalogueMessage ??
       messages[response.status] ??
       'Не удалось выполнить запрос. Попробуйте ещё раз позже.';
     // Refetch the token on the next mutation after session expiration or rotation in another tab.

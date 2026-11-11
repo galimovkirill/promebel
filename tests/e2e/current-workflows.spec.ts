@@ -160,6 +160,71 @@ test('current order workflow and both supported employee roles', async ({
   expect(order.contractNumber).toBe(contractNumber);
 
   await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Редактировать заказ ${contractNumber}`,
+      exact: true,
+    })
+    .click();
+  const edit = page.getByRole('dialog', {
+    name: 'Редактировать заказ',
+    exact: true,
+  });
+  await edit.getByRole('tab', { name: 'Матрасы', exact: true }).click();
+  await edit
+    .getByRole('button', { name: 'Добавить договор на матрас', exact: true })
+    .click();
+  for (const [label, value] of [
+    ['Серия', 'Optimal'],
+    ['Модель', 'Clipper'],
+    ['Ширина (мм)', '800'],
+    ['Длина (мм)', '1900'],
+    ['Чехол', 'Жаккард'],
+  ]) {
+    const control = edit.getByRole('combobox', { name: label, exact: true });
+    await expect(control).toBeEnabled();
+    await control.press('ArrowDown');
+    await page
+      .locator('.ant-select-dropdown:visible .ant-select-item-option-content')
+      .filter({ hasText: new RegExp(`^${value}$`) })
+      .click();
+    await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+  }
+  await expect(edit.getByLabel('Цена за единицу', { exact: true })).toHaveValue(
+    '15.850',
+  );
+  await expect(
+    edit.getByLabel('Цена за единицу', { exact: true }),
+  ).toHaveAttribute('readonly', '');
+  await edit.getByLabel('Предоплата за матрас', { exact: true }).fill('5000');
+  const saving = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      response.url().endsWith(`/api/v1/orders/${order.id}`),
+  );
+  await edit
+    .getByRole('button', { name: 'Сохранить изменения', exact: true })
+    .click();
+  const saved = await saving;
+  expect(saved.status()).toBe(200);
+  const savedOrder = await saved.json();
+  expect(
+    savedOrder.contracts.find(
+      (contract: { kind: string }) => contract.kind === 'mattress',
+    ).mattressDetails,
+  ).toMatchObject({
+    catalogueVariantId: expect.any(String),
+    modelName: 'Clipper',
+    modelDescription: expect.any(String),
+    series: 'Optimal',
+    widthMm: 800,
+    lengthMm: 1900,
+    cover: 'Жаккард',
+    quantity: 1,
+    unitPrice: '15850.00',
+  });
+  await expect(edit).not.toBeVisible();
+  await page.reload();
   for (const column of [
     'Номер договора',
     'Стоимость',

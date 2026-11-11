@@ -64,10 +64,11 @@ appendFileSync(${JSON.stringify(calls)}, JSON.stringify({ args: process.argv.sli
     assert.equal(commands.length, 3);
     assert.deepEqual(commands[0].args.slice(-2), ['prisma', 'generate']);
     assert.equal(commands[1].args.at(-1), 'build');
-    assert.deepEqual(commands[2].args.slice(-7), [
+    assert.deepEqual(commands[2].args.slice(-8), [
       'test/config.test.cjs',
       'test/blacklist-access.test.cjs',
       'test/assembly-settings.test.cjs',
+      'test/mattresses-access.test.cjs',
       'test/customers-page.test.cjs',
       'test/payments-access.test.cjs',
       'test/statistics.test.cjs',
