@@ -146,6 +146,56 @@ function OrderDetails({
         </Descriptions>
       </section>
 
+      {order.contracts.map((contract) => {
+        const mattress = contract.mattressDetails;
+        if (contract.kind !== 'mattress' || !mattress) return null;
+
+        return (
+          <section
+            key={contract.id}
+            aria-labelledby={`order-mattress-${contract.id}`}
+          >
+            <Typography.Title level={5} id={`order-mattress-${contract.id}`}>
+              Матрас — {contract.number}
+            </Typography.Title>
+            <Descriptions size="small" column={{ xs: 1, sm: 2, lg: 3 }}>
+              <Descriptions.Item label="Серия">
+                {mattress.series}
+              </Descriptions.Item>
+              <Descriptions.Item label="Модель">
+                {mattress.modelName || 'Не указана'}
+              </Descriptions.Item>
+              <Descriptions.Item label="Размер (Ш × Д), мм">
+                {new Intl.NumberFormat(UI_LOCALE).format(mattress.widthMm)} ×{' '}
+                {new Intl.NumberFormat(UI_LOCALE).format(mattress.lengthMm)}
+              </Descriptions.Item>
+              <Descriptions.Item label="Чехол">
+                {mattress.cover}
+              </Descriptions.Item>
+              <Descriptions.Item label="Количество">
+                {new Intl.NumberFormat(UI_LOCALE).format(mattress.quantity)}
+              </Descriptions.Item>
+              <Descriptions.Item label="Цена за единицу">
+                {money(mattress.unitPrice)}
+              </Descriptions.Item>
+              <Descriptions.Item label="Стоимость матрасов">
+                {money(contract.totalAmount)}
+              </Descriptions.Item>
+              <Descriptions.Item label="Предоплата за матрас">
+                {money(contract.requiredPrepayment)}
+              </Descriptions.Item>
+              <Descriptions.Item label="Описание" span="filled">
+                <span
+                  style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+                >
+                  {mattress.modelDescription || 'Не указано'}
+                </span>
+              </Descriptions.Item>
+            </Descriptions>
+          </section>
+        );
+      })}
+
       <section aria-labelledby={`order-${order.id}-delivery`}>
         <Typography.Title level={5} id={`order-${order.id}-delivery`}>
           Доставка
