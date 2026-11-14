@@ -233,6 +233,14 @@ export class MockCrm {
   settings: FactorySettings = {
     sellerLegalName: 'ООО «НАИМЕНОВАНИЕ ПРОДАВЦА»',
     sellerDirectorName: 'ФИО РУКОВОДИТЕЛЯ',
+    sellerInnKpp: null,
+    sellerOgrn: null,
+    sellerBik: null,
+    sellerCorrespondentAccount: null,
+    sellerSettlementAccount: null,
+    sellerBankName: null,
+    sellerLegalAddress: null,
+    sellerPhoneNumbers: null,
     prepaymentPercent: '70.00',
     installmentPrepaymentPercent: '50.00',
     assemblyPercent: null,
@@ -1634,6 +1642,7 @@ export const test = base.extend<{ api: MockCrm }>({
               });
             api.mutations.push({ method, path, body });
             api.settings = {
+              ...api.settings,
               sellerLegalName:
                 body.sellerLegalName ?? api.settings.sellerLegalName,
               sellerDirectorName:

@@ -124,7 +124,12 @@ test('employees manage orders; only administrators may delete', async (t) => {
   const originalSellerSettings = await prisma.factorySettings.findUniqueOrThrow(
     {
       where: { id: 1 },
-      select: { sellerLegalName: true, sellerDirectorName: true },
+      select: {
+        sellerLegalName: true,
+        sellerDirectorName: true,
+        sellerBik: true,
+        sellerOgrn: true,
+      },
     },
   );
   const roles = ['admin', 'designer'];
@@ -1051,6 +1056,8 @@ test('employees manage orders; only administrators may delete', async (t) => {
           data: {
             sellerLegalName: 'ООО «Продавец из настроек»',
             sellerDirectorName: 'Сидоров Сидор Сидорович',
+            sellerBik: '044525225',
+            sellerOgrn: '1027700123456',
           },
         });
         const document = await generateDocument(
@@ -1075,6 +1082,24 @@ test('employees manage orders; only administrators may delete', async (t) => {
         assert.equal(
           generatedContract.sellerSnapshot.directorName,
           'Сидоров Сидор Сидорович',
+        );
+        assert.equal(generatedContract.sellerSnapshot.bik, '044525225');
+        assert.equal(generatedContract.sellerSnapshot.ogrn, '1027700123456');
+        const savedRevision = await prisma.contractDocument.findFirstOrThrow({
+          where: { contractId: furniture.id, kind: 'main' },
+        });
+        assert.equal(savedRevision.variablesSnapshot.seller_bik, '044525225');
+        await prisma.factorySettings.update({
+          where: { id: 1 },
+          data: { sellerBik: '044525999' },
+        });
+        const unchangedRevision =
+          await prisma.contractDocument.findUniqueOrThrow({
+            where: { id: savedRevision.id },
+          });
+        assert.deepEqual(
+          unchangedRevision.variablesSnapshot,
+          savedRevision.variablesSnapshot,
         );
         const servicesDocument = await generateDocument(
           agents.designer,

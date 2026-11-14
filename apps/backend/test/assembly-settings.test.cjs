@@ -36,6 +36,14 @@ test('all employees read factory settings; only admins edit them', async () => {
   const publicSettings = () => ({
     sellerLegalName: settings.sellerLegalName,
     sellerDirectorName: settings.sellerDirectorName,
+    sellerInnKpp: settings.sellerInnKpp ?? null,
+    sellerOgrn: settings.sellerOgrn ?? null,
+    sellerBik: settings.sellerBik ?? null,
+    sellerCorrespondentAccount: settings.sellerCorrespondentAccount ?? null,
+    sellerSettlementAccount: settings.sellerSettlementAccount ?? null,
+    sellerBankName: settings.sellerBankName ?? null,
+    sellerLegalAddress: settings.sellerLegalAddress ?? null,
+    sellerPhoneNumbers: settings.sellerPhoneNumbers ?? null,
     prepaymentPercent: settings.prepaymentPercent?.toFixed(2) ?? null,
     installmentPrepaymentPercent:
       settings.installmentPrepaymentPercent?.toFixed(2) ?? null,
@@ -181,6 +189,7 @@ test('all employees read factory settings; only admins edit them', async () => {
       .send(input)
       .expect(200);
     assert.deepEqual(updated.body, {
+      ...publicSettings(),
       ...input,
       version: 1,
       updatedAt: '2026-10-10T01:00:00.000Z',
@@ -306,11 +315,61 @@ test('all employees read factory settings; only admins edit them', async () => {
         .send({ ...calculationInput, [field]: null, version: settings.version })
         .expect(400);
     }
+    for (const field of [
+      'sellerBik',
+      'sellerOgrn',
+      'sellerInnKpp',
+      'sellerBankName',
+      'sellerCorrespondentAccount',
+      'sellerSettlementAccount',
+      'sellerLegalAddress',
+      'sellerPhoneNumbers',
+    ]) {
+      await request(server)
+        .patch(sellerPath)
+        .set('x-test-user', '1')
+        .send({ ...sellerInput, version: settings.version, [field]: 123 })
+        .expect(400);
+      await request(server)
+        .patch(sellerPath)
+        .set('x-test-user', '1')
+        .send({
+          ...sellerInput,
+          version: settings.version,
+          [field]: 'x'.repeat(field === 'sellerLegalAddress' ? 1001 : 256),
+        })
+        .expect(400);
+    }
+    const savedSeller = (
+      await request(server)
+        .patch(sellerPath)
+        .set('x-test-user', '1')
+        .send({
+          ...sellerInput,
+          version: settings.version,
+          sellerBik: ' 044525225 ',
+          sellerOgrn: '1027700123456',
+          sellerBankName: '  ',
+        })
+        .expect(200)
+    ).body;
+    assert.equal(savedSeller.sellerBik, '044525225');
+    assert.equal(savedSeller.sellerOgrn, '1027700123456');
+    assert.equal(savedSeller.sellerBankName, null);
+    const preservedSeller = (
+      await request(server)
+        .patch(sellerPath)
+        .set('x-test-user', '1')
+        .send({ ...sellerInput, version: settings.version, sellerOgrn: null })
+        .expect(200)
+    ).body;
+    assert.equal(preservedSeller.sellerBik, '044525225');
+    assert.equal(preservedSeller.sellerOgrn, null);
     settings = null;
     await request(server).get(path).set('x-test-user', '1').expect(404);
     await request(server).get(liftingPath).set('x-test-user', '1').expect(404);
     await request(server).get(fullPath).set('x-test-user', '2').expect(404);
-    assert.equal(writes, 3);
+    assert.equal(writes, 5);
   } finally {
     await app.close();
   }

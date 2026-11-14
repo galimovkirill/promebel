@@ -440,7 +440,7 @@ export function ContractTemplatesPage() {
             },
             {
               key: 'variables',
-              label: 'Общие плейсхолдеры',
+              label: 'Плейсхолдеры',
               children: <VariableCatalog templates={query.data} />,
             },
           ]}

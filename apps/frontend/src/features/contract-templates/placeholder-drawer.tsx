@@ -114,7 +114,7 @@ function PlaceholderRow({
         <div className="contract-placeholder-description">
           <Typography.Paragraph type="secondary">
             {isEditableVariable(variable)
-              ? 'Общее значение. Редактируется на вкладке «Общие плейсхолдеры».'
+              ? 'Общее значение. Редактируется на вкладке «Плейсхолдеры».'
               : variable.source === 'factory'
                 ? 'Текущая настройка фабрики. Может отличаться от условий конкретного заказа. Для согласованных сумм используйте данные договора.'
                 : 'Заполняется из данных договора при формировании PDF.'}

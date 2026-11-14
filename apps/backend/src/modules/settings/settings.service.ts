@@ -18,6 +18,14 @@ function publicSettings(settings: FactorySettings): FactorySettingsDto {
   return {
     sellerLegalName: settings.sellerLegalName,
     sellerDirectorName: settings.sellerDirectorName,
+    sellerInnKpp: settings.sellerInnKpp ?? null,
+    sellerOgrn: settings.sellerOgrn ?? null,
+    sellerBik: settings.sellerBik ?? null,
+    sellerCorrespondentAccount: settings.sellerCorrespondentAccount ?? null,
+    sellerSettlementAccount: settings.sellerSettlementAccount ?? null,
+    sellerBankName: settings.sellerBankName ?? null,
+    sellerLegalAddress: settings.sellerLegalAddress ?? null,
+    sellerPhoneNumbers: settings.sellerPhoneNumbers ?? null,
     prepaymentPercent: settings.prepaymentPercent?.toFixed(2) ?? null,
     installmentPrepaymentPercent:
       settings.installmentPrepaymentPercent?.toFixed(2) ?? null,
@@ -76,6 +84,28 @@ export class SettingsService {
       ...(input.sellerDirectorName !== undefined
         ? { sellerDirectorName: input.sellerDirectorName }
         : {}),
+      ...(input.sellerInnKpp !== undefined
+        ? { sellerInnKpp: input.sellerInnKpp }
+        : {}),
+      ...(input.sellerOgrn !== undefined
+        ? { sellerOgrn: input.sellerOgrn }
+        : {}),
+      ...(input.sellerBik !== undefined ? { sellerBik: input.sellerBik } : {}),
+      ...(input.sellerCorrespondentAccount !== undefined
+        ? { sellerCorrespondentAccount: input.sellerCorrespondentAccount }
+        : {}),
+      ...(input.sellerSettlementAccount !== undefined
+        ? { sellerSettlementAccount: input.sellerSettlementAccount }
+        : {}),
+      ...(input.sellerBankName !== undefined
+        ? { sellerBankName: input.sellerBankName }
+        : {}),
+      ...(input.sellerLegalAddress !== undefined
+        ? { sellerLegalAddress: input.sellerLegalAddress }
+        : {}),
+      ...(input.sellerPhoneNumbers !== undefined
+        ? { sellerPhoneNumbers: input.sellerPhoneNumbers }
+        : {}),
       prepaymentPercent: input.prepaymentPercent,
       installmentPrepaymentPercent: input.installmentPrepaymentPercent,
       assemblyPercent: input.assemblyPercent,
@@ -88,6 +118,28 @@ export class SettingsService {
     return this.persist(input.version, {
       sellerLegalName: input.sellerLegalName,
       sellerDirectorName: input.sellerDirectorName,
+      ...(input.sellerInnKpp !== undefined
+        ? { sellerInnKpp: input.sellerInnKpp }
+        : {}),
+      ...(input.sellerOgrn !== undefined
+        ? { sellerOgrn: input.sellerOgrn }
+        : {}),
+      ...(input.sellerBik !== undefined ? { sellerBik: input.sellerBik } : {}),
+      ...(input.sellerCorrespondentAccount !== undefined
+        ? { sellerCorrespondentAccount: input.sellerCorrespondentAccount }
+        : {}),
+      ...(input.sellerSettlementAccount !== undefined
+        ? { sellerSettlementAccount: input.sellerSettlementAccount }
+        : {}),
+      ...(input.sellerBankName !== undefined
+        ? { sellerBankName: input.sellerBankName }
+        : {}),
+      ...(input.sellerLegalAddress !== undefined
+        ? { sellerLegalAddress: input.sellerLegalAddress }
+        : {}),
+      ...(input.sellerPhoneNumbers !== undefined
+        ? { sellerPhoneNumbers: input.sellerPhoneNumbers }
+        : {}),
     });
   }
 

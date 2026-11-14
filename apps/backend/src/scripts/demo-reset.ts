@@ -290,6 +290,14 @@ async function seedDemoData(email: string, password: string) {
             id: 1,
             sellerLegalName: 'ООО «Мебельная фабрика Демо»',
             sellerDirectorName: 'Иванов Алексей Сергеевич',
+            sellerInnKpp: '7701234567 / 770101001',
+            sellerOgrn: '1027700123456',
+            sellerBik: '044525225',
+            sellerCorrespondentAccount: '30101810400000000225',
+            sellerSettlementAccount: '40702810900000000001',
+            sellerBankName: 'Демонстрационный банк',
+            sellerLegalAddress: 'Москва, ул. Демонстрационная, д. 1',
+            sellerPhoneNumbers: '+7 (495) 000-00-00',
             prepaymentPercent: money(70),
             installmentPrepaymentPercent: money(50),
             assemblyPercent: money(8),
@@ -426,6 +434,14 @@ async function seedDemoData(email: string, password: string) {
         const sellerSnapshot = {
           legalName: 'ООО «Мебельная фабрика Демо»',
           directorName: 'Иванов Алексей Сергеевич',
+          innKpp: '7701234567 / 770101001',
+          ogrn: '1027700123456',
+          bik: '044525225',
+          correspondentAccount: '30101810400000000225',
+          settlementAccount: '40702810900000000001',
+          bankName: 'Демонстрационный банк',
+          legalAddress: 'Москва, ул. Демонстрационная, д. 1',
+          phoneNumbers: '+7 (495) 000-00-00',
         } satisfies Prisma.InputJsonValue;
 
         for (let index = 0; index < 72; index += 1) {

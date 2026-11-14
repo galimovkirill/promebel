@@ -126,3 +126,15 @@ PDFs, custom values and document snapshots are unchanged. New publications appen
 history atomically with active state/usages. Publisher deletion clears the
 nullable account link while retaining its name snapshot. See the
 [UX implementation record](../proposals/contract-document-ux.md).
+
+## Seller placeholder settings (202611150001)
+
+`202611150001_seller_placeholder_settings` adds eight nullable company-detail
+columns to the existing settings record. Existing settings get NULL; seller
+snapshots, contracts and saved PDFs are preserved. The administrator configures
+these values through the placeholder catalog. New revisions use configured
+values with a fallback to legacy snapshots for unset details. Demo seeding now
+includes all seller details and consistent snapshots. Disposable schema and API
+verification passed, including two demo reset/seed cycles; this migration has
+not been applied to the working database. See the
+[approved scope and evidence](../proposals/placeholder-catalog.md).

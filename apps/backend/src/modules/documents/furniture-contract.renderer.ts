@@ -123,6 +123,7 @@ export type MandatoryContractRenderData = {
   contractDate: Date;
   totalAmount: string;
   customerDisplayName: string;
+  seller: SellerSnapshot;
 };
 
 function formatDate(value: Date) {
@@ -397,9 +398,7 @@ export function renderMandatoryContract(
     'mandatory-contract.docx',
     'mandatory-contract-docx-v1',
     {
-      contract_number: data.number,
-      contract_date: formatDate(data.contractDate),
-      total_amount: formatMoney(data.totalAmount),
+      ...commonValues(data),
       customer_display_name: data.customerDisplayName,
     },
     options,
@@ -428,9 +427,7 @@ export function exampleTemplateValues(
   };
   if (id === 'mandatory')
     return {
-      contract_number: base.number,
-      contract_date: formatDate(base.contractDate),
-      total_amount: formatMoney(base.totalAmount),
+      ...commonValues(base),
       customer_display_name: customer.fullName,
     };
   const legal = {

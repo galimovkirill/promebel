@@ -1,5 +1,13 @@
 # CRM database schema
 
+Migration `202611150001_seller_placeholder_settings` adds eight nullable seller
+settings (INN/KPP, OGRN, BIK, bank accounts, bank name, legal address and phones)
+to the existing singleton. Existing rows receive NULL; contracts, snapshots and
+stored PDFs are untouched. Demo reset seeds representative seller values and
+consistent contract snapshots. No table mapping or deletion-order change is
+needed. Apply before starting the updated backend. Working-database deployment
+is not requested; see the [approved scope](../proposals/placeholder-catalog.md).
+
 Migration `202611120002_contract_template_history` is approved and verified on
 disposable PostgreSQL; working-database deployment is not requested. It adds per-template immutable publication
 records keyed by template ID/version, with file reference/hash, known publication

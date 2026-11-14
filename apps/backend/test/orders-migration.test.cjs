@@ -1986,3 +1986,59 @@ test('template history migration preserves current state and records unknown leg
     await pool.end();
   }
 });
+
+test('seller placeholder settings migration adds nullable values and preserves legacy settings and snapshots', async () => {
+  const pool = new Pool({ connectionString: testUrl });
+  const client = await pool.connect();
+  const schema = `seller_settings_${randomBytes(6).toString('hex')}`;
+  try {
+    await client.query(`CREATE SCHEMA ${schema}`);
+    await client.query(`SET search_path TO ${schema}`);
+    await client.query(
+      'CREATE TABLE factory_settings (id INTEGER PRIMARY KEY, seller_legal_name TEXT, version INTEGER)',
+    );
+    await client.query(
+      "INSERT INTO factory_settings VALUES (1, 'Существующая компания', 7)",
+    );
+    await client.query(
+      'CREATE TABLE contract_documents (id INTEGER PRIMARY KEY, seller_snapshot JSONB, variables_snapshot JSONB)',
+    );
+    await client.query(
+      `INSERT INTO contract_documents VALUES (1, '{"bik":"старый БИК"}', '{"seller_bik":"старый БИК"}')`,
+    );
+    const documents = (await client.query('SELECT * FROM contract_documents'))
+      .rows;
+    const migration = readFileSync(
+      resolve(
+        'prisma/migrations/202611150001_seller_placeholder_settings/migration.sql',
+      ),
+      'utf8',
+    );
+    await client.query(migration);
+    const settings = (await client.query('SELECT * FROM factory_settings'))
+      .rows[0];
+    assert.equal(settings.seller_legal_name, 'Существующая компания');
+    assert.equal(settings.version, 7);
+    for (const key of [
+      'seller_inn_kpp',
+      'seller_ogrn',
+      'seller_bik',
+      'seller_correspondent_account',
+      'seller_settlement_account',
+      'seller_bank_name',
+      'seller_legal_address',
+      'seller_phone_numbers',
+    ])
+      assert.equal(settings[key], null);
+    assert.deepEqual(
+      (await client.query('SELECT * FROM contract_documents')).rows,
+      documents,
+    );
+  } finally {
+    await client.query('ROLLBACK');
+    await client.query('SET search_path TO public');
+    await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+    client.release();
+    await pool.end();
+  }
+});

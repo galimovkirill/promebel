@@ -28,6 +28,17 @@ test('reset demo data supports both roles and representative application reads',
       'designer',
       'designer',
     ]);
+    const sellerSettings = await prisma.factorySettings.findUniqueOrThrow({
+      where: { id: 1 },
+    });
+    assert.equal(sellerSettings.sellerBik, '044525225');
+    assert.equal(sellerSettings.sellerOgrn, '1027700123456');
+    const seededContract = await prisma.contract.findFirstOrThrow();
+    assert.equal(seededContract.sellerSnapshot.bik, sellerSettings.sellerBik);
+    assert.equal(
+      seededContract.sellerSnapshot.bankName,
+      sellerSettings.sellerBankName,
+    );
     const variables = await prisma.contractTemplateVariable.findMany({
       orderBy: { type: 'asc' },
     });

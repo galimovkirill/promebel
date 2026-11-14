@@ -1,3 +1,4 @@
+import { configuredSeller } from './seller-details';
 import {
   BadRequestException,
   ConflictException,
@@ -49,7 +50,6 @@ import {
 import {
   convertDocxToPdf,
   exampleTemplateValues,
-  type SellerSnapshot,
 } from './furniture-contract.renderer';
 import type {
   ContractVariableDto,
@@ -94,23 +94,7 @@ const candidateDto = (candidate: Candidate): TemplateCandidateDto => ({
   referenceVariables: candidate.referenceVariables,
 });
 
-export function templateSeller(settings: {
-  sellerLegalName: string;
-  sellerDirectorName: string;
-}): SellerSnapshot {
-  return {
-    legalName: settings.sellerLegalName,
-    directorName: settings.sellerDirectorName,
-    innKpp: 'ИНН ________ / КПП ________',
-    ogrn: '________',
-    bik: '________',
-    correspondentAccount: '________',
-    settlementAccount: '________',
-    bankName: 'НАИМЕНОВАНИЕ БАНКА',
-    legalAddress: 'ЮРИДИЧЕСКИЙ АДРЕС ПРОДАВЦА',
-    phoneNumbers: 'ТЕЛЕФОНЫ ПРОДАВЦА',
-  };
-}
+export const templateSeller = configuredSeller;
 
 @Injectable()
 export class ContractTemplatesService {

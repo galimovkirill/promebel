@@ -1656,6 +1656,14 @@ export interface components {
         FactorySettingsDto: {
             sellerLegalName: string;
             sellerDirectorName: string;
+            sellerInnKpp: string | null;
+            sellerOgrn: string | null;
+            sellerBik: string | null;
+            sellerCorrespondentAccount: string | null;
+            sellerSettlementAccount: string | null;
+            sellerBankName: string | null;
+            sellerLegalAddress: string | null;
+            sellerPhoneNumbers: string | null;
             prepaymentPercent: string | null;
             installmentPrepaymentPercent: string | null;
             assemblyPercent: string | null;
@@ -1676,6 +1684,14 @@ export interface components {
             sellerLegalName?: string;
             /** @example Иванов Иван Иванович */
             sellerDirectorName?: string;
+            sellerInnKpp?: string | null;
+            sellerOgrn?: string | null;
+            sellerBik?: string | null;
+            sellerCorrespondentAccount?: string | null;
+            sellerSettlementAccount?: string | null;
+            sellerBankName?: string | null;
+            sellerLegalAddress?: string | null;
+            sellerPhoneNumbers?: string | null;
             /**
              * @description Процент от 0 до 100 включительно.
              * @example 70.00
@@ -1708,6 +1724,14 @@ export interface components {
             sellerLegalName: string;
             /** @example Иванов Иван Иванович */
             sellerDirectorName: string;
+            sellerInnKpp?: string | null;
+            sellerOgrn?: string | null;
+            sellerBik?: string | null;
+            sellerCorrespondentAccount?: string | null;
+            sellerSettlementAccount?: string | null;
+            sellerBankName?: string | null;
+            sellerLegalAddress?: string | null;
+            sellerPhoneNumbers?: string | null;
             version: number;
         };
         ShowroomDto: {

@@ -1,3 +1,4 @@
+import { SELLER_SETTING_FIELDS } from './seller-details';
 import type { FactorySettings } from '../../generated/prisma/client';
 import { BadRequestException } from '@nestjs/common';
 import Docxtemplater from 'docxtemplater';
@@ -193,8 +194,7 @@ export function fillTemplate(
 }
 
 export const FACTORY_VARIABLE_FIELDS = {
-  seller_legal_name: 'sellerLegalName',
-  seller_director_name: 'sellerDirectorName',
+  ...SELLER_SETTING_FIELDS,
   factory_prepayment_percent: 'prepaymentPercent',
   factory_installment_prepayment_percent: 'installmentPrepaymentPercent',
   factory_assembly_percent: 'assemblyPercent',

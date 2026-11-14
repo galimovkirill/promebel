@@ -8,8 +8,7 @@ export type ContractVariable = components['schemas']['ContractVariableDto'];
 export type ContractTemplate = components['schemas']['ContractTemplateDto'];
 export const variableQueryKey = ['contract-template-variables'];
 export const isSellerVariable = (variable: ContractVariable) =>
-  variable.source === 'factory' &&
-  ['seller_legal_name', 'seller_director_name'].includes(variable.key);
+  variable.source === 'factory' && variable.key.startsWith('seller_');
 export const isEditableVariable = (variable: ContractVariable) =>
   variable.source === 'custom' || isSellerVariable(variable);
 export function VariableSource({ variable }: { variable: ContractVariable }) {
@@ -46,10 +45,16 @@ export function normalizeVariableInput(
   return normalized === '-0' ? '0' : normalized;
 }
 export function variableValue(
-  variable: Pick<ContractVariable, 'value' | 'type' | 'source'>,
+  variable: Pick<ContractVariable, 'value' | 'type' | 'source'> & {
+    key?: string;
+  },
 ) {
   if (variable.value == null)
-    return variable.source === 'builtin' ? 'Из данных заказа' : 'Не задано';
+    return variable.source === 'builtin'
+      ? variable.key?.startsWith('customer_')
+        ? 'Подставляется из данных покупателя'
+        : 'Подставляется из договора'
+      : 'Не задано';
   if (variable.type !== 'number') return variable.value;
   // Preserve decimal strings beyond the safe integer range.
   if (!/^-?\d+(\.\d+)?$/.test(variable.value)) return variable.value;

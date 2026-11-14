@@ -373,10 +373,40 @@ test('contract variables suggest stable keys, preserve drafts, copy placeholders
   const state = await templateFixture(page);
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/contract-templates');
-  await page.getByRole('tab', { name: 'Общие плейсхолдеры' }).click();
+  await page.getByRole('tab', { name: 'Плейсхолдеры' }).click();
   await expect(
     page.getByRole('link', { name: 'Изменить настройки фабрики' }),
   ).toHaveCount(0);
+  const automatic = page.getByRole('row').filter({ hasText: 'Номер договора' });
+  await expect(automatic).toContainText('Подставляется из договора');
+  await expect(
+    automatic.getByRole('button', { name: /^Изменить:/ }),
+  ).toHaveCount(0);
+  await expect(
+    automatic.getByRole('button', { name: /^Удалить:/ }),
+  ).toHaveCount(0);
+  await page
+    .getByRole('combobox', { name: 'Группа плейсхолдеров' })
+    .press('ArrowDown');
+  await page
+    .locator('.ant-select-dropdown:visible')
+    .getByText('Автоматические значения', { exact: true })
+    .click();
+  await expect(automatic).toBeVisible();
+  await expect(
+    page.getByRole('button', {
+      name: 'Изменить: Юридическое наименование продавца',
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await screenshot(page, info.outputPath('contract-placeholder-automatic.png'));
+  await page
+    .getByRole('combobox', { name: 'Группа плейсхолдеров' })
+    .press('ArrowDown');
+  await page
+    .locator('.ant-select-dropdown:visible')
+    .getByText('Все плейсхолдеры', { exact: true })
+    .click();
   await page.getByRole('button', { name: 'Добавить плейсхолдер' }).click();
   const form = page.getByRole('dialog', { name: 'Новый плейсхолдер' });
   await form
@@ -414,7 +444,7 @@ test('contract variables suggest stable keys, preserve drafts, copy placeholders
   await expect(form).toHaveCount(0);
   expect(state.variables.at(-1)?.value).toBe('24.5');
   await page
-    .getByRole('textbox', { name: 'Поиск общих плейсхолдеров' })
+    .getByRole('textbox', { name: 'Поиск плейсхолдеров' })
     .fill('custom_warranty');
   await page
     .getByRole('button', { name: 'Скопировать: Гарантийный срок', exact: true })
@@ -455,9 +485,9 @@ test('contract variables suggest stable keys, preserve drafts, copy placeholders
   await expect(edit).toHaveCount(0);
   state.variables.at(-1)!.usedBy = ['furniture'];
   await page.reload();
-  await page.getByRole('tab', { name: 'Общие плейсхолдеры' }).click();
+  await page.getByRole('tab', { name: 'Плейсхолдеры' }).click();
   await page
-    .getByRole('textbox', { name: 'Поиск общих плейсхолдеров' })
+    .getByRole('textbox', { name: 'Поиск плейсхолдеров' })
     .fill('custom_warranty');
   await expect(
     page.getByRole('button', {
@@ -485,9 +515,9 @@ test('contract variables suggest stable keys, preserve drafts, copy placeholders
   await screenshot(page, info.outputPath('contract-variable-used.png'));
   state.variables.at(-1)!.usedBy = [];
   await page.reload();
-  await page.getByRole('tab', { name: 'Общие плейсхолдеры' }).click();
+  await page.getByRole('tab', { name: 'Плейсхолдеры' }).click();
   await page
-    .getByRole('textbox', { name: 'Поиск общих плейсхолдеров' })
+    .getByRole('textbox', { name: 'Поиск плейсхолдеров' })
     .fill('custom_warranty');
   await page
     .getByRole('button', { name: 'Удалить: Гарантийный срок', exact: true })
@@ -537,21 +567,56 @@ test('seller settings edit in the variable catalog without changing calculation 
     availableIn: ['furniture'],
     usedBy: ['furniture'],
   });
+  const sellerFields = {
+    seller_inn_kpp: { name: 'sellerInnKpp', label: 'ИНН и КПП продавца' },
+    seller_ogrn: { name: 'sellerOgrn', label: 'ОГРН продавца' },
+    seller_bik: { name: 'sellerBik', label: 'БИК продавца' },
+    seller_correspondent_account: {
+      name: 'sellerCorrespondentAccount',
+      label: 'Корреспондентский счёт продавца',
+    },
+    seller_settlement_account: {
+      name: 'sellerSettlementAccount',
+      label: 'Расчётный счёт продавца',
+    },
+    seller_bank_name: { name: 'sellerBankName', label: 'Банк продавца' },
+    seller_legal_address: {
+      name: 'sellerLegalAddress',
+      label: 'Юридический адрес продавца',
+    },
+    seller_phone_numbers: {
+      name: 'sellerPhoneNumbers',
+      label: 'Телефоны продавца',
+    },
+  } as const;
+  for (const [key, field] of Object.entries(sellerFields))
+    state.variables.push({
+      id: key,
+      key,
+      label: field.label,
+      source: 'factory',
+      type: 'text',
+      value: null,
+      version: null,
+      availableIn: ['furniture'],
+      usedBy: ['furniture'],
+    });
   let failure = false;
   const writes: Record<string, unknown>[] = [];
   await page.route('**/api/v1/factory-settings/seller', async (route) => {
     expect(route.request().method()).toBe('PATCH');
     expect(route.request().headers()['x-csrf-token']).toBeTruthy();
-    const body = route.request().postDataJSON() as {
-      sellerLegalName: string;
-      sellerDirectorName: string;
-      version: number;
-    };
-    expect(Object.keys(body).sort()).toEqual([
-      'sellerDirectorName',
-      'sellerLegalName',
-      'version',
-    ]);
+    const body = route
+      .request()
+      .postDataJSON() as components['schemas']['UpdateSellerSettingsDto'];
+    expect(Object.keys(body).sort()).toEqual(
+      [
+        'sellerLegalName',
+        'sellerDirectorName',
+        ...Object.values(sellerFields).map((field) => field.name),
+        'version',
+      ].sort(),
+    );
     if (failure)
       return route.fulfill({
         status: 500,
@@ -568,10 +633,13 @@ test('seller settings edit in the variable catalog without changing calculation 
       body.sellerLegalName;
     state.variables.find((item) => item.key === 'seller_director_name')!.value =
       body.sellerDirectorName;
+    for (const [key, field] of Object.entries(sellerFields))
+      state.variables.find((item) => item.key === key)!.value =
+        body[field.name] ?? null;
     return route.fulfill({ json: api.settings });
   });
   await page.goto('/contract-templates');
-  await page.getByRole('tab', { name: 'Общие плейсхолдеры' }).click();
+  await page.getByRole('tab', { name: 'Плейсхолдеры' }).click();
   await page
     .getByRole('button', {
       name: 'Изменить: Юридическое наименование продавца',
@@ -645,6 +713,14 @@ test('seller settings edit in the variable catalog without changing calculation 
   await expect(
     dialog.getByRole('button', { name: 'Сохранить реквизиты' }),
   ).toBeInViewport();
+  await dialog.getByLabel('ИНН и КПП продавца', { exact: true }).fill('   ');
+  await dialog.getByLabel('БИК продавца', { exact: true }).fill('044525225');
+  await dialog
+    .getByLabel('ОГРН продавца', { exact: true })
+    .fill('1027700123456');
+  await dialog
+    .getByLabel('Банк продавца', { exact: true })
+    .fill('Банк для договоров');
   await screenshot(page, info.outputPath('seller-settings-editor.png'));
   await dialog.getByRole('button', { name: 'Сохранить реквизиты' }).click();
   await page
@@ -655,6 +731,9 @@ test('seller settings edit in the variable catalog without changing calculation 
     .click();
   await expect(dialog).toHaveCount(0);
   expect(writes).toHaveLength(1);
+  expect(api.settings.sellerBik).toBe('044525225');
+  expect(api.settings.sellerOgrn).toBe('1027700123456');
+  expect(api.settings.sellerInnKpp).toBeNull();
   expect(api.settings.prepaymentPercent).toBeNull();
   expect(api.settings.installmentPrepaymentPercent).toBeNull();
   expect(api.settings.assemblyPercent).toBeNull();
@@ -670,6 +749,18 @@ test('seller settings edit in the variable catalog without changing calculation 
       exact: true,
     }),
   ).toHaveCount(0);
+  await page
+    .getByRole('textbox', { name: 'Поиск плейсхолдеров' })
+    .fill('seller_bik');
+  await expect(page.getByRole('table')).toContainText('044525225');
+  await page
+    .getByRole('button', { name: 'Изменить: БИК продавца', exact: true })
+    .click();
+  await expect(dialog.getByLabel('БИК продавца', { exact: true })).toHaveValue(
+    '044525225',
+  );
+  await dialog.getByRole('button', { name: 'Закрыть', exact: true }).click();
+  await screenshot(page, info.outputPath('seller-placeholder-value.png'));
   await page.goto('/app-settings');
   await expect(
     page.getByLabel('Юридическое наименование продавца', { exact: true }),
@@ -688,7 +779,7 @@ test('seller settings edit in the variable catalog without changing calculation 
   expect(api.mutations.at(-1)?.body).not.toHaveProperty('sellerLegalName');
   await page.reload();
   await page.goto('/contract-templates');
-  await page.getByRole('tab', { name: 'Общие плейсхолдеры' }).click();
+  await page.getByRole('tab', { name: 'Плейсхолдеры' }).click();
   await page
     .getByRole('button', {
       name: 'Изменить: ФИО генерального директора продавца',
@@ -880,19 +971,19 @@ test('contract placeholders open for the selected template with grouped used and
   await drawer
     .getByRole('button', { name: 'Закрыть плейсхолдеры', exact: true })
     .click();
-  await page.getByRole('tab', { name: 'Общие плейсхолдеры' }).click();
+  await page.getByRole('tab', { name: 'Плейсхолдеры' }).click();
   await expect(
     page.getByRole('button', {
       name: 'Скопировать: Номер договора',
       exact: true,
     }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   await expect(
     page.getByRole('button', {
       name: 'Скопировать: ФИО покупателя',
       exact: true,
     }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   await expect(
     page.getByRole('button', {
       name: 'Скопировать: Гарантийный срок',
@@ -933,7 +1024,7 @@ test('contract settings stay compact with pagination, usage details and long val
       usedBy: index === 0 ? templates.map((item) => item.id) : [],
     });
   await page.goto('/contract-templates');
-  await page.getByRole('tab', { name: 'Общие плейсхолдеры' }).click();
+  await page.getByRole('tab', { name: 'Плейсхолдеры' }).click();
   await expect(page.getByRole('table')).toBeVisible();
   await expect(page.locator('.ant-table-tbody tr[data-row-key]')).toHaveCount(
     info.project.name === 'mobile' ? 6 : 10,
@@ -945,7 +1036,7 @@ test('contract settings stay compact with pagination, usage details and long val
     }),
   ).toHaveCount(0);
   await expect(
-    page.getByText('Всего плейсхолдеров: 20', { exact: true }),
+    page.getByText('Всего плейсхолдеров: 21', { exact: true }),
   ).toBeVisible();
   await expect(
     page
@@ -995,7 +1086,7 @@ test('contract settings stay compact with pagination, usage details and long val
     }),
   ).toBeVisible();
   await page
-    .getByRole('textbox', { name: 'Поиск общих плейсхолдеров' })
+    .getByRole('textbox', { name: 'Поиск плейсхолдеров' })
     .fill('Своя настройка 1');
   await expect(
     page.getByRole('button', {
@@ -1004,7 +1095,7 @@ test('contract settings stay compact with pagination, usage details and long val
     }),
   ).toBeVisible();
   await page
-    .getByRole('textbox', { name: 'Поиск общих плейсхолдеров' })
+    .getByRole('textbox', { name: 'Поиск плейсхолдеров' })
     .fill('несуществующая настройка');
   await expect(
     page.getByText('Плейсхолдеры не найдены', { exact: true }),
@@ -1027,7 +1118,7 @@ test('contract safety reviews shared value impact and protects unsaved edits', a
     usedBy: ['furniture', 'services'],
   });
   await page.goto('/contract-templates');
-  await page.getByRole('tab', { name: 'Общие плейсхолдеры' }).click();
+  await page.getByRole('tab', { name: 'Плейсхолдеры' }).click();
   await expect(
     page.getByText('Общее значение · системный').first(),
   ).toBeVisible();
@@ -1439,7 +1530,7 @@ test('contract guidance suggests only compatible placeholder corrections and ope
     .getByRole('button', { name: 'Заполнить общее значение', exact: true })
     .click();
   await expect(
-    page.getByRole('tab', { name: 'Общие плейсхолдеры', exact: true }),
+    page.getByRole('tab', { name: 'Плейсхолдеры', exact: true }),
   ).toHaveAttribute('aria-selected', 'true');
   await expect(
     page.getByRole('button', {

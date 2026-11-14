@@ -1,17 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, Modal, Space, Spin, Typography } from 'antd';
+import { Alert, Button, Modal, Spin, Typography } from 'antd';
 import { Link } from 'react-router';
 import { api } from '../../api/client';
 import type { components } from '../../api/schema';
 import type { Contract } from '../../api/types';
 import { rubleFormatter } from './money';
+import './document-generation-review.css';
 
 type Check = components['schemas']['DocumentCheckDto'];
 const groups = [
-  { source: 'customer', label: 'Данные покупателя' },
-  { source: 'order', label: 'Поля заказа' },
-  { source: 'shared', label: 'Общие значения' },
-  { source: 'template', label: 'Текст шаблона' },
+  { sources: ['customer'], label: 'Данные покупателя' },
+  { sources: ['order'], label: 'Данные заказа' },
+  {
+    sources: ['shared', 'template'],
+    label: 'Данные компании и шаблон договора',
+  },
 ];
 
 export function DocumentGenerationReview({
@@ -48,18 +51,14 @@ export function DocumentGenerationReview({
     <Modal
       open
       title={
-        hasPrevious
-          ? 'Создать новую редакцию договора?'
-          : 'Сформировать PDF договора?'
+        hasPrevious ? 'Скачать новую версию договора?' : 'Скачать договор?'
       }
       onCancel={close}
       closable={{ 'aria-label': 'Закрыть проверку договора' }}
-      style={{ top: 24 }}
-      styles={{
-        body: { maxHeight: 'calc(100dvh - 240px)', overflowY: 'auto' },
-      }}
+      width={800}
+      className="document-generation-review"
       footer={
-        <Space wrap>
+        <div className="document-generation-review-actions">
           <Button onClick={close}>Вернуться к документам</Button>
           <Button
             type="primary"
@@ -68,11 +67,9 @@ export function DocumentGenerationReview({
               if (query.data) onConfirm(query.data.orderVersion);
             }}
           >
-            {hasPrevious
-              ? 'Создать редакцию и скачать'
-              : 'Сформировать и скачать'}
+            Создать и скачать PDF
           </Button>
-        </Space>
+        </div>
       }
     >
       {query.isPending ? (
@@ -96,68 +93,59 @@ export function DocumentGenerationReview({
             </Typography.Text>
           </Typography.Paragraph>
           <Typography.Paragraph>
-            Покупатель в договоре: {query.data.customerName}
-          </Typography.Paragraph>
-          <Typography.Paragraph type="secondary">
-            Реквизиты покупателя берутся из сохранённого договора. После
-            изменения карточки покупателя пересохраните заказ.
+            Покупатель: {query.data.customerName}
           </Typography.Paragraph>
           {!mandatory && (
-            <>
-              <Typography.Paragraph>
-                Сумма: {rubleFormatter.format(Number(query.data.totalAmount))}
-              </Typography.Paragraph>
-              <Typography.Paragraph>
-                Предоплата:{' '}
-                {rubleFormatter.format(Number(query.data.prepayment))}
-              </Typography.Paragraph>
-            </>
+            <Typography.Paragraph>
+              Сумма: {rubleFormatter.format(Number(query.data.totalAmount))}
+              {' · Предоплата: '}
+              {rubleFormatter.format(Number(query.data.prepayment))}
+            </Typography.Paragraph>
           )}
           {!!query.data.warnings.length && (
             <>
               <Alert
                 type="warning"
                 showIcon
-                message="Есть незаполненные сведения"
-                description="Показаны только поля, используемые выбранным шаблоном. Это предупреждения: обязательность сведений проверьте по вашим правилам работы."
+                message="В договоре есть незаполненные поля"
+                description="Заполните данные ниже или скачайте PDF с пропусками."
               />
               {groups.map((group) => {
-                const warnings = query.data.warnings.filter(
-                  (warning) => warning.source === group.source,
+                const warnings = query.data.warnings.filter((warning) =>
+                  group.sources.includes(warning.source),
                 );
                 return warnings.length ? (
-                  <div key={group.source} style={{ marginTop: 16 }}>
+                  <div key={group.label} style={{ marginTop: 16 }}>
                     <Typography.Text strong>{group.label}</Typography.Text>
                     <ul>
                       {warnings.map((warning) => (
                         <li key={warning.key}>{warning.label}</li>
                       ))}
                     </ul>
-                    {group.source === 'customer' && (
+                    {group.sources.includes('customer') && (
                       <>
-                        <Link to="/clients">Проверить карточку покупателя</Link>
+                        <Link to="/clients">Заполнить данные покупателя</Link>
                         <Typography.Paragraph type="secondary">
-                          В PDF используются реквизиты, сохранённые в договоре.
-                          После изменения карточки покупателя пересохраните
-                          заказ.
+                          После изменения данных покупателя откройте и сохраните
+                          заказ, чтобы обновить реквизиты в договоре.
                         </Typography.Paragraph>
+                        <Button onClick={onEditOrder}>Открыть заказ</Button>
                       </>
                     )}
-                    {group.source === 'order' && (
+                    {group.sources.includes('order') && (
                       <Button onClick={onEditOrder}>
-                        Проверить поля заказа
+                        Заполнить данные заказа
                       </Button>
                     )}
-                    {(group.source === 'shared' ||
-                      group.source === 'template') &&
+                    {group.sources.includes('shared') &&
                       (canManageTemplates ? (
                         <Link to="/contract-templates">
-                          Проверить общие значения и шаблон
+                          Открыть настройки договоров
                         </Link>
                       ) : (
                         <Typography.Paragraph>
-                          Обратитесь к администратору для проверки общих
-                          значений или текста шаблона.
+                          Попросите администратора заполнить эти данные в
+                          настройках договоров.
                         </Typography.Paragraph>
                       ))}
                   </div>
@@ -165,14 +153,17 @@ export function DocumentGenerationReview({
               })}
             </>
           )}
-          <Typography.Paragraph>
-            {hasPrevious
-              ? 'Будет создана новая редакция. Сохранённый PDF останется в истории.'
-              : 'Будут использованы действующий шаблон и текущие общие значения.'}
-          </Typography.Paragraph>
-          <Button onClick={onEditOrder}>
-            Открыть заказ и проверить реквизиты
-          </Button>
+          {!query.data.warnings.length && (
+            <Typography.Paragraph>
+              Проверьте покупателя и {mandatory ? 'номер договора' : 'суммы'},
+              затем скачайте PDF.
+            </Typography.Paragraph>
+          )}
+          {hasPrevious && (
+            <Typography.Paragraph type="secondary" style={{ marginTop: 16 }}>
+              Предыдущая версия PDF сохранится в истории.
+            </Typography.Paragraph>
+          )}
         </>
       )}
     </Modal>

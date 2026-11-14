@@ -1,3 +1,8 @@
+import {
+  configuredSeller,
+  DEFAULT_SELLER,
+  SELLER_SNAPSHOT_FIELDS,
+} from './seller-details';
 import { ContractTemplatesService } from './contract-templates.service';
 import {
   BUILTIN_LABELS,
@@ -39,18 +44,6 @@ import {
   type SellerSnapshot,
 } from './furniture-contract.renderer';
 
-const DEFAULT_SELLER: SellerSnapshot = {
-  legalName: 'ООО «НАИМЕНОВАНИЕ ПРОДАВЦА»',
-  directorName: 'ФИО РУКОВОДИТЕЛЯ',
-  innKpp: 'ИНН ________ / КПП ________',
-  ogrn: '________',
-  bik: '________',
-  correspondentAccount: '________',
-  settlementAccount: '________',
-  bankName: 'НАИМЕНОВАНИЕ БАНКА',
-  legalAddress: 'ЮРИДИЧЕСКИЙ АДРЕС ПРОДАВЦА',
-  phoneNumbers: 'ТЕЛЕФОНЫ ПРОДАВЦА',
-};
 const STALE_ORDER =
   'Данные заказа изменились. Обновите список и проверьте договор заново.';
 
@@ -256,20 +249,6 @@ export class DocumentsService {
       },
       customer_address: { value: contract.order.address, source: 'order' },
       floor: { value: contract.order.floor, source: 'order' },
-      seller_legal_name: {
-        value:
-          settings.sellerLegalName === DEFAULT_SELLER.legalName
-            ? null
-            : settings.sellerLegalName,
-        source: 'shared',
-      },
-      seller_director_name: {
-        value:
-          settings.sellerDirectorName === DEFAULT_SELLER.directorName
-            ? null
-            : settings.sellerDirectorName,
-        source: 'shared',
-      },
     };
     const customerFields: Record<string, string> = {
       customer_phone_number: 'phoneNumber',
@@ -287,21 +266,11 @@ export class DocumentsService {
     };
     for (const [key, field] of Object.entries(customerFields))
       fields[key] = { value: customer[field], source: 'customer' };
-    const seller = sellerSnapshot(contract);
-    const sellerFields: Record<string, keyof SellerSnapshot> = {
-      seller_inn_kpp: 'innKpp',
-      seller_ogrn: 'ogrn',
-      seller_bik: 'bik',
-      seller_correspondent_account: 'correspondentAccount',
-      seller_settlement_account: 'settlementAccount',
-      seller_bank_name: 'bankName',
-      seller_legal_address: 'legalAddress',
-      seller_phone_numbers: 'phoneNumbers',
-    };
-    for (const [key, field] of Object.entries(sellerFields))
+    const seller = configuredSeller(settings, sellerSnapshot(contract));
+    for (const [key, field] of Object.entries(SELLER_SNAPSHOT_FIELDS))
       fields[key] = {
         value: seller[field] === DEFAULT_SELLER[field] ? null : seller[field],
-        source: 'template',
+        source: 'shared',
       };
     const warnings: DocumentCheckWarningDto[] = [];
     for (const key of compileTemplate(options.template).tags) {
@@ -362,11 +331,7 @@ export class DocumentsService {
                 : 'furniture';
     const { settings, options } = await this.templates.forRendering(templateId);
     const storedCustomer = persistedCustomerSnapshot(contract);
-    const seller = {
-      ...sellerSnapshot(contract),
-      legalName: settings.sellerLegalName,
-      directorName: settings.sellerDirectorName,
-    };
+    const seller = configuredSeller(settings, sellerSnapshot(contract));
     const legal = objectValue(storedCustomer).type === 'legalEntity';
     let rendered: Awaited<ReturnType<typeof renderFurnitureContract>>;
     if (documentKind === 'mandatory') {
@@ -379,6 +344,7 @@ export class DocumentsService {
           contractDate: contract.contractDate,
           totalAmount: contract.totalAmount.toFixed(2),
           customerDisplayName,
+          seller,
         },
         options,
       );

@@ -1,7 +1,13 @@
-import { ApiProperty, OmitType, PartialType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  OmitType,
+  PartialType,
+} from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsInt,
+  IsOptional,
   IsString,
   Matches,
   Max,
@@ -37,6 +43,78 @@ export class UpdateSellerSettingsDto {
   @MinLength(1)
   @MaxLength(255)
   sellerDirectorName!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 255 })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || null : value,
+  )
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  sellerInnKpp?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 255 })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || null : value,
+  )
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  sellerOgrn?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 255 })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || null : value,
+  )
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  sellerBik?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 255 })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || null : value,
+  )
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  sellerCorrespondentAccount?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 255 })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || null : value,
+  )
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  sellerSettlementAccount?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 255 })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || null : value,
+  )
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  sellerBankName?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 1000 })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || null : value,
+  )
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  sellerLegalAddress?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 255 })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || null : value,
+  )
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  sellerPhoneNumbers?: string | null;
 
   @ApiProperty({ type: Number, minimum: 0, maximum: 2147483646 })
   @IsInt()
@@ -114,6 +192,18 @@ export class UpdateFactorySettingsDto extends PartialType(
 export class FactorySettingsDto {
   @ApiProperty({ type: String }) sellerLegalName!: string;
   @ApiProperty({ type: String }) sellerDirectorName!: string;
+  @ApiProperty({ type: String, nullable: true }) sellerInnKpp!: string | null;
+  @ApiProperty({ type: String, nullable: true }) sellerOgrn!: string | null;
+  @ApiProperty({ type: String, nullable: true }) sellerBik!: string | null;
+  @ApiProperty({ type: String, nullable: true }) sellerCorrespondentAccount!:
+    string | null;
+  @ApiProperty({ type: String, nullable: true }) sellerSettlementAccount!:
+    string | null;
+  @ApiProperty({ type: String, nullable: true }) sellerBankName!: string | null;
+  @ApiProperty({ type: String, nullable: true }) sellerLegalAddress!:
+    string | null;
+  @ApiProperty({ type: String, nullable: true }) sellerPhoneNumbers!:
+    string | null;
   @ApiProperty({ type: String, nullable: true }) prepaymentPercent!:
     string | null;
   @ApiProperty({ type: String, nullable: true }) installmentPrepaymentPercent!:

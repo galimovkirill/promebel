@@ -81,6 +81,14 @@ test('factory settings: singleton, admin permissions, precise percentages and co
         assert.deepEqual(read, {
           sellerLegalName: 'ООО «НАИМЕНОВАНИЕ ПРОДАВЦА»',
           sellerDirectorName: 'ФИО РУКОВОДИТЕЛЯ',
+          sellerInnKpp: null,
+          sellerOgrn: null,
+          sellerBik: null,
+          sellerCorrespondentAccount: null,
+          sellerSettlementAccount: null,
+          sellerBankName: null,
+          sellerLegalAddress: null,
+          sellerPhoneNumbers: null,
           prepaymentPercent: null,
           installmentPrepaymentPercent: null,
           assemblyPercent: null,
@@ -286,12 +294,66 @@ test('factory settings: singleton, admin permissions, precise percentages and co
         );
       },
     );
+    await t.test(
+      'seller details persist with optimistic versioning and preserve omitted values',
+      async () => {
+        const sellerPath = `${path}/seller`;
+        const current = (await agents.admin.get(path).expect(200)).body;
+        const payload = {
+          sellerLegalName: current.sellerLegalName,
+          sellerDirectorName: current.sellerDirectorName,
+          sellerBik: ' 044525225 ',
+          sellerOgrn: '1027700123456',
+          version: current.version,
+        };
+        const saved = (
+          await agents.admin
+            .patch(sellerPath)
+            .set('X-CSRF-Token', agents.admin.token)
+            .send(payload)
+            .expect(200)
+        ).body;
+        assert.equal(saved.sellerBik, '044525225');
+        assert.equal(
+          (await prisma.factorySettings.findUniqueOrThrow({ where: { id: 1 } }))
+            .sellerOgrn,
+          '1027700123456',
+        );
+        await agents.admin
+          .patch(sellerPath)
+          .set('X-CSRF-Token', agents.admin.token)
+          .send(payload)
+          .expect(409);
+        const preserved = (
+          await agents.admin
+            .patch(sellerPath)
+            .set('X-CSRF-Token', agents.admin.token)
+            .send({
+              sellerLegalName: saved.sellerLegalName,
+              sellerDirectorName: saved.sellerDirectorName,
+              version: saved.version,
+              sellerOgrn: null,
+            })
+            .expect(200)
+        ).body;
+        assert.equal(preserved.sellerBik, '044525225');
+        assert.equal(preserved.sellerOgrn, null);
+      },
+    );
   } finally {
     await prisma.factorySettings.update({
       where: { id: 1 },
       data: {
         sellerLegalName: original.sellerLegalName,
         sellerDirectorName: original.sellerDirectorName,
+        sellerInnKpp: original.sellerInnKpp,
+        sellerOgrn: original.sellerOgrn,
+        sellerBik: original.sellerBik,
+        sellerCorrespondentAccount: original.sellerCorrespondentAccount,
+        sellerSettlementAccount: original.sellerSettlementAccount,
+        sellerBankName: original.sellerBankName,
+        sellerLegalAddress: original.sellerLegalAddress,
+        sellerPhoneNumbers: original.sellerPhoneNumbers,
         prepaymentPercent: original.prepaymentPercent,
         installmentPrepaymentPercent: original.installmentPrepaymentPercent,
         assemblyPercent: original.assemblyPercent,

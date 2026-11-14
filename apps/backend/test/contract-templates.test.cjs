@@ -54,6 +54,7 @@ function inMemoryPrisma() {
     id: 1,
     sellerLegalName: 'ООО «Тестовый продавец»',
     sellerDirectorName: 'Тестовый Директор',
+    sellerBik: '044525225',
     version: 0,
   };
   const prisma = {
@@ -363,6 +364,13 @@ writeFileSync(join(process.argv[process.argv.indexOf('--outdir') + 1], 'contract
     assert.equal(assembly.source, 'factory');
     assert.equal(assembly.value, null);
     assert.equal(assembly.availableIn.length, 7);
+    const sellerBik = initialCatalog.find((item) => item.key === 'seller_bik');
+    assert.equal(sellerBik.source, 'factory');
+    assert.equal(sellerBik.value, '044525225');
+    assert.equal(
+      initialCatalog.find((item) => item.key === 'seller_ogrn').value,
+      null,
+    );
     const missingSetting = (
       await request(server)
         .put(path)
@@ -752,12 +760,14 @@ test('document preflight warns only for used missing snapshot fields and preserv
     },
   };
   const prisma = { contract: { findUnique: async () => contract } };
+  const sellerSettings = {
+    sellerLegalName: 'ООО «Продавец»',
+    sellerDirectorName: 'Иванов Иван Иванович',
+    sellerBankName: null,
+  };
   const templates = {
     forRendering: async () => ({
-      settings: {
-        sellerLegalName: 'ООО «Продавец»',
-        sellerDirectorName: 'Иванов Иван Иванович',
-      },
+      settings: sellerSettings,
       options: {
         template,
         customValues: {
@@ -779,6 +789,171 @@ test('document preflight warns only for used missing snapshot fields and preserv
   );
   assert.deepEqual(
     result.warnings.map((item) => item.source),
-    ['customer', 'order', 'template', 'shared'],
+    ['customer', 'order', 'shared', 'shared'],
   );
+  sellerSettings.sellerBankName = 'Банк из настроек';
+  assert.equal(
+    (await service.check('contract')).warnings.some(
+      (item) => item.key === 'seller_bank_name',
+    ),
+    false,
+  );
+  sellerSettings.sellerBankName = null;
+  contract.sellerSnapshot = { bankName: 'Банк из старого договора' };
+  assert.equal(
+    (await service.check('contract')).warnings.some(
+      (item) => item.key === 'seller_bank_name',
+    ),
+    false,
+  );
+});
+
+test('mandatory PDFs retain optional seller fields after publishing a template and clearing settings', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'promebel-mandatory-seller-'));
+  const previous = {
+    override: process.env.DOCUMENT_TEMPLATE_OVERRIDE_DIR,
+    converter: process.env.LIBREOFFICE_BINARY,
+  };
+  const optionalFields = [
+    ['sellerInnKpp', 'seller_inn_kpp', 'innKpp'],
+    ['sellerOgrn', 'seller_ogrn', 'ogrn'],
+    ['sellerBik', 'seller_bik', 'bik'],
+    [
+      'sellerCorrespondentAccount',
+      'seller_correspondent_account',
+      'correspondentAccount',
+    ],
+    [
+      'sellerSettlementAccount',
+      'seller_settlement_account',
+      'settlementAccount',
+    ],
+    ['sellerBankName', 'seller_bank_name', 'bankName'],
+    ['sellerLegalAddress', 'seller_legal_address', 'legalAddress'],
+    ['sellerPhoneNumbers', 'seller_phone_numbers', 'phoneNumbers'],
+  ];
+  try {
+    process.env.DOCUMENT_TEMPLATE_OVERRIDE_DIR = directory;
+    const converter = join(directory, 'soffice');
+    await writeFile(
+      converter,
+      `#!/usr/bin/env node
+const { writeFileSync } = require('node:fs'); const { join } = require('node:path');
+writeFileSync(join(process.argv[process.argv.indexOf('--outdir') + 1], 'contract.pdf'), '%PDF-1.4\\n%%EOF\\n');
+`,
+      { mode: 0o700 },
+    );
+    process.env.LIBREOFFICE_BINARY = converter;
+    const fixture = inMemoryPrisma();
+    const legacySeller = Object.fromEntries(
+      optionalFields.map(([, , field]) => [field, `legacy-${field}`]),
+    );
+    for (const [field] of optionalFields)
+      fixture.settings[field] = `configured-${field}`;
+    const contract = {
+      id: 'mandatory-seller-contract',
+      kind: 'services',
+      paymentScheme: 'regular',
+      number: 'ТЕСТ-1/У',
+      version: 0,
+      contractDate: new Date('2026-11-15'),
+      customerSnapshot: {
+        type: 'individual',
+        firstName: 'Тестовый',
+        lastName: 'Покупатель',
+      },
+      sellerSnapshot: { ...legacySeller },
+      order: { version: 0, address: null, floor: 0 },
+      totalAmount: new Prisma.Decimal('100'),
+      requiredPrepayment: new Prisma.Decimal('0'),
+    };
+    const revisions = [];
+    fixture.prisma.contract = {
+      findUnique: async () => contract,
+      updateMany: async ({ where, data }) => {
+        assert.equal(where.version, contract.version);
+        Object.assign(contract, data, { version: contract.version + 1 });
+        return { count: 1 };
+      },
+    };
+    fixture.prisma.contractDocument = {
+      findFirst: async () => revisions.at(-1) ?? null,
+      create: async ({ data }) => {
+        revisions.push(structuredClone(data));
+        return data;
+      },
+    };
+    const templates = new ContractTemplatesService(fixture.prisma);
+    const storage = {
+      write: async (_id, pdf) => {
+        assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+        return `memory-${revisions.length}`;
+      },
+      delete: async () => {},
+    };
+    const documents = new DocumentsService(fixture.prisma, templates, storage);
+    let content = await readFile('templates/mandatory-contract.docx');
+    for (const [, key] of optionalFields)
+      content = appendVariable(content, key);
+    const candidate = await templates.prepare('mandatory', '1', {
+      originalname: 'mandatory-seller.docx',
+      buffer: content,
+    });
+    await templates.preview('mandatory', candidate.id, '1');
+    await templates.activate('mandatory', candidate.id, '1');
+
+    const check = () => documents.check(contract.id, 'mandatory');
+    const generate = () => documents.generateMandatory(contract.id, '1');
+    assert.deepEqual((await check()).warnings, []);
+    await generate();
+    for (const [setting, key] of optionalFields)
+      assert.equal(
+        revisions[0].variablesSnapshot[key],
+        `configured-${setting}`,
+      );
+    const firstSnapshot = structuredClone(revisions[0].variablesSnapshot);
+
+    // A supported settings edit after publication must not break the active DOCX.
+    for (const [field] of optionalFields) fixture.settings[field] = null;
+    fixture.settings.version++;
+    contract.sellerSnapshot = { ...legacySeller };
+    assert.deepEqual((await check()).warnings, []);
+    await generate();
+    for (const [, key, field] of optionalFields)
+      assert.equal(revisions[1].variablesSnapshot[key], legacySeller[field]);
+
+    contract.sellerSnapshot = {};
+    assert.deepEqual(
+      (await check()).warnings.map((warning) => warning.key).sort(),
+      optionalFields.map(([, key]) => key).sort(),
+    );
+    await generate();
+    for (const [, key] of optionalFields) {
+      assert.equal(typeof revisions[2].variablesSnapshot[key], 'string');
+      assert.ok(revisions[2].variablesSnapshot[key].length);
+      assert.ok(!revisions[2].variablesSnapshot[key].startsWith('legacy-'));
+    }
+    assert.equal(revisions[2].variablesSnapshot.seller_bik, '________');
+    assert.deepEqual(revisions[0].variablesSnapshot, firstSnapshot);
+
+    // Preview must use the same printable fallback when company settings are unset.
+    const missingCandidate = await templates.prepare('mandatory', '1', {
+      originalname: 'mandatory-missing.docx',
+      buffer: content,
+    });
+    assert.equal(
+      (await templates.preview('mandatory', missingCandidate.id, '1'))
+        .previewReady,
+      true,
+    );
+  } finally {
+    for (const [name, value] of [
+      ['DOCUMENT_TEMPLATE_OVERRIDE_DIR', previous.override],
+      ['LIBREOFFICE_BINARY', previous.converter],
+    ]) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    await rm(directory, { recursive: true, force: true });
+  }
 });

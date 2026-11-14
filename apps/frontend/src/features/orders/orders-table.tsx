@@ -10,6 +10,7 @@ import {
   Typography,
 } from 'antd';
 import { memo, useState } from 'react';
+import './order-contracts-modal.css';
 import { ELEVATOR_LABELS, type Contract, type Order } from '../../api/types';
 import { ActionIcon } from '../../components/action-icon';
 import { formatPhoneNumber } from '../../components/phone-input';
@@ -599,7 +600,8 @@ export const OrdersTable = memo(function OrdersTable({
         open={Boolean(downloadOrder)}
         onCancel={() => setDownloadOrderId(undefined)}
         footer={null}
-        width={560}
+        className="order-contracts-modal"
+        width={720}
         closeIcon={<span aria-label="Закрыть">×</span>}
       >
         {documentError && (
@@ -636,6 +638,7 @@ export const OrdersTable = memo(function OrdersTable({
           />
         )}
         <List
+          itemLayout="vertical"
           dataSource={downloadableItems}
           renderItem={(item) => {
             const mandatory = item.type === 'mandatory';
@@ -661,8 +664,12 @@ export const OrdersTable = memo(function OrdersTable({
             return (
               <List.Item
                 actions={[
-                  <Space key="document-actions" wrap direction="vertical">
+                  <div
+                    key="document-actions"
+                    className="order-contracts-actions"
+                  >
                     <Button
+                      type="primary"
                       loading={busy}
                       disabled={!!generatingContractId && !busy}
                       aria-label={
@@ -698,7 +705,7 @@ export const OrdersTable = memo(function OrdersTable({
                         Скачать сохранённый PDF
                       </Button>
                     )}
-                  </Space>,
+                  </div>,
                 ]}
               >
                 <List.Item.Meta

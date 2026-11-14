@@ -381,6 +381,7 @@ export function VariableCatalog({ templates }: { templates: Template[] }) {
   const screens = Grid.useBreakpoint();
   const pageSize = screens.md ? 10 : 6;
   const [search, setSearch] = useState('');
+  const [group, setGroup] = useState('all');
   const [page, setPage] = useState(1);
   const [editor, setEditor] = useState<Variable | 'new'>();
   const [sellerEditor, setSellerEditor] = useState(false);
@@ -388,7 +389,13 @@ export function VariableCatalog({ templates }: { templates: Template[] }) {
   const [deleting, setDeleting] = useState<string>();
   const variables = query.data?.filter(
     (variable) =>
-      isEditableVariable(variable) && matchesVariable(variable, search),
+      matchesVariable(variable, search) &&
+      (group === 'all' ||
+        (group === 'company' && variable.key.startsWith('seller_')) ||
+        (group === 'custom' && variable.source === 'custom') ||
+        (group === 'automatic' &&
+          variable.source !== 'custom' &&
+          !variable.key.startsWith('seller_'))),
   );
 
   async function remove(variable: Variable) {
@@ -408,46 +415,51 @@ export function VariableCatalog({ templates }: { templates: Template[] }) {
       setDeleting(undefined);
     }
   }
-  const actions = (variable: Variable) => (
-    <Space wrap direction={screens.md ? 'horizontal' : 'vertical'} size={4}>
-      <Button
-        size="small"
-        aria-label={`Изменить: ${variable.label}`}
-        onClick={() =>
-          isSellerVariable(variable)
-            ? setSellerEditor(true)
-            : setEditor(variable)
-        }
-      >
-        Изменить
-      </Button>
-      {variable.source === 'custom' && (
-        <Popconfirm
-          title="Удалить плейсхолдер?"
-          description="Имя и значение будут удалены из каталога."
-          okText="Удалить"
-          cancelText="Отмена"
-          disabled={!!variable.usedBy.length}
-          onConfirm={() => remove(variable)}
+  const actions = (variable: Variable) =>
+    !isEditableVariable(variable) ? (
+      <Typography.Text type="secondary">
+        {screens.md ? 'Автоматически' : 'Авто'}
+      </Typography.Text>
+    ) : (
+      <Space wrap direction={screens.md ? 'horizontal' : 'vertical'} size={4}>
+        <Button
+          size="small"
+          aria-label={`Изменить: ${variable.label}`}
+          onClick={() =>
+            isSellerVariable(variable)
+              ? setSellerEditor(true)
+              : setEditor(variable)
+          }
         >
-          <Button
-            size="small"
-            danger
-            loading={deleting === variable.id}
+          Изменить
+        </Button>
+        {variable.source === 'custom' && (
+          <Popconfirm
+            title="Удалить плейсхолдер?"
+            description="Имя и значение будут удалены из каталога."
+            okText="Удалить"
+            cancelText="Отмена"
             disabled={!!variable.usedBy.length}
-            aria-label={`Удалить: ${variable.label}`}
-            title={
-              variable.usedBy.length
-                ? 'Сначала замените использующие плейсхолдер шаблоны'
-                : undefined
-            }
+            onConfirm={() => remove(variable)}
           >
-            Удалить
-          </Button>
-        </Popconfirm>
-      )}
-    </Space>
-  );
+            <Button
+              size="small"
+              danger
+              loading={deleting === variable.id}
+              disabled={!!variable.usedBy.length}
+              aria-label={`Удалить: ${variable.label}`}
+              title={
+                variable.usedBy.length
+                  ? 'Сначала замените использующие плейсхолдер шаблоны'
+                  : undefined
+              }
+            >
+              Удалить
+            </Button>
+          </Popconfirm>
+        )}
+      </Space>
+    );
   const name = (variable: Variable) => (
     <div className="contract-setting-name">
       <Typography.Text strong>{variable.label}</Typography.Text>
@@ -458,18 +470,34 @@ export function VariableCatalog({ templates }: { templates: Template[] }) {
   return (
     <>
       <Typography.Paragraph type="secondary">
-        Создавайте плейсхолдеры с общими значениями для всех видов договоров и
-        копируйте их в DOCX. Плейсхолдеры с данными заказа и покупателя доступны
-        в панели «Плейсхолдеры» у каждого шаблона.
+        Скопируйте плейсхолдер в DOCX, чтобы подставить его значение в договор.
+        Данные заказа и покупателя заполняются автоматически. Реквизиты компании
+        и свои общие значения можно редактировать. Имена системных плейсхолдеров
+        изменить нельзя.
       </Typography.Paragraph>
       <div className="contract-settings-toolbar">
+        <Select
+          aria-label="Группа плейсхолдеров"
+          value={group}
+          style={{ minWidth: 240, maxWidth: '100%' }}
+          options={[
+            { value: 'all', label: 'Все плейсхолдеры' },
+            { value: 'automatic', label: 'Автоматические значения' },
+            { value: 'company', label: 'Реквизиты компании' },
+            { value: 'custom', label: 'Свои плейсхолдеры' },
+          ]}
+          onChange={(value) => {
+            setGroup(value);
+            setPage(1);
+          }}
+        />
         <Button type="primary" onClick={() => setEditor('new')}>
           Добавить плейсхолдер
         </Button>
       </div>
       <Input
         className="contract-settings-search"
-        aria-label="Поиск общих плейсхолдеров"
+        aria-label="Поиск плейсхолдеров"
         placeholder="Название, плейсхолдер или значение"
         value={search}
         onChange={(event) => {
@@ -487,7 +515,7 @@ export function VariableCatalog({ templates }: { templates: Template[] }) {
         />
       )}
       {query.isPending ? (
-        <Spin aria-label="Загрузка общих плейсхолдеров" />
+        <Spin aria-label="Загрузка плейсхолдеров" />
       ) : query.isError ? (
         <Alert
           type="error"

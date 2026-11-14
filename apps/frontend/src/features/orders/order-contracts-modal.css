@@ -1,0 +1,73 @@
+.order-contracts-modal.ant-modal {
+  top: 24px;
+  padding-bottom: 24px;
+}
+
+.order-contracts-modal .ant-modal-content {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 48px);
+}
+
+.order-contracts-modal .ant-modal-header {
+  flex-shrink: 0;
+  padding-right: 24px;
+  overflow-wrap: anywhere;
+}
+
+.order-contracts-modal .ant-modal-body {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.order-contracts-modal .ant-list-item {
+  padding: 20px 0;
+  overflow-wrap: anywhere;
+}
+
+.order-contracts-modal .ant-list-item-meta {
+  margin-bottom: 0;
+}
+
+.order-contracts-modal .ant-list .ant-list-item-action {
+  margin: 16px 0 0;
+}
+
+.order-contracts-modal .ant-list .ant-list-item-action > li {
+  display: block;
+  width: 100%;
+  padding: 0;
+}
+
+.order-contracts-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.order-contracts-actions .ant-btn {
+  height: auto;
+  min-height: 36px;
+  padding: 6px 15px;
+  white-space: normal;
+}
+
+.order-contracts-modal details {
+  margin-top: 8px;
+}
+
+.order-contracts-modal summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+@media (max-width: 575px) {
+  .order-contracts-actions {
+    flex-direction: column;
+  }
+
+  .order-contracts-actions .ant-btn {
+    width: 100%;
+  }
+}

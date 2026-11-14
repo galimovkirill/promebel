@@ -1,0 +1,52 @@
+.document-generation-review.ant-modal {
+  top: 24px;
+  padding-bottom: 24px;
+}
+
+.document-generation-review .ant-modal-content {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 48px);
+}
+
+.document-generation-review .ant-modal-header {
+  flex-shrink: 0;
+  padding-right: 24px;
+  overflow-wrap: anywhere;
+}
+
+.document-generation-review .ant-modal-body {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  scrollbar-gutter: stable;
+}
+
+.document-generation-review .ant-modal-footer {
+  flex-shrink: 0;
+}
+
+.document-generation-review .ant-btn {
+  max-width: 100%;
+  height: auto;
+  min-height: 36px;
+  padding: 6px 15px;
+  white-space: normal;
+}
+
+.document-generation-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 575px) {
+  .document-generation-review-actions {
+    flex-direction: column;
+  }
+
+  .document-generation-review-actions .ant-btn {
+    width: 100%;
+  }
+}

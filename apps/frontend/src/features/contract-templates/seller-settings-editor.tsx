@@ -21,17 +21,96 @@ import { ImpactSummary, useDiscardChanges } from './document-safety';
 const fields = [
   {
     name: 'sellerLegalName',
+    key: 'seller_legal_name',
+    required: true,
+    maxLength: 255,
     label: 'Юридическое наименование продавца',
     placeholder: 'Например, ООО «Мебельная фабрика»',
     message: 'Укажите юридическое наименование продавца.',
   },
   {
     name: 'sellerDirectorName',
+    key: 'seller_director_name',
+    required: true,
+    maxLength: 255,
     label: 'ФИО генерального директора',
     placeholder: 'Например, Иванов Иван Иванович',
     message: 'Укажите ФИО генерального директора.',
   },
+  {
+    name: 'sellerInnKpp',
+    key: 'seller_inn_kpp',
+    label: 'ИНН и КПП продавца',
+    placeholder: '',
+    message: '',
+    required: false,
+    maxLength: 255,
+  },
+  {
+    name: 'sellerOgrn',
+    key: 'seller_ogrn',
+    label: 'ОГРН продавца',
+    placeholder: '',
+    message: '',
+    required: false,
+    maxLength: 255,
+  },
+  {
+    name: 'sellerBik',
+    key: 'seller_bik',
+    label: 'БИК продавца',
+    placeholder: '',
+    message: '',
+    required: false,
+    maxLength: 255,
+  },
+  {
+    name: 'sellerCorrespondentAccount',
+    key: 'seller_correspondent_account',
+    label: 'Корреспондентский счёт продавца',
+    placeholder: '',
+    message: '',
+    required: false,
+    maxLength: 255,
+  },
+  {
+    name: 'sellerSettlementAccount',
+    key: 'seller_settlement_account',
+    label: 'Расчётный счёт продавца',
+    placeholder: '',
+    message: '',
+    required: false,
+    maxLength: 255,
+  },
+  {
+    name: 'sellerBankName',
+    key: 'seller_bank_name',
+    label: 'Банк продавца',
+    placeholder: '',
+    message: '',
+    required: false,
+    maxLength: 255,
+  },
+  {
+    name: 'sellerLegalAddress',
+    key: 'seller_legal_address',
+    label: 'Юридический адрес продавца',
+    placeholder: '',
+    message: '',
+    required: false,
+    maxLength: 1000,
+  },
+  {
+    name: 'sellerPhoneNumbers',
+    key: 'seller_phone_numbers',
+    label: 'Телефоны продавца',
+    placeholder: '',
+    message: '',
+    required: false,
+    maxLength: 255,
+  },
 ] as const;
+type SellerValues = Record<(typeof fields)[number]['name'], string>;
 const sellerSettingsKey = ['contract-seller-settings'];
 
 function SellerForm({
@@ -58,21 +137,21 @@ function SellerForm({
   const [saving, setSaving] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [error, setError] = useState<ApiError>();
-  function review(
-    values: Pick<FactorySettings, 'sellerLegalName' | 'sellerDirectorName'>,
-  ) {
+  function review(values: SellerValues) {
     const changes = fields
-      .filter((field) => values[field.name].trim() !== settings[field.name])
+      .filter(
+        (field) => values[field.name].trim() !== (settings[field.name] ?? ''),
+      )
       .map((field) => ({
         label: field.label,
-        before: settings[field.name],
+        before: settings[field.name] ?? 'Не задано',
         after: values[field.name].trim(),
       }));
-    const keys: string[] = changes.map((change) =>
-      change.label === fields[0].label
-        ? 'seller_legal_name'
-        : 'seller_director_name',
-    );
+    const keys: string[] = fields
+      .filter(
+        (field) => values[field.name].trim() !== (settings[field.name] ?? ''),
+      )
+      .map((field) => field.key);
     const templateIds = [
       ...new Set(
         variables
@@ -97,9 +176,7 @@ function SellerForm({
       });
     else void save(values);
   }
-  async function save(
-    values: Pick<FactorySettings, 'sellerLegalName' | 'sellerDirectorName'>,
-  ) {
+  async function save(values: SellerValues) {
     setSaving(true);
     setBusy(true);
     setError(undefined);
@@ -107,8 +184,12 @@ function SellerForm({
       const updated = await api<FactorySettings>('/factory-settings/seller', {
         method: 'PATCH',
         body: JSON.stringify({
-          sellerLegalName: values.sellerLegalName.trim(),
-          sellerDirectorName: values.sellerDirectorName.trim(),
+          ...Object.fromEntries(
+            fields.map((field) => [
+              field.name,
+              values[field.name].trim() || null,
+            ]),
+          ),
           version: settings.version,
         }),
       });
@@ -136,7 +217,13 @@ function SellerForm({
     }
   }
   return (
-    <>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        maxHeight: 'calc(100dvh - 160px)',
+      }}
+    >
       {error && (
         <Alert
           type="error"
@@ -157,36 +244,50 @@ function SellerForm({
         />
       )}
       <Typography.Paragraph type="secondary">
-        Используются в плейсхолдерах {'{{seller_legal_name}}'} и{' '}
-        {'{{seller_director_name}}'}. Изменения действуют для будущих
-        документов.
+        Общие реквизиты компании для договоров. Изменения действуют только для
+        новых PDF. Уже скачанные документы сохраняются.
       </Typography.Paragraph>
       <Form
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          flex: '1 1 auto',
+          minHeight: 0,
+        }}
         layout="vertical"
         requiredMark={false}
-        initialValues={settings}
+        initialValues={Object.fromEntries(
+          fields.map((field) => [field.name, settings[field.name] ?? '']),
+        )}
         onFinish={review}
         onValuesChange={() => onDirty(true)}
         disabled={saving || reloading}
       >
-        {fields.map(({ name, label, placeholder, message }) => (
-          <Form.Item
-            key={name}
-            name={name}
-            label={label}
-            rules={[
-              { required: true, whitespace: true, message },
-              { max: 255, message: 'Введите не более 255 символов.' },
-            ]}
-          >
-            <Input
-              placeholder={placeholder}
-              maxLength={255}
-              autoComplete="off"
-            />
-          </Form.Item>
-        ))}
-        <Space wrap>
+        <div style={{ overflowY: 'auto', minHeight: 0, paddingRight: 8 }}>
+          {fields.map(
+            ({ name, label, placeholder, message, required, maxLength }) => (
+              <Form.Item
+                key={name}
+                name={name}
+                label={label}
+                rules={[
+                  { required, whitespace: required, message },
+                  {
+                    max: maxLength,
+                    message: `Введите не более ${maxLength.toLocaleString('ru-RU')} символов.`,
+                  },
+                ]}
+              >
+                <Input
+                  placeholder={placeholder}
+                  maxLength={maxLength}
+                  autoComplete="off"
+                />
+              </Form.Item>
+            ),
+          )}
+        </div>
+        <Space wrap style={{ flexShrink: 0, paddingTop: 16 }}>
           <Button
             htmlType="submit"
             type="primary"
@@ -200,7 +301,7 @@ function SellerForm({
           </Button>
         </Space>
       </Form>
-    </>
+    </div>
   );
 }
 
@@ -228,13 +329,14 @@ export function SellerSettingsEditor({
     <Modal
       open
       title="Реквизиты продавца"
+      width={720}
       onCancel={() => !busy && discard()}
       closable={{ 'aria-label': 'Закрыть', disabled: busy }}
       maskClosable={!busy}
       keyboard={!busy}
       style={{ top: 24 }}
       styles={{
-        body: { maxHeight: 'calc(100dvh - 160px)', overflowY: 'auto' },
+        body: { maxHeight: 'calc(100dvh - 160px)', overflow: 'hidden' },
       }}
       footer={null}
       destroyOnHidden

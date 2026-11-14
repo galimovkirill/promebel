@@ -1187,7 +1187,7 @@ test('admin generates and downloads a standard furniture contract from the downl
     })
     .click();
   await page
-    .getByRole('button', { name: 'Сформировать и скачать', exact: true })
+    .getByRole('button', { name: 'Создать и скачать PDF', exact: true })
     .click();
   await download;
   await expect(
@@ -1380,7 +1380,7 @@ test('admin can generate every supported unissued contract from the download lis
       })
       .click();
     await page
-      .getByRole('button', { name: 'Сформировать и скачать', exact: true })
+      .getByRole('button', { name: 'Создать и скачать PDF', exact: true })
       .click();
     await download;
   }
@@ -1404,7 +1404,7 @@ test('admin can generate every supported unissued contract from the download lis
     })
     .click();
   await page
-    .getByRole('button', { name: 'Сформировать и скачать', exact: true })
+    .getByRole('button', { name: 'Создать и скачать PDF', exact: true })
     .click();
   await mandatoryGeneration;
   await mandatoryRequest;
@@ -1476,7 +1476,7 @@ test('service-only order downloads the mandatory contract separately', async ({
     })
     .click();
   await page
-    .getByRole('button', { name: 'Сформировать и скачать', exact: true })
+    .getByRole('button', { name: 'Создать и скачать PDF', exact: true })
     .click();
   await generation;
   await request;
@@ -1486,7 +1486,7 @@ test('service-only order downloads the mandatory contract separately', async ({
 test('admin regenerates an edited furniture contract from the download list', async ({
   page,
   api,
-}) => {
+}, testInfo) => {
   api.allowMutations = true;
   api.orders[0] = {
     ...api.orders[0],
@@ -1513,6 +1513,34 @@ test('admin regenerates an edited furniture contract from the download list', as
         : contract,
     ),
   };
+  const furniture = api.orders[0].contracts.find(
+    (contract) => contract.kind === 'furniture',
+  )!;
+  await page.route(
+    `**/api/v1/contracts/${furniture.id}/documents/check`,
+    (route) =>
+      route.fulfill({
+        json: {
+          orderVersion: api.orders[0].version,
+          contractNumber: furniture.number,
+          customerName: 'Иванова Анна Сергеевна',
+          totalAmount: furniture.totalAmount,
+          prepayment: furniture.requiredPrepayment,
+          warnings: [
+            {
+              key: 'seller_phone',
+              label: 'Телефоны продавца',
+              source: 'shared',
+            },
+            {
+              key: 'seller_bank_name',
+              label: 'Банк продавца',
+              source: 'template',
+            },
+          ],
+        },
+      }),
+  );
   await page.goto('/orders');
   await page
     .getByRole('button', {
@@ -1525,6 +1553,24 @@ test('admin regenerates an edited furniture contract from the download list', as
   await expect(
     contractsDialog.getByText('Данные изменились после формирования PDF'),
   ).toBeVisible();
+  await contractsDialog.getByText('Версия шаблона', { exact: true }).click();
+  await expect(
+    contractsDialog.getByText('furniture-docx-v1-fixture', { exact: true }),
+  ).toBeVisible();
+  const modalBody = contractsDialog.locator('.ant-modal-body');
+  expect(
+    await modalBody.evaluate(
+      (element) => element.scrollWidth <= element.clientWidth,
+    ),
+  ).toBe(true);
+  const viewport = page.viewportSize()!;
+  const bounds = (await contractsDialog.boundingBox())!;
+  expect(bounds.y).toBeGreaterThanOrEqual(0);
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height);
+  await contractsDialog.screenshot({
+    path: testInfo.outputPath('contract-download-stale.png'),
+    animations: 'disabled',
+  });
   const existingPdf = page.waitForEvent('download');
   await contractsDialog
     .getByRole('button', {
@@ -1546,9 +1592,44 @@ test('admin regenerates an edited furniture contract from the download list', as
       exact: true,
     })
     .click();
-  await page
-    .getByRole('button', { name: 'Создать редакцию и скачать', exact: true })
-    .click();
+  const review = page.getByRole('dialog', {
+    name: 'Скачать новую версию договора?',
+    exact: true,
+  });
+  const confirm = review.getByRole('button', {
+    name: 'Создать и скачать PDF',
+    exact: true,
+  });
+  await expect(review.getByRole('alert')).toContainText(
+    'Заполните данные ниже или скачайте PDF с пропусками.',
+  );
+  await expect(
+    review.getByText('Телефоны продавца', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    review.getByText('Банк продавца', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    review.getByRole('link', {
+      name: 'Открыть настройки договоров',
+      exact: true,
+    }),
+  ).toHaveCount(1);
+  await expect(confirm).toBeEnabled();
+  await expect(confirm).toBeInViewport({ ratio: 1 });
+  await expect(
+    review.getByRole('button', { name: 'Вернуться к документам', exact: true }),
+  ).toBeInViewport({ ratio: 1 });
+  expect(
+    await review.evaluate(
+      (element) => element.scrollWidth <= element.clientWidth,
+    ),
+  ).toBe(true);
+  await review.screenshot({
+    path: testInfo.outputPath('document-revision-review.png'),
+    animations: 'disabled',
+  });
+  await confirm.click();
   await download;
   await expect(
     page.getByRole('button', {
@@ -2775,11 +2856,11 @@ test('document preflight reviews stored customer data, retries failures and open
     })
     .click();
   const review = page.getByRole('dialog', {
-    name: 'Сформировать PDF договора?',
+    name: 'Скачать договор?',
     exact: true,
   });
   await expect(
-    review.getByRole('button', { name: 'Сформировать и скачать', exact: true }),
+    review.getByRole('button', { name: 'Создать и скачать PDF', exact: true }),
   ).toBeDisabled();
   await expect(review.getByRole('alert')).toContainText(
     'Не удалось выполнить запрос.',
@@ -2789,7 +2870,7 @@ test('document preflight reviews stored customer data, retries failures and open
     .getByRole('button', { name: 'Повторить проверку договора', exact: true })
     .click();
   await expect(
-    review.getByText('Покупатель в договоре: Сохранённый Покупатель'),
+    review.getByText('Покупатель: Сохранённый Покупатель'),
   ).toBeVisible();
   await expect(
     review.getByText('Паспорт покупателя', { exact: true }),
@@ -2798,24 +2879,23 @@ test('document preflight reviews stored customer data, retries failures and open
     review.getByText('Адрес доставки', { exact: true }),
   ).toBeVisible();
   await expect(
-    review.getByRole('link', { name: 'Проверить общие значения и шаблон' }),
+    review.getByRole('link', { name: 'Открыть настройки договоров' }),
   ).toHaveCount(0);
   await expect(
-    review.getByText('Обратитесь к администратору', { exact: false }),
+    review.getByText('Попросите администратора', { exact: false }),
   ).toBeVisible();
   await expect(
-    review.getByRole('button', { name: 'Сформировать и скачать', exact: true }),
+    review.getByRole('button', { name: 'Создать и скачать PDF', exact: true }),
   ).toBeEnabled();
   await expect(
-    review.getByRole('button', { name: 'Сформировать и скачать', exact: true }),
+    review.getByRole('button', { name: 'Создать и скачать PDF', exact: true }),
   ).toBeInViewport();
-  await page.screenshot({
+  await review.screenshot({
     path: info.outputPath('document-preflight-warnings.png'),
-    fullPage: true,
     animations: 'disabled',
   });
   await review
-    .getByRole('button', { name: 'Проверить поля заказа', exact: true })
+    .getByRole('button', { name: 'Заполнить данные заказа', exact: true })
     .click();
   await expect(review).toHaveCount(0);
   const editor = page.getByRole('dialog', {
@@ -2850,11 +2930,11 @@ test('document preflight rejects a stale reviewed version and requires refresh a
     })
     .click();
   const review = page.getByRole('dialog', {
-    name: 'Сформировать PDF договора?',
+    name: 'Скачать договор?',
     exact: true,
   });
   await expect(
-    review.getByRole('button', { name: 'Сформировать и скачать', exact: true }),
+    review.getByRole('button', { name: 'Создать и скачать PDF', exact: true }),
   ).toBeEnabled();
   api.orders[0] = { ...api.orders[0], version: version + 1 };
   const request = page.waitForRequest(
@@ -2863,7 +2943,7 @@ test('document preflight rejects a stale reviewed version and requires refresh a
       req.url().endsWith(`/contracts/${contract.id}/documents`),
   );
   await review
-    .getByRole('button', { name: 'Сформировать и скачать', exact: true })
+    .getByRole('button', { name: 'Создать и скачать PDF', exact: true })
     .click();
   expect((await request).postDataJSON()).toEqual({
     expectedOrderVersion: version,
@@ -2909,11 +2989,11 @@ test('document preflight rejects a stale reviewed version and requires refresh a
     })
     .click();
   await expect(
-    review.getByRole('button', { name: 'Сформировать и скачать', exact: true }),
+    review.getByRole('button', { name: 'Создать и скачать PDF', exact: true }),
   ).toBeEnabled();
   const download = page.waitForEvent('download');
   await review
-    .getByRole('button', { name: 'Сформировать и скачать', exact: true })
+    .getByRole('button', { name: 'Создать и скачать PDF', exact: true })
     .click();
   await download;
   expect(api.mutations.at(-1)?.body).toEqual({
