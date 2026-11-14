@@ -22,6 +22,7 @@ import { customerName } from '../customers/customer-display';
 import { formatOrderDate } from './order-date';
 import { formatKopecks, moneyToKopecks, rubleFormatter } from './money';
 import { OrderAttachmentsModal } from './order-attachments-modal';
+import { DocumentGenerationReview } from './document-generation-review';
 
 function contractLabel(contract: Contract, order: Order) {
   if (contract.kind === 'mattress') return 'Договор на матрас';
@@ -295,12 +296,23 @@ type OrdersTableProps = {
   loadFailed: boolean;
   canCreate: boolean;
   canDelete: boolean;
+  canManageTemplates: boolean;
   generatingContractId?: string;
+  documentError?: string;
+  onRefreshDocuments: () => Promise<unknown>;
   onPageChange: (page: number, pageSize: number) => void;
   onEdit: (order: Order) => void;
   onOpenPayments: (order: Order) => void;
-  onDownloadContract: (contract: Contract) => void;
-  onDownloadMandatoryContract: (contract: Contract) => void;
+  onDownloadContract: (
+    contract: Contract,
+    savedOnly?: boolean,
+    expectedOrderVersion?: number,
+  ) => void;
+  onDownloadMandatoryContract: (
+    contract: Contract,
+    savedOnly?: boolean,
+    expectedOrderVersion?: number,
+  ) => void;
   onDelete: (order: Order) => void;
   onGenerateInstallmentSchedule: (order: Order) => void;
 };
@@ -314,7 +326,10 @@ export const OrdersTable = memo(function OrdersTable({
   loadFailed,
   canCreate,
   canDelete,
+  canManageTemplates,
   generatingContractId,
+  documentError,
+  onRefreshDocuments,
   onPageChange,
   onEdit,
   onOpenPayments,
@@ -325,7 +340,15 @@ export const OrdersTable = memo(function OrdersTable({
 }: OrdersTableProps) {
   const [downloadOrderId, setDownloadOrderId] = useState<string>();
   const [attachmentOrderId, setAttachmentOrderId] = useState<string>();
+  const [generationTarget, setGenerationTarget] = useState<{
+    contractId: string;
+    mandatory: boolean;
+  }>();
+  const [refreshingDocuments, setRefreshingDocuments] = useState(false);
   const downloadOrder = orders.find((order) => order.id === downloadOrderId);
+  const generationContract = downloadOrder?.contracts.find(
+    (contract) => contract.id === generationTarget?.contractId,
+  );
   const attachmentOrder = orders.find(
     (order) => order.id === attachmentOrderId,
   );
@@ -546,7 +569,7 @@ export const OrdersTable = memo(function OrdersTable({
                   />
                 </Tooltip>
                 {documentContracts.length > 0 && (
-                  <Tooltip title="Скачать договоры">
+                  <Tooltip title="Документы заказа">
                     <Button
                       size="small"
                       icon={<ActionIcon action="download" />}
@@ -579,55 +602,186 @@ export const OrdersTable = memo(function OrdersTable({
         width={560}
         closeIcon={<span aria-label="Закрыть">×</span>}
       >
+        {documentError && (
+          <Alert
+            type="error"
+            showIcon
+            message={documentError}
+            description={
+              <Space direction="vertical" style={{ maxWidth: '100%' }}>
+                <span>
+                  Сначала обновите данные, затем заново откройте проверку
+                  договора. Сохранённые PDF доступны отдельно.
+                </span>
+                <Button
+                  style={{
+                    maxWidth: '100%',
+                    whiteSpace: 'normal',
+                    height: 'auto',
+                  }}
+                  loading={refreshingDocuments}
+                  onClick={async () => {
+                    setRefreshingDocuments(true);
+                    try {
+                      await onRefreshDocuments();
+                    } finally {
+                      setRefreshingDocuments(false);
+                    }
+                  }}
+                >
+                  Обновить данные договоров
+                </Button>
+              </Space>
+            }
+          />
+        )}
         <List
           dataSource={downloadableItems}
-          renderItem={(item) => (
-            <List.Item
-              actions={[
-                <Button
-                  key="download"
-                  icon={<ActionIcon action="download" />}
-                  aria-label={
-                    item.type === 'mandatory'
-                      ? `Скачать обязательный договор к договору ${item.contract.number}`
-                      : `Скачать договор ${item.contract.number}`
+          renderItem={(item) => {
+            const mandatory = item.type === 'mandatory';
+            const document = mandatory
+              ? item.contract.latestMandatoryDocument
+              : item.contract.latestDocument;
+            const issuedAt = mandatory
+              ? item.contract.mandatoryIssuedAt
+              : item.contract.issuedAt;
+            const ready = Boolean(issuedAt && document);
+            const label = mandatory
+              ? 'Обязательно к любому договору'
+              : contractLabel(item.contract, downloadOrder!);
+            const action = mandatory
+              ? onDownloadMandatoryContract
+              : onDownloadContract;
+            const busy =
+              generatingContractId ===
+              (mandatory ? `mandatory:${item.contract.id}` : item.contract.id);
+            const target = mandatory
+              ? `обязательный договор к договору ${item.contract.number}`
+              : `договор ${item.contract.number}`;
+            return (
+              <List.Item
+                actions={[
+                  <Space key="document-actions" wrap direction="vertical">
+                    <Button
+                      loading={busy}
+                      disabled={!!generatingContractId && !busy}
+                      aria-label={
+                        ready
+                          ? `Скачать ${target}`
+                          : document
+                            ? `Создать новую редакцию: ${target}`
+                            : `Сформировать ${target}`
+                      }
+                      onClick={() => {
+                        if (ready) {
+                          action(item.contract);
+                          return;
+                        }
+                        setGenerationTarget({
+                          contractId: item.contract.id,
+                          mandatory,
+                        });
+                      }}
+                    >
+                      {ready
+                        ? 'Скачать PDF'
+                        : document
+                          ? 'Создать новую редакцию'
+                          : 'Сформировать PDF'}
+                    </Button>
+                    {!ready && document && (
+                      <Button
+                        disabled={!!generatingContractId}
+                        aria-label={`Скачать сохранённый: ${target}`}
+                        onClick={() => action(item.contract, true)}
+                      >
+                        Скачать сохранённый PDF
+                      </Button>
+                    )}
+                  </Space>,
+                ]}
+              >
+                <List.Item.Meta
+                  title={label}
+                  description={
+                    <>
+                      <div>
+                        {mandatory
+                          ? `К договору ${item.contract.number}`
+                          : item.contract.number}
+                      </div>
+                      <div>
+                        {ready
+                          ? 'PDF сформирован'
+                          : document
+                            ? 'Данные изменились после формирования PDF'
+                            : 'Документ ещё не сформирован'}
+                      </div>
+                      {document && (
+                        <>
+                          <div>
+                            Редакция {document.revision.toLocaleString('ru-RU')}{' '}
+                            ·{' '}
+                            {new Intl.DateTimeFormat('ru-RU', {
+                              dateStyle: 'short',
+                              timeStyle: 'short',
+                              timeZone: 'Europe/Moscow',
+                            }).format(new Date(document.generatedAt))}{' '}
+                            (мск)
+                          </div>
+                          <details>
+                            <summary>Версия шаблона</summary>
+                            <Typography.Text
+                              style={{ overflowWrap: 'anywhere' }}
+                            >
+                              {document.templateVersion}
+                            </Typography.Text>
+                          </details>
+                        </>
+                      )}
+                    </>
                   }
-                  loading={
-                    generatingContractId ===
-                    (item.type === 'mandatory'
-                      ? `mandatory:${item.contract.id}`
-                      : item.contract.id)
-                  }
-                  onClick={() =>
-                    item.type === 'mandatory'
-                      ? onDownloadMandatoryContract(item.contract)
-                      : onDownloadContract(item.contract)
-                  }
-                >
-                  Скачать
-                </Button>,
-              ]}
-            >
-              <List.Item.Meta
-                title={
-                  item.type === 'mandatory'
-                    ? 'Обязательно к любому договору'
-                    : contractLabel(item.contract, downloadOrder!)
-                }
-                description={
-                  item.type === 'mandatory'
-                    ? `К договору ${item.contract.number}`
-                    : item.contract.number
-                }
-              />
-            </List.Item>
-          )}
+                />
+              </List.Item>
+            );
+          }}
         />
       </Modal>
       <OrderAttachmentsModal
         order={attachmentOrder}
         onClose={() => setAttachmentOrderId(undefined)}
       />
+      {generationTarget && generationContract && downloadOrder && (
+        <DocumentGenerationReview
+          key={generationTarget.contractId + String(generationTarget.mandatory)}
+          contract={generationContract}
+          mandatory={generationTarget.mandatory}
+          hasPrevious={
+            !!(generationTarget.mandatory
+              ? generationContract.latestMandatoryDocument
+              : generationContract.latestDocument)
+          }
+          label={
+            generationTarget.mandatory
+              ? 'Обязательно к любому договору'
+              : contractLabel(generationContract, downloadOrder)
+          }
+          canManageTemplates={canManageTemplates}
+          close={() => setGenerationTarget(undefined)}
+          onEditOrder={() => {
+            setGenerationTarget(undefined);
+            setDownloadOrderId(undefined);
+            onEdit(downloadOrder);
+          }}
+          onConfirm={(version) => {
+            const action = generationTarget.mandatory
+              ? onDownloadMandatoryContract
+              : onDownloadContract;
+            setGenerationTarget(undefined);
+            action(generationContract, false, version);
+          }}
+        />
+      )}
     </div>
   );
 }, areOrdersTablePropsEqual);
@@ -647,6 +801,8 @@ function areOrdersTablePropsEqual(
     previous.loadFailed === next.loadFailed &&
     previous.canCreate === next.canCreate &&
     previous.canDelete === next.canDelete &&
-    previous.generatingContractId === next.generatingContractId
+    previous.canManageTemplates === next.canManageTemplates &&
+    previous.generatingContractId === next.generatingContractId &&
+    previous.documentError === next.documentError
   );
 }

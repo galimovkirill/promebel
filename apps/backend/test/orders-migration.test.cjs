@@ -1832,3 +1832,157 @@ test('order catalogue migration preserves historical mattress snapshots without 
     await pool.end();
   }
 });
+
+test('contract variable migration preserves historical revisions and enforces stable keys and active usage', async () => {
+  const pool = new Pool({ connectionString: testUrl });
+  const client = await pool.connect();
+  const schema = `contract_variables_${randomBytes(6).toString('hex')}`;
+  try {
+    await client.query(`CREATE SCHEMA ${schema}`);
+    await client.query(`SET search_path TO ${schema}`);
+    await client.query(
+      'CREATE TABLE contract_documents (id UUID PRIMARY KEY, template_version TEXT, content_hash TEXT)',
+    );
+    await client.query(
+      "INSERT INTO contract_documents VALUES ('11111111-1111-4111-8111-111111111111', 'historical', 'unchanged')",
+    );
+    const before = (await client.query('SELECT * FROM contract_documents'))
+      .rows[0];
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202611120001_contract_template_variables/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    assert.deepEqual(
+      (await client.query('SELECT * FROM contract_documents')).rows[0],
+      { ...before, variables_snapshot: null },
+    );
+    await assert.rejects(
+      client.query(
+        "UPDATE contract_documents SET variables_snapshot='[]'::jsonb",
+      ),
+      { code: '23514' },
+    );
+    await client.query(
+      "INSERT INTO contract_template_variables(id,key,label,type,value) VALUES ('22222222-2222-4222-8222-222222222222','custom_warranty','Гарантия','number','24')",
+    );
+    for (const sql of [
+      "UPDATE contract_template_variables SET key='custom_changed'",
+      "UPDATE contract_template_variables SET type='text'",
+      "UPDATE contract_template_variables SET value='1e2'",
+    ])
+      await assert.rejects(client.query(sql), { code: '23514' });
+    await client.query(
+      'INSERT INTO contract_template_states(id,storage_reference,content_hash) VALUES ($1,$2,$3)',
+      ['furniture', `${'a'.repeat(64)}.docx`, 'a'.repeat(64)],
+    );
+    await client.query(
+      "INSERT INTO contract_template_variable_usages VALUES ('furniture','22222222-2222-4222-8222-222222222222')",
+    );
+    await assert.rejects(
+      client.query('DELETE FROM contract_template_variables'),
+      { code: '23503' },
+    );
+    await client.query('DELETE FROM contract_template_states');
+    assert.equal(
+      (
+        await client.query(
+          'SELECT count(*)::int AS count FROM contract_template_variable_usages',
+        )
+      ).rows[0].count,
+      0,
+    );
+    await client.query('DELETE FROM contract_template_variables');
+    assert.deepEqual(
+      (await client.query('SELECT * FROM contract_documents')).rows[0],
+      { ...before, variables_snapshot: null },
+    );
+  } finally {
+    await client.query('SET search_path TO public');
+    await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+    client.release();
+    await pool.end();
+  }
+});
+
+test('template history migration preserves current state and records unknown legacy authors honestly', async () => {
+  const pool = new Pool({ connectionString: testUrl });
+  const client = await pool.connect();
+  const schema = `template_history_${randomBytes(6).toString('hex')}`;
+  try {
+    await client.query(`CREATE SCHEMA ${schema}`);
+    await client.query(`SET search_path TO ${schema}`);
+    await client.query('CREATE TABLE users (id BIGINT PRIMARY KEY)');
+    await client.query(
+      'CREATE TABLE contract_template_states (id VARCHAR(64) PRIMARY KEY, version INT NOT NULL, storage_reference VARCHAR(100) NOT NULL, content_hash VARCHAR(64) NOT NULL, updated_at TIMESTAMPTZ NOT NULL)',
+    );
+    await client.query(
+      "INSERT INTO contract_template_states VALUES ('furniture', 7, 'legacy.docx', repeat('a',64), '2026-11-11T12:00:00Z')",
+    );
+    const before = (
+      await client.query('SELECT * FROM contract_template_states')
+    ).rows;
+    await client.query(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../prisma/migrations/202611120002_contract_template_history/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    assert.deepEqual(
+      (await client.query('SELECT * FROM contract_template_states')).rows,
+      before,
+    );
+    const row = (
+      await client.query('SELECT * FROM contract_template_revisions')
+    ).rows[0];
+    assert.equal(row.version, 7);
+    assert.equal(row.storage_reference, 'legacy.docx');
+    assert.equal(row.publisher_name, null);
+    assert.equal(row.published_by_id, null);
+    assert.equal(row.original_filename, null);
+    assert.equal(row.published_at.toISOString(), '2026-11-11T12:00:00.000Z');
+    await client.query('INSERT INTO users VALUES (42)');
+    await client.query(
+      "UPDATE contract_template_revisions SET published_by_id=42, publisher_name='Исторический автор'",
+    );
+    await client.query('DELETE FROM users WHERE id=42');
+    const orphaned = (
+      await client.query('SELECT * FROM contract_template_revisions')
+    ).rows[0];
+    assert.equal(orphaned.published_by_id, null);
+    assert.equal(orphaned.publisher_name, 'Исторический автор');
+    await assert.rejects(client.query('DELETE FROM contract_template_states'), {
+      code: '23503',
+    });
+    await assert.rejects(
+      client.query('UPDATE contract_template_revisions SET version=-1'),
+      { code: '23514' },
+    );
+    await assert.rejects(
+      client.query(
+        'UPDATE contract_template_revisions SET restored_from_version=-1',
+      ),
+      { code: '23514' },
+    );
+    assert.equal(
+      (
+        await client.query(
+          'SELECT count(*)::int AS count FROM contract_template_revisions',
+        )
+      ).rows[0].count,
+      1,
+    );
+  } finally {
+    await client.query('SET search_path TO public');
+    await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+    client.release();
+    await pool.end();
+  }
+});

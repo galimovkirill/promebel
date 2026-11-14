@@ -105,3 +105,24 @@ historical catalogue mapping is inferred. The API resolves new selections from
 the active catalogue inside the order transaction; saved snapshots survive
 catalogue edits and deletion. Disposable verification is recorded in
 [the implementation record](../proposals/order-mattress-catalogue.md).
+
+## Contract-template variables (202611120001)
+
+`202611120001_contract_template_variables` adds three tables for shared custom
+variables, active template references and variable usage, plus nullable per-revision
+JSONB snapshots. Historical rows keep NULL snapshots, and existing PDFs and DOCX
+files are preserved. Unique keys, immutable key/type checks and restricted
+usage foreign keys protect the variable catalog. The seven template types remain
+fixed. Working-database deployment has not been requested. See the
+[implementation design](../proposals/contract-template-variables.md).
+
+## Template publication history (202611120002)
+
+`202611120002_contract_template_history` is approved and verified on disposable
+PostgreSQL; it has not been deployed to the working database. It adds `contract_template_revisions`, preserving
+each currently managed template as the only known historical version. Unknown
+authors, original filenames and comments remain NULL. Existing template state,
+PDFs, custom values and document snapshots are unchanged. New publications append
+history atomically with active state/usages. Publisher deletion clears the
+nullable account link while retaining its name snapshot. See the
+[UX implementation record](../proposals/contract-document-ux.md).

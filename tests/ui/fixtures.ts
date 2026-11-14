@@ -368,6 +368,7 @@ export const test = base.extend<{ api: MockCrm }>({
       const api = new MockCrm();
       const errors: string[] = [];
       await page.addInitScript(() => {
+        if (window.top !== window) return;
         if (
           sessionStorage.getItem('promebel:test:enable-onboarding') === 'true'
         )
@@ -1633,8 +1634,10 @@ export const test = base.extend<{ api: MockCrm }>({
               });
             api.mutations.push({ method, path, body });
             api.settings = {
-              sellerLegalName: body.sellerLegalName,
-              sellerDirectorName: body.sellerDirectorName,
+              sellerLegalName:
+                body.sellerLegalName ?? api.settings.sellerLegalName,
+              sellerDirectorName:
+                body.sellerDirectorName ?? api.settings.sellerDirectorName,
               prepaymentPercent: Number(body.prepaymentPercent).toFixed(2),
               installmentPrepaymentPercent: Number(
                 body.installmentPrepaymentPercent,
@@ -1648,11 +1651,67 @@ export const test = base.extend<{ api: MockCrm }>({
             return route.fulfill({ json: api.settings });
           }
           if (
+            method === 'GET' &&
+            /^\/api\/v1\/contracts\/[^/]+\/documents\/(mandatory\/)?check$/.test(
+              path,
+            )
+          ) {
+            const id = path.split('/')[4];
+            const order = api.orders.find((order) =>
+              order.contracts.some((contract) => contract.id === id),
+            );
+            const contract = order?.contracts.find(
+              (contract) => contract.id === id,
+            );
+            if (!order || !contract)
+              return route.fulfill({
+                status: 404,
+                json: { message: 'Contract not found.' },
+              });
+            return route.fulfill({
+              json: {
+                orderVersion: order.version,
+                contractNumber: contract.number,
+                customerName:
+                  order.customer.type === 'legalEntity'
+                    ? order.customer.legalName
+                    : [
+                        order.customer.lastName,
+                        order.customer.firstName,
+                        order.customer.middleName,
+                      ]
+                        .filter(Boolean)
+                        .join(' '),
+                totalAmount: contract.totalAmount,
+                prepayment: contract.requiredPrepayment,
+                warnings: [],
+              },
+            });
+          }
+          if (
             api.allowMutations &&
             method === 'POST' &&
             /^\/api\/v1\/contracts\/[^/]+\/documents$/.test(path)
           ) {
             const contractId = path.split('/').at(-2)!;
+            const generationBody = request.postDataJSON() as {
+              expectedOrderVersion?: number;
+            } | null;
+            const order = api.orders.find((order) =>
+              order.contracts.some((contract) => contract.id === contractId),
+            );
+            if (
+              generationBody?.expectedOrderVersion !== undefined &&
+              generationBody.expectedOrderVersion !== order?.version
+            )
+              return route.fulfill({
+                status: 409,
+                json: {
+                  message:
+                    'Данные заказа изменились. Обновите список и проверьте договор заново.',
+                },
+              });
+
             const document = {
               id: `document-${api.mutations.length + 1}`,
               contractId,
@@ -1661,7 +1720,7 @@ export const test = base.extend<{ api: MockCrm }>({
               templateVersion: 'furniture-docx-v1-fixture',
               generatedAt: '2026-10-13T12:00:00.000Z',
             };
-            api.mutations.push({ method, path, body: null });
+            api.mutations.push({ method, path, body: generationBody });
             api.orders = api.orders.map((order) => ({
               ...order,
               contracts: order.contracts.map((contract) =>
@@ -1682,6 +1741,24 @@ export const test = base.extend<{ api: MockCrm }>({
             /^\/api\/v1\/contracts\/[^/]+\/documents\/mandatory$/.test(path)
           ) {
             const contractId = path.split('/').at(-3)!;
+            const generationBody = request.postDataJSON() as {
+              expectedOrderVersion?: number;
+            } | null;
+            const order = api.orders.find((order) =>
+              order.contracts.some((contract) => contract.id === contractId),
+            );
+            if (
+              generationBody?.expectedOrderVersion !== undefined &&
+              generationBody.expectedOrderVersion !== order?.version
+            )
+              return route.fulfill({
+                status: 409,
+                json: {
+                  message:
+                    'Данные заказа изменились. Обновите список и проверьте договор заново.',
+                },
+              });
+
             const document = {
               id: `mandatory-document-${api.mutations.length + 1}`,
               contractId,
@@ -1690,7 +1767,7 @@ export const test = base.extend<{ api: MockCrm }>({
               templateVersion: 'mandatory-contract-docx-v1-fixture',
               generatedAt: '2026-10-13T12:00:00.000Z',
             };
-            api.mutations.push({ method, path, body: null });
+            api.mutations.push({ method, path, body: generationBody });
             api.orders = api.orders.map((order) => ({
               ...order,
               contracts: order.contracts.map((contract) =>

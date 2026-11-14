@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const { randomBytes, randomUUID } = require('node:crypto');
 const {
   chmodSync,
+  readdirSync,
   existsSync,
   mkdtempSync,
   rmSync,
@@ -1437,6 +1438,131 @@ test('employees manage orders; only administrators may delete', async (t) => {
           }),
           3,
         );
+      },
+    );
+    await t.test(
+      'reviewed document generation rejects stale orders and retains legacy empty bodies',
+      async () => {
+        const created = await create('admin', {
+          ...input,
+          contractNumber: `Reviewed-${suffix}`,
+        }).expect(201);
+        ids.push(created.body.id);
+        const contract = created.body.contracts.find(
+          (item) => item.kind === 'furniture',
+        );
+        const root = `/api/v1/contracts/${contract.id}/documents`;
+        const check = (await agents.admin.get(root + '/check').expect(200))
+          .body;
+        assert.equal(check.orderVersion, created.body.version);
+        assert.equal(check.contractNumber, contract.number);
+        for (const expectedOrderVersion of [null, -1, '0', 0.5, 2147483648]) {
+          await agents.admin
+            .post(root)
+            .set('X-CSRF-Token', agents.admin.token)
+            .send({ expectedOrderVersion })
+            .expect(400);
+        }
+        const edited = await update('admin', created.body.id, {
+          ...input,
+          contractNumber: created.body.number,
+          comment: 'Изменение после проверки',
+          version: created.body.version,
+        }).expect(200);
+        for (const path of [root, root + '/mandatory']) {
+          const stale = await agents.admin
+            .post(path)
+            .set('X-CSRF-Token', agents.admin.token)
+            .send({ expectedOrderVersion: check.orderVersion })
+            .expect(409);
+          assert.match(stale.body.message, /Данные заказа изменились/);
+        }
+        assert.equal(
+          await prisma.contractDocument.count({
+            where: { contractId: contract.id },
+          }),
+          0,
+        );
+        await agents.admin
+          .post(root)
+          .set('X-CSRF-Token', agents.admin.token)
+          .send({ expectedOrderVersion: edited.body.version })
+          .expect(204);
+        await agents.admin
+          .post(root + '/mandatory')
+          .set('X-CSRF-Token', agents.admin.token)
+          .send({ expectedOrderVersion: edited.body.version })
+          .expect(204);
+        assert.equal(
+          (
+            await prisma.order.findUniqueOrThrow({
+              where: { id: created.body.id },
+            })
+          ).version,
+          edited.body.version,
+        );
+        await agents.admin
+          .post(root)
+          .set('X-CSRF-Token', agents.admin.token)
+          .expect(204);
+        assert.equal(
+          await prisma.contractDocument.count({
+            where: { contractId: contract.id },
+          }),
+          3,
+        );
+      },
+    );
+    await t.test(
+      'reviewed generation cleans up a PDF when only the order changes during conversion',
+      async () => {
+        const created = await create('admin', {
+          ...input,
+          contractNumber: `Reviewed-race-${suffix}`,
+        }).expect(201);
+        ids.push(created.body.id);
+        const furniture = created.body.contracts.find(
+          (item) => item.kind === 'furniture',
+        );
+        const before = await prisma.contract.findUniqueOrThrow({
+          where: { id: furniture.id },
+        });
+        const startedFile = join(documentStorage, `${randomUUID()}.started`);
+        const releaseFile = join(documentStorage, `${randomUUID()}.release`);
+        process.env.PROMEBEL_TEST_RENDER_STARTED_FILE = startedFile;
+        process.env.PROMEBEL_TEST_RENDER_RELEASE_FILE = releaseFile;
+        let generation;
+        try {
+          generation = Promise.resolve(
+            agents.admin
+              .post(`/api/v1/contracts/${furniture.id}/documents`)
+              .set('X-CSRF-Token', agents.admin.token)
+              .send({ expectedOrderVersion: created.body.version })
+              .expect(409),
+          );
+          await waitForFile(startedFile);
+          await update('admin', created.body.id, {
+            ...input,
+            contractNumber: created.body.number,
+            comment: 'Изменён только комментарий',
+            version: created.body.version,
+          }).expect(200);
+          writeFileSync(releaseFile, 'release');
+          await generation;
+        } finally {
+          writeFileSync(releaseFile, 'release');
+          delete process.env.PROMEBEL_TEST_RENDER_STARTED_FILE;
+          delete process.env.PROMEBEL_TEST_RENDER_RELEASE_FILE;
+          await generation?.catch(() => undefined);
+        }
+        const after = await prisma.contract.findUniqueOrThrow({
+          where: { id: furniture.id },
+          include: { documents: true },
+        });
+        assert.equal(after.version, before.version);
+        assert.equal(after.issuedAt, null);
+        assert.equal(after.documents.length, 0);
+        assert.deepEqual(readdirSync(join(documentStorage, furniture.id)), []);
       },
     );
     await t.test(

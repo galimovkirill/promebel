@@ -6,7 +6,8 @@ The backend reads the selected DOCX for every new document revision, replaces
 its placeholders, and converts the result to PDF with LibreOffice Writer. In
 the Docker development stack, saved bundled template changes are used by the
 next generation request without rebuilding the image unless an administrator
-has uploaded a replacement. Uploaded replacements take priority and persist in
+has uploaded a replacement. Activated managed templates take priority; older uploaded replacements remain
+the fallback when no managed version exists. Files persist in
 `storage/contract-templates`; see [template management](../../../docs/settings.md#шаблоны-договоров).
 Already generated PDF revisions remain unchanged. The seven supported types
 are fixed in `src/modules/documents/contract-templates.ts`; introducing a new
@@ -103,3 +104,8 @@ python3 scripts/generate-legal-contract-docx.py SOURCE.xlsx OUTPUT.docx \
 python3 scripts/generate-legal-contract-docx.py SOURCE.xlsx OUTPUT.docx \
   services
 ```
+
+Custom settings use stable `{{custom_...}}` scalar placeholders. Administrators
+manage their catalog and test candidate templates before activation. New PDF
+revisions retain resolved values; the existing template hash identifies the
+exact DOCX bytes used. See the linked settings workflow for the API and storage.

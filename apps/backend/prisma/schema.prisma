@@ -24,6 +24,7 @@ model User {
   createdBlacklistEntries   BlacklistEntry[]
   createdBlacklistRequests  BlacklistRequest[] @relation("BlacklistRequester")
   reviewedBlacklistRequests BlacklistRequest[] @relation("BlacklistReviewer")
+  templatePublications      ContractTemplateRevision[]
 
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "users_created_at_id_idx")
   @@map("users")
@@ -334,17 +335,18 @@ model InstallmentPaymentAllocation {
 }
 
 model ContractDocument {
-  id               String               @id @db.Uuid
-  contractId       String               @map("contract_id") @db.Uuid
-  contract         Contract             @relation(fields: [contractId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "contract_documents_contract_id_foreign")
-  kind             ContractDocumentKind @default(main)
-  revision         Int
-  templateVersion  String               @map("template_version") @db.VarChar(100)
-  storageReference String               @map("storage_reference")
-  contentHash      String               @map("content_hash") @db.VarChar(128)
-  generatedById    BigInt               @map("generated_by_id")
-  generatedBy      User                 @relation(fields: [generatedById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "contract_documents_generated_by_id_foreign")
-  generatedAt      DateTime             @default(now()) @map("generated_at") @db.Timestamptz
+  id                String               @id @db.Uuid
+  contractId        String               @map("contract_id") @db.Uuid
+  contract          Contract             @relation(fields: [contractId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "contract_documents_contract_id_foreign")
+  kind              ContractDocumentKind @default(main)
+  revision          Int
+  variablesSnapshot Json?                @map("variables_snapshot") @db.JsonB
+  templateVersion   String               @map("template_version") @db.VarChar(100)
+  storageReference  String               @map("storage_reference")
+  contentHash       String               @map("content_hash") @db.VarChar(128)
+  generatedById     BigInt               @map("generated_by_id")
+  generatedBy       User                 @relation(fields: [generatedById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "contract_documents_generated_by_id_foreign")
+  generatedAt       DateTime             @default(now()) @map("generated_at") @db.Timestamptz
 
   @@unique([contractId, kind, revision], map: "contract_documents_contract_kind_revision_key")
   @@index([generatedById], map: "contract_documents_generated_by_id_idx")
@@ -438,4 +440,61 @@ model MattressVariant {
   @@unique([modelId, widthMm, lengthMm, coverId], map: "mattress_variants_combination_key")
   @@index([coverId], map: "mattress_variants_cover_id_idx")
   @@map("mattress_variants")
+}
+
+model ContractTemplateVariable {
+  id        String                          @id @db.Uuid
+  key       String                          @unique(map: "contract_template_variables_key_key") @db.VarChar(64)
+  label     String                          @db.VarChar(255)
+  type      String                          @db.VarChar(20)
+  value     String                          @db.Text
+  version   Int                             @default(0)
+  createdAt DateTime                        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime                        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  usages    ContractTemplateVariableUsage[]
+
+  @@map("contract_template_variables")
+}
+
+model ContractTemplateState {
+  id               String                          @id @db.VarChar(64)
+  storageReference String                          @map("storage_reference") @db.VarChar(100)
+  contentHash      String                          @map("content_hash") @db.VarChar(64)
+  version          Int                             @default(1)
+  updatedAt        DateTime                        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  usages           ContractTemplateVariableUsage[]
+  revisions        ContractTemplateRevision[]
+
+  @@map("contract_template_states")
+}
+
+model ContractTemplateRevision {
+  templateId          String                @map("template_id") @db.VarChar(64)
+  version             Int
+  template            ContractTemplateState @relation(fields: [templateId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "contract_template_revisions_template_fk")
+  storageReference    String                @map("storage_reference") @db.VarChar(100)
+  contentHash         String                @map("content_hash") @db.VarChar(64)
+  publishedAt         DateTime?             @map("published_at") @db.Timestamptz
+  recordedAt          DateTime              @default(now()) @map("recorded_at") @db.Timestamptz
+  publishedById       BigInt?               @map("published_by_id")
+  publishedBy         User?                 @relation(fields: [publishedById], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "contract_template_revisions_publisher_fk")
+  publisherName       String?               @map("publisher_name") @db.VarChar(255)
+  originalFilename    String?               @map("original_filename") @db.VarChar(255)
+  changeNote          String?               @map("change_note") @db.VarChar(1000)
+  restoredFromVersion Int?                  @map("restored_from_version")
+
+  @@id([templateId, version])
+  @@index([publishedById], map: "contract_template_revisions_publisher_idx")
+  @@map("contract_template_revisions")
+}
+
+model ContractTemplateVariableUsage {
+  templateId String                   @map("template_id") @db.VarChar(64)
+  variableId String                   @map("variable_id") @db.Uuid
+  template   ContractTemplateState    @relation(fields: [templateId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "contract_template_usages_template_fk")
+  variable   ContractTemplateVariable @relation(fields: [variableId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "contract_template_usages_variable_fk")
+
+  @@id([templateId, variableId])
+  @@index([variableId], map: "contract_template_usages_variable_idx")
+  @@map("contract_template_variable_usages")
 }

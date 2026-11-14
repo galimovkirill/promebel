@@ -36,6 +36,8 @@ const CONTRACT_INCLUDE = {
       id: true,
       kind: true,
       revision: true,
+      generatedAt: true,
+      templateVersion: true,
     },
   },
 } satisfies Prisma.ContractInclude;
@@ -68,6 +70,9 @@ function publicContract(contract: StoredOrder['contracts'][number]) {
     document
       ? {
           id: document.id,
+          revision: document.revision,
+          generatedAt: document.generatedAt.toISOString(),
+          templateVersion: document.templateVersion,
         }
       : null;
   return {

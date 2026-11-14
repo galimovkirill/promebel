@@ -1,6 +1,5 @@
 import { readContractTemplate } from './contract-templates';
-import Docxtemplater from 'docxtemplater';
-import PizZip from 'pizzip';
+import { fillTemplate, type TemplateValues } from './contract-template-values';
 import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -56,6 +55,12 @@ export type FurnitureContractRenderData = {
 type RenderedFurnitureContract = {
   pdf: Buffer;
   templateVersion: string;
+  variablesSnapshot: Record<string, string>;
+};
+
+export type ContractRenderOptions = {
+  template?: Buffer;
+  customValues?: TemplateValues;
 };
 
 const executeFile = promisify(execFile);
@@ -145,32 +150,6 @@ function formatShortDate(value: Date) {
   }).format(value);
 }
 
-function renderDocx(template: Buffer, values: Record<string, unknown>) {
-  const document = new Docxtemplater(new PizZip(template), {
-    delimiters: { start: '{{', end: '}}' },
-    linebreaks: true,
-    paragraphLoop: true,
-    parser(tag) {
-      const key = tag.trim();
-      return {
-        get(scope: Record<string, unknown>) {
-          return scope[key];
-        },
-      };
-    },
-    nullGetter(part) {
-      throw new Error(`Missing DOCX template value: ${part.value.trim()}`);
-    },
-  });
-  document.render(values);
-  return document.getZip().generate({
-    type: 'nodebuffer',
-    compression: 'DEFLATE',
-    mimeType:
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  }) as Buffer;
-}
-
 function commonValues(data: {
   number: string;
   contractDate: Date;
@@ -232,7 +211,7 @@ function individualCustomerValues(customer: ContractPartySnapshot) {
   };
 }
 
-async function convertDocxToPdf(docx: Buffer) {
+export async function convertDocxToPdf(docx: Buffer) {
   const temporaryRoot = await mkdtemp(join(tmpdir(), 'promebel-contract-'));
   const profile = join(temporaryRoot, `profile-${randomUUID()}`);
   const input = join(temporaryRoot, 'contract.docx');
@@ -266,38 +245,45 @@ async function convertDocxToPdf(docx: Buffer) {
   }
 }
 
-export async function renderFurnitureContract(
+export function renderFurnitureContract(
   data: FurnitureContractRenderData,
+  options?: ContractRenderOptions,
 ): Promise<RenderedFurnitureContract> {
-  const template = await readContractTemplate('furniture-contract.docx');
-  const templateHash = createHash('sha256').update(template).digest('hex');
-  const templateVersion = `furniture-docx-v1-${templateHash.slice(0, 12)}`;
-  const docx = renderDocx(template, {
-    ...furnitureValues(data),
-    prepayment: formatMoney(data.prepayment),
-    balance: formatMoney(data.balance),
-    ...individualCustomerValues(data.customer),
-  });
-  const pdf = await convertDocxToPdf(docx);
-  return { pdf, templateVersion };
+  return renderTemplate(
+    'furniture-contract.docx',
+    'furniture-docx-v1',
+    {
+      ...furnitureValues(data),
+      prepayment: formatMoney(data.prepayment),
+      balance: formatMoney(data.balance),
+      ...individualCustomerValues(data.customer),
+    },
+    options,
+  );
 }
 
 async function renderTemplate(
   filename: string,
   prefix: string,
-  values: Record<string, unknown>,
+  values: TemplateValues,
+  options: ContractRenderOptions = {},
 ) {
-  const template = await readContractTemplate(filename);
+  const template = options.template ?? (await readContractTemplate(filename));
   const templateHash = createHash('sha256').update(template).digest('hex');
-  const docx = renderDocx(template, values);
+  const { docx, variablesSnapshot } = fillTemplate(template, {
+    ...values,
+    ...options.customValues,
+  });
   return {
     pdf: await convertDocxToPdf(docx),
+    variablesSnapshot,
     templateVersion: `${prefix}-${templateHash.slice(0, 12)}`,
   };
 }
 
 export function renderLegalFurnitureContract(
   data: LegalFurnitureContractRenderData,
+  options?: ContractRenderOptions,
 ) {
   return renderTemplate(
     'legal-furniture-contract.docx',
@@ -310,11 +296,13 @@ export function renderLegalFurnitureContract(
       prepayment_percent: data.prepaymentPercent,
       balance: formatMoney(data.balance),
     },
+    options,
   );
 }
 
 export function renderLegalServicesContract(
   data: LegalServicesContractRenderData,
+  options?: ContractRenderOptions,
 ) {
   return renderTemplate(
     'legal-services-contract.docx',
@@ -327,11 +315,13 @@ export function renderLegalServicesContract(
       delivery_amount: formatMoney(data.deliveryAmount),
       assembly_amount: formatMoney(data.assemblyAmount),
     },
+    options,
   );
 }
 
 export function renderInstallmentFurnitureContract(
   data: InstallmentFurnitureContractRenderData,
+  options?: ContractRenderOptions,
 ) {
   return renderTemplate(
     'installment-furniture-contract.docx',
@@ -352,35 +342,57 @@ export function renderInstallmentFurnitureContract(
         )
         .join('\n'),
     },
+    options,
   );
 }
 
-export function renderMattressContract(data: MattressContractRenderData) {
-  return renderTemplate('mattress-contract.docx', 'mattress-docx-v1', {
-    ...commonValues(data),
-    ...individualCustomerValues(data.customer),
-    prepayment: formatMoney(data.prepayment),
-    balance: formatMoney(data.balance),
-    mattress_series: [data.series, data.modelName].filter(Boolean).join(' / '),
-    mattress_size: `${data.widthMm} × ${data.lengthMm} мм`,
-    mattress_cover: data.cover,
-    mattress_quantity: data.quantity,
-    mattress_unit_price: formatMoney(data.unitPrice),
-  });
+export function renderMattressContract(
+  data: MattressContractRenderData,
+  options?: ContractRenderOptions,
+) {
+  return renderTemplate(
+    'mattress-contract.docx',
+    'mattress-docx-v1',
+    {
+      ...commonValues(data),
+      ...individualCustomerValues(data.customer),
+      prepayment: formatMoney(data.prepayment),
+      balance: formatMoney(data.balance),
+      mattress_series: [data.series, data.modelName]
+        .filter(Boolean)
+        .join(' / '),
+      mattress_size: `${data.widthMm} × ${data.lengthMm} мм`,
+      mattress_cover: data.cover,
+      mattress_quantity: data.quantity,
+      mattress_unit_price: formatMoney(data.unitPrice),
+    },
+    options,
+  );
 }
 
-export function renderServicesContract(data: ServicesContractRenderData) {
-  return renderTemplate('services-contract.docx', 'services-docx-v1', {
-    ...commonValues(data),
-    ...individualCustomerValues(data.customer),
-    furniture_contract_number: data.furnitureContractNumber,
-    delivery_amount: formatMoney(data.deliveryAmount),
-    assembly_amount: formatMoney(data.assemblyAmount),
-    floor: data.floor ?? '____',
-  });
+export function renderServicesContract(
+  data: ServicesContractRenderData,
+  options?: ContractRenderOptions,
+) {
+  return renderTemplate(
+    'services-contract.docx',
+    'services-docx-v1',
+    {
+      ...commonValues(data),
+      ...individualCustomerValues(data.customer),
+      furniture_contract_number: data.furnitureContractNumber,
+      delivery_amount: formatMoney(data.deliveryAmount),
+      assembly_amount: formatMoney(data.assemblyAmount),
+      floor: data.floor ?? '____',
+    },
+    options,
+  );
 }
 
-export function renderMandatoryContract(data: MandatoryContractRenderData) {
+export function renderMandatoryContract(
+  data: MandatoryContractRenderData,
+  options?: ContractRenderOptions,
+) {
   return renderTemplate(
     'mandatory-contract.docx',
     'mandatory-contract-docx-v1',
@@ -390,5 +402,82 @@ export function renderMandatoryContract(data: MandatoryContractRenderData) {
       total_amount: formatMoney(data.totalAmount),
       customer_display_name: data.customerDisplayName,
     },
+    options,
   );
+}
+
+// This uses the same value builders as production generation. No real customer data.
+export function exampleTemplateValues(
+  id: string,
+  seller: SellerSnapshot,
+): TemplateValues {
+  const customer = {
+    fullName: 'Иванов Тестовый Покупатель',
+    phoneNumber: '+70000000000',
+    email: 'buyer@example.test',
+    passportNumber: '00 00 000000',
+    passportIssuedBy: 'Тестовое подразделение',
+    address: 'Тестовый город, ул. Примерная, д. 1',
+  };
+  const base = {
+    number: 'ТЕСТ-001',
+    contractDate: new Date('2026-01-15T00:00:00Z'),
+    totalAmount: '100000',
+    productionDays: 25,
+    seller,
+  };
+  if (id === 'mandatory')
+    return {
+      contract_number: base.number,
+      contract_date: formatDate(base.contractDate),
+      total_amount: formatMoney(base.totalAmount),
+      customer_display_name: customer.fullName,
+    };
+  const legal = {
+    legalName: 'ООО «Тестовый покупатель»',
+    inn: '0000000000',
+    kpp: '000000000',
+    ogrn: '0000000000000',
+    bik: '000000000',
+    settlementAccount: '00000000000000000000',
+    bankName: 'Тестовый банк',
+    directorName: 'Тестовый Директор',
+  };
+  const party = id.startsWith('legal-')
+    ? { ...legalCustomerValues(legal), customer_display_name: legal.legalName }
+    : individualCustomerValues(customer);
+  const common = { ...commonValues(base), ...party };
+  if (id === 'services' || id === 'legal-services')
+    return {
+      ...common,
+      furniture_contract_number: 'ТЕСТ-001',
+      delivery_amount: '1 000,00',
+      assembly_amount: '5 000,00',
+      ...(id === 'services' ? { floor: 2 } : {}),
+    };
+  const amounts = { prepayment: '50 000,00', balance: '50 000,00' };
+  if (id === 'mattress')
+    return {
+      ...common,
+      ...amounts,
+      mattress_series: 'Тестовая серия / Тестовая модель',
+      mattress_size: '1600 × 2000 мм',
+      mattress_cover: 'Тестовый чехол',
+      mattress_quantity: 1,
+      mattress_unit_price: '100 000,00',
+    };
+  const furniture = { ...common, production_days: '25', ...amounts };
+  if (id === 'legal-furniture')
+    return { ...furniture, prepayment_percent: '50' };
+  if (id === 'installment-furniture')
+    return {
+      ...furniture,
+      base_contract_number: 'ТЕСТ-001',
+      installment_period: 2,
+      installment_amount: '50 000,00',
+      installment_monthly_payment: '25 000,00',
+      installment_schedule:
+        '1 платёж — 25 000,00 рублей.\n2 платёж — 25 000,00 рублей.',
+    };
+  return furniture;
 }

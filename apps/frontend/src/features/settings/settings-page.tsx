@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Form, Input, Space, Spin, Typography } from 'antd';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { api } from '../../api/client';
 import type { ApiError } from '../../api/client';
 import type { FactorySettings } from '../../api/types';
@@ -15,20 +16,6 @@ const fields = [
   },
   { name: 'assemblyPercent', label: 'Процент стоимости сборки' },
   { name: 'liftingPercent', label: 'Процент стоимости подъёма' },
-] as const;
-const sellerFields = [
-  {
-    name: 'sellerLegalName',
-    label: 'Юридическое наименование продавца',
-    message: 'Укажите юридическое наименование продавца.',
-    placeholder: 'Например, ООО «Мебельная фабрика»',
-  },
-  {
-    name: 'sellerDirectorName',
-    label: 'ФИО генерального директора',
-    message: 'Укажите ФИО генерального директора.',
-    placeholder: 'Например, Иванов Иван Иванович',
-  },
 ] as const;
 const installmentMaxValueName = 'installmentMaxValue';
 
@@ -58,9 +45,6 @@ function SettingsForm({
               name,
               values[name].trim().replace(',', '.'),
             ]),
-          ),
-          ...Object.fromEntries(
-            sellerFields.map(({ name }) => [name, values[name].trim()]),
           ),
           installmentMaxValue: values.installmentMaxValue,
           version: settings.version,
@@ -111,7 +95,6 @@ function SettingsForm({
         form={form}
         layout="vertical"
         initialValues={Object.fromEntries([
-          ...sellerFields.map(({ name }) => [name, settings[name]]),
           ...fields.map(({ name }) => [
             name,
             settings[name]?.replace('.', ',') ?? '',
@@ -122,26 +105,6 @@ function SettingsForm({
         disabled={saving || reloading}
         requiredMark={false}
       >
-        {sellerFields.map(({ name, label, message, placeholder }) => (
-          <Form.Item
-            key={name}
-            name={name}
-            label={label}
-            rules={[
-              { required: true, whitespace: true, message },
-              {
-                max: 255,
-                message: 'Введите не более 255 символов.',
-              },
-            ]}
-          >
-            <Input
-              maxLength={255}
-              autoComplete="off"
-              placeholder={placeholder}
-            />
-          </Form.Item>
-        ))}
         {fields.map(({ name, label }) => (
           <Form.Item
             key={name}
@@ -230,8 +193,12 @@ export function SettingsPage() {
           <span className="eyebrow">УПРАВЛЕНИЕ ФАБРИКОЙ</span>
           <Typography.Title level={1}>Настройки фабрики</Typography.Title>
           <Typography.Paragraph type="secondary">
-            Реквизиты продавца для договоров, общие проценты предоплаты, сборки
-            и подъёма, а также максимальная сумма рассрочки.
+            Общие проценты предоплаты, сборки и подъёма, а также максимальная
+            сумма рассрочки.
+          </Typography.Paragraph>
+          <Typography.Paragraph type="secondary">
+            Реквизиты продавца редактируются на вкладке «Общие плейсхолдеры» в
+            разделе <Link to="/contract-templates">«Шаблоны договоров»</Link>.
           </Typography.Paragraph>
         </div>
       </div>

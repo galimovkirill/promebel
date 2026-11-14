@@ -10,6 +10,11 @@ import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { addCalendarMonths } from '../common/installment-schedule';
 import { requireEmptyDatabase } from './database-maintenance';
+import { readFile } from 'node:fs/promises';
+import {
+  bundledTemplatePath,
+  persistManagedTemplate,
+} from '../modules/documents/contract-templates';
 
 const MOSCOW_TIME_ZONE = 'Europe/Moscow';
 
@@ -177,6 +182,9 @@ async function readOptions() {
 }
 
 async function seedDemoData(email: string, password: string) {
+  const seedTemplate = await persistManagedTemplate(
+    await readFile(bundledTemplatePath('furniture-contract.docx')),
+  );
   const prisma = new PrismaService();
   const today = moscowToday();
   const passwordHash = await hash(password, 12);
@@ -289,12 +297,76 @@ async function seedDemoData(email: string, password: string) {
             installmentMaxValue: money(500000),
           },
         });
+        await tx.contractTemplateVariable.createMany({
+          data: [
+            {
+              id: uuid(12, 1),
+              key: 'custom_warranty_months',
+              label: 'Гарантийный срок, месяцев',
+              type: 'number',
+              value: '24',
+            },
+            {
+              id: uuid(12, 2),
+              key: 'custom_claim_email',
+              label: 'Почта для обращений',
+              type: 'text',
+              value: 'claims@example.test',
+            },
+            {
+              id: uuid(12, 3),
+              key: 'custom_claim_instructions',
+              label: 'Порядок обращения',
+              type: 'multiline',
+              value: 'Укажите номер договора.\nОпишите причину обращения.',
+            },
+          ],
+        });
         await tx.user.createMany({ data: employeeInputs });
         const employees = await tx.user.findMany({
           select: { id: true, email: true, role: true },
           orderBy: { id: 'asc' },
         });
         const administrators = employees.filter(({ role }) => role === 'admin');
+        await tx.contractTemplateState.create({
+          data: { id: 'furniture', version: 2, ...seedTemplate },
+        });
+        const publisher = administrators[0];
+        const publisherInput = employeeInputs.find(
+          (item) => item.email === publisher.email,
+        )!;
+        await tx.contractTemplateRevision.createMany({
+          data: [
+            {
+              templateId: 'furniture',
+              version: 0,
+              ...seedTemplate,
+              publishedAt: null,
+              changeNote: 'Исходный шаблон до начала ведения истории.',
+            },
+            {
+              templateId: 'furniture',
+              version: 1,
+              ...seedTemplate,
+              publishedAt: daysBefore(today, 2, 10),
+              publishedById: publisher.id,
+              publisherName: `${publisherInput.lastName} ${publisherInput.firstName}`,
+              originalFilename: 'furniture-reviewed.docx',
+              changeNote: 'Проверены реквизиты и оформление.',
+            },
+            {
+              templateId: 'furniture',
+              version: 2,
+              ...seedTemplate,
+              publishedAt: daysBefore(today, 1, 10),
+              publishedById: publisher.id,
+              publisherName: `${publisherInput.lastName} ${publisherInput.firstName}`,
+              originalFilename: 'furniture-v0.docx',
+              changeNote: 'Восстановление исходного оформления.',
+              restoredFromVersion: 0,
+            },
+          ],
+        });
         const designers = employees.filter(({ role }) => role === 'designer');
         const creators = [...administrators, ...designers];
         const catalogue = initialCatalogueRecords();

@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, OmitType, PartialType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsInt,
@@ -15,7 +15,7 @@ const moneyPattern = '^\\d{1,10}(\\.\\d{1,2})?$';
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
-export class UpdateFactorySettingsDto {
+export class UpdateSellerSettingsDto {
   @ApiProperty({
     type: String,
     maxLength: 255,
@@ -38,6 +38,17 @@ export class UpdateFactorySettingsDto {
   @MaxLength(255)
   sellerDirectorName!: string;
 
+  @ApiProperty({ type: Number, minimum: 0, maximum: 2147483646 })
+  @IsInt()
+  @Min(0)
+  @Max(2147483646)
+  version!: number;
+}
+
+export class UpdateFactorySettingsDto extends PartialType(
+  OmitType(UpdateSellerSettingsDto, ['version'] as const),
+  { skipNullProperties: false },
+) {
   @ApiProperty({
     type: String,
     pattern: percentPattern,

@@ -1,5 +1,17 @@
 # CRM database schema
 
+Migration `202611120002_contract_template_history` is approved and verified on
+disposable PostgreSQL; working-database deployment is not requested. It adds per-template immutable publication
+records keyed by template ID/version, with file reference/hash, known publication
+date, recording date, optional publisher/name snapshot, original filename,
+comment and restoration-source version. It copies only current managed state;
+no past author/version is inferred. State deletion is restricted, publisher
+deletion uses SET NULL and retains the name snapshot. Demo maintenance includes
+the new table and representative baseline/publication/restoration records.
+Both database/API verification scopes passed, including two demo reset/seed
+cycles. See the
+[implementation and approval record](../proposals/contract-document-ux.md).
+
 [schema.sql](schema.sql) is the standalone PostgreSQL creation document for the first iteration. It creates `users`, `sessions`, `customers` and `orders`, their constraints, relationship indexes and database comments. It is intended for PostgreSQL 17 or later and an empty database.
 
 The application manages the current schema through [Prisma](../../apps/backend/prisma/schema.prisma) and committed migrations. The standalone SQL is the historical initial baseline, including the first provisional orders model but predating the current order APIs and contract aggregate. Prefer `make db ACTION=deploy` to apply all committed migrations. Orders now have list/create/edit APIs and admin-only deletion; see [orders](../orders.md).
@@ -236,3 +248,24 @@ informational lifting separately and creates delivery/assembly lines only.
 сервером в той же serializable-транзакции, что и заказ. При изменении каталога
 сохранённые снимки не обновляются. Seed содержит как связанные с каталогом,
 так и исторические матрасные договоры. Состав таблиц и порядок reset не меняются.
+
+## Contract-template variables (202611120001)
+
+The approved additive migration `202611120001_contract_template_variables` adds
+custom variables, active-template state and its variable dependencies. Keys and
+types are immutable; active usage prevents variable deletion through a restricted
+foreign key. The set of template identifiers stays fixed in code and a SQL check.
+Existing uploaded DOCX files keep working through the legacy fallback until a
+new candidate is explicitly activated.
+
+A nullable JSONB object `contract_documents.variables_snapshot` records resolved
+placeholder values for new revisions. Existing rows retain NULL; no historical
+values are guessed and no PDFs, orders, payments or seller settings are changed.
+The column addition requires a brief schema lock. Apply this migration before
+running the updated backend. It does not move or modify files.
+
+Demo reset covers the three new tables and seeds one custom setting for each
+supported value type without creating fake active file references. Reset/seed
+do not remove physical template files. See the
+[design and approval scope](../proposals/contract-template-variables.md) and
+[settings workflow](../settings.md#шаблоны-договоров).

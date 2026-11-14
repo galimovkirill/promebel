@@ -829,6 +829,76 @@
         ]
       }
     },
+    "/api/v1/contracts/{contractId}/documents/check": {
+      "get": {
+        "operationId": "DocumentsController_check",
+        "parameters": [
+          {
+            "name": "contractId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentCheckDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "contract-documents"
+        ]
+      }
+    },
+    "/api/v1/contracts/{contractId}/documents/mandatory/check": {
+      "get": {
+        "operationId": "DocumentsController_checkMandatory",
+        "parameters": [
+          {
+            "name": "contractId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentCheckDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "contract-documents"
+        ]
+      }
+    },
     "/api/v1/contracts/{contractId}/documents": {
       "post": {
         "operationId": "DocumentsController_generate",
@@ -842,6 +912,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateDocumentDto"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": ""
@@ -906,6 +986,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateDocumentDto"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": ""
@@ -986,6 +1076,138 @@
         ]
       }
     },
+    "/api/v1/contract-templates/{id}/revisions": {
+      "get": {
+        "operationId": "ContractTemplatesController_history",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "beforeVersion",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "maximum": 2147483647,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateHistoryDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "contract-templates"
+        ]
+      }
+    },
+    "/api/v1/contract-templates/{id}/revisions/{version}/content": {
+      "get": {
+        "operationId": "ContractTemplatesController_downloadRevision",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "contract-templates"
+        ]
+      }
+    },
+    "/api/v1/contract-templates/{id}/revisions/{version}/restore": {
+      "post": {
+        "operationId": "ContractTemplatesController_restore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateCandidateDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "contract-templates"
+        ]
+      }
+    },
     "/api/v1/contract-templates/{id}/content": {
       "get": {
         "operationId": "ContractTemplatesController_download",
@@ -1022,7 +1244,7 @@
         ]
       },
       "put": {
-        "operationId": "ContractTemplatesController_replace",
+        "operationId": "ContractTemplatesController_prepare",
         "parameters": [
           {
             "name": "id",
@@ -1048,6 +1270,288 @@
                     "format": "binary"
                   }
                 }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateCandidateDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "contract-templates"
+        ]
+      }
+    },
+    "/api/v1/contract-templates/variables": {
+      "get": {
+        "operationId": "ContractTemplatesController_catalog",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ContractVariableDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "contract-templates"
+        ]
+      },
+      "post": {
+        "operationId": "ContractTemplatesController_createVariable",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateContractVariableDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractVariableDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "contract-templates"
+        ]
+      }
+    },
+    "/api/v1/contract-templates/variables/{variableId}": {
+      "patch": {
+        "operationId": "ContractTemplatesController_editVariable",
+        "parameters": [
+          {
+            "name": "variableId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditContractVariableDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractVariableDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "contract-templates"
+        ]
+      },
+      "delete": {
+        "operationId": "ContractTemplatesController_deleteVariable",
+        "parameters": [
+          {
+            "name": "variableId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "maximum": 2147483646,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "contract-templates"
+        ]
+      }
+    },
+    "/api/v1/contract-templates/{id}/candidates/{candidateId}/preview": {
+      "post": {
+        "operationId": "ContractTemplatesController_preview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "candidateId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateCandidateDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "contract-templates"
+        ]
+      },
+      "get": {
+        "operationId": "ContractTemplatesController_downloadPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "candidateId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "contract-templates"
+        ]
+      }
+    },
+    "/api/v1/contract-templates/{id}/candidates/{candidateId}/activate": {
+      "post": {
+        "operationId": "ContractTemplatesController_activate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "candidateId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishTemplateDto"
               }
             }
           }
@@ -1776,6 +2280,42 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LiftingSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "factory-settings"
+        ]
+      }
+    },
+    "/api/v1/factory-settings/seller": {
+      "patch": {
+        "operationId": "SettingsController_updateSeller",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSellerSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FactorySettingsDto"
                 }
               }
             }
@@ -4646,6 +5186,75 @@
           "version"
         ]
       },
+      "DocumentCheckWarningDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "order",
+              "shared",
+              "template"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "source"
+        ]
+      },
+      "DocumentCheckDto": {
+        "type": "object",
+        "properties": {
+          "orderVersion": {
+            "type": "number"
+          },
+          "contractNumber": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "string"
+          },
+          "prepayment": {
+            "type": "string"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentCheckWarningDto"
+            }
+          }
+        },
+        "required": [
+          "orderVersion",
+          "contractNumber",
+          "customerName",
+          "totalAmount",
+          "prepayment",
+          "warnings"
+        ]
+      },
+      "GenerateDocumentDto": {
+        "type": "object",
+        "properties": {
+          "expectedOrderVersion": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        }
+      },
       "ContractTemplateDto": {
         "type": "object",
         "properties": {
@@ -4657,13 +5266,252 @@
           },
           "filename": {
             "type": "string"
+          },
+          "version": {
+            "type": "number"
           }
         },
         "required": [
           "id",
           "name",
-          "filename"
+          "filename",
+          "version"
         ]
+      },
+      "TemplateRevisionDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number"
+          },
+          "publishedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publisherName": {
+            "type": "string",
+            "nullable": true
+          },
+          "originalFilename": {
+            "type": "string",
+            "nullable": true
+          },
+          "changeNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "restoredFromVersion": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "version",
+          "publishedAt",
+          "recordedAt",
+          "publisherName",
+          "originalFilename",
+          "changeNote",
+          "restoredFromVersion"
+        ]
+      },
+      "TemplateHistoryDto": {
+        "type": "object",
+        "properties": {
+          "currentVersion": {
+            "type": "number"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplateRevisionDto"
+            }
+          },
+          "nextBeforeVersion": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "currentVersion",
+          "items",
+          "nextBeforeVersion"
+        ]
+      },
+      "TemplateCandidateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "templateId": {
+            "type": "string"
+          },
+          "previewReady": {
+            "type": "boolean"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "variables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "referenceVariables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "originalFilename": {
+            "type": "string",
+            "nullable": true
+          },
+          "restoredFromVersion": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "templateId",
+          "previewReady",
+          "expiresAt",
+          "variables"
+        ]
+      },
+      "ContractVariableDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "builtin",
+              "factory",
+              "custom"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "multiline",
+              "number"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "nullable": true
+          },
+          "version": {
+            "type": "number",
+            "nullable": true
+          },
+          "availableIn": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "usedBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "label",
+          "source",
+          "type",
+          "value",
+          "version",
+          "availableIn",
+          "usedBy"
+        ]
+      },
+      "CreateContractVariableDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^custom_[a-z][a-z0-9_]*$",
+            "maxLength": 64
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "multiline",
+              "number"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 10000
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "type",
+          "value"
+        ]
+      },
+      "EditContractVariableDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483646
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 10000
+          }
+        },
+        "required": [
+          "version",
+          "label",
+          "value"
+        ]
+      },
+      "PublishTemplateDto": {
+        "type": "object",
+        "properties": {
+          "changeNote": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        }
       },
       "OrderShowroomDto": {
         "type": "object",
@@ -4718,10 +5566,23 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "revision": {
+            "type": "number"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "templateVersion": {
+            "type": "string"
           }
         },
         "required": [
-          "id"
+          "id",
+          "revision",
+          "generatedAt",
+          "templateVersion"
         ]
       },
       "MattressDetailsDto": {
@@ -5860,13 +6721,36 @@
           }
         },
         "required": [
-          "sellerLegalName",
-          "sellerDirectorName",
           "prepaymentPercent",
           "installmentPrepaymentPercent",
           "assemblyPercent",
           "liftingPercent",
           "installmentMaxValue",
+          "version"
+        ]
+      },
+      "UpdateSellerSettingsDto": {
+        "type": "object",
+        "properties": {
+          "sellerLegalName": {
+            "type": "string",
+            "maxLength": 255,
+            "example": "ООО «Мебельная фабрика»"
+          },
+          "sellerDirectorName": {
+            "type": "string",
+            "maxLength": 255,
+            "example": "Иванов Иван Иванович"
+          },
+          "version": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483646
+          }
+        },
+        "required": [
+          "sellerLegalName",
+          "sellerDirectorName",
           "version"
         ]
       },

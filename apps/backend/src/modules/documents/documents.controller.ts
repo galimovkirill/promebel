@@ -1,5 +1,6 @@
 import {
   Controller,
+  Body,
   Get,
   HttpCode,
   HttpStatus,
@@ -13,6 +14,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiCookieAuth,
+  ApiBody,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiProduces,
@@ -23,6 +25,8 @@ import { Roles } from '../../common/roles';
 import { RolesGuard, SessionGuard } from '../auth/session.guard';
 import type { AuthenticatedRequest } from '../auth/session.types';
 import { DocumentsService } from './documents.service';
+import { DocumentCheckDto } from './document-check.dto';
+import { GenerateDocumentDto } from './generate-document.dto';
 
 @ApiTags('contract-documents')
 @ApiCookieAuth('session')
@@ -33,10 +37,35 @@ export class DocumentsController {
     @Inject(DocumentsService) private readonly documents: DocumentsService,
   ) {}
 
+  @Get('check')
+  @ApiOkResponse({ type: DocumentCheckDto })
+  check(
+    @Param(
+      'contractId',
+      new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND }),
+    )
+    id: string,
+  ) {
+    return this.documents.check(id);
+  }
+
+  @Get('mandatory/check')
+  @ApiOkResponse({ type: DocumentCheckDto })
+  checkMandatory(
+    @Param(
+      'contractId',
+      new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND }),
+    )
+    id: string,
+  ) {
+    return this.documents.check(id, 'mandatory');
+  }
+
   @Post()
   @HttpCode(204)
   @Roles('admin', 'designer')
   @ApiNoContentResponse()
+  @ApiBody({ type: GenerateDocumentDto, required: false })
   async generate(
     @Param(
       'contractId',
@@ -44,8 +73,13 @@ export class DocumentsController {
     )
     contractId: string,
     @Req() request: AuthenticatedRequest,
+    @Body() input: GenerateDocumentDto,
   ) {
-    await this.documents.generate(contractId, request.currentUser.id);
+    await this.documents.generate(
+      contractId,
+      request.currentUser.id,
+      input?.expectedOrderVersion,
+    );
   }
 
   @Get('latest')
@@ -76,6 +110,7 @@ export class DocumentsController {
   @HttpCode(204)
   @Roles('admin', 'designer')
   @ApiNoContentResponse()
+  @ApiBody({ type: GenerateDocumentDto, required: false })
   async generateMandatory(
     @Param(
       'contractId',
@@ -83,8 +118,13 @@ export class DocumentsController {
     )
     contractId: string,
     @Req() request: AuthenticatedRequest,
+    @Body() input: GenerateDocumentDto,
   ) {
-    await this.documents.generateMandatory(contractId, request.currentUser.id);
+    await this.documents.generateMandatory(
+      contractId,
+      request.currentUser.id,
+      input?.expectedOrderVersion,
+    );
   }
 
   @Get('mandatory/latest')

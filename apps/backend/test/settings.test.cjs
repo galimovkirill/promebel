@@ -132,7 +132,7 @@ test('factory settings: singleton, admin permissions, precise percentages and co
       'invalid percentages and incomplete payloads leave every value unchanged',
       async () => {
         for (const field of ['sellerLegalName', 'sellerDirectorName']) {
-          for (const invalid of [null, undefined, 10, '', ' ', 'x'.repeat(256)])
+          for (const invalid of [null, 10, '', ' ', 'x'.repeat(256)])
             await update('admin', { ...input, [field]: invalid }).expect(400);
         }
         for (const field of [

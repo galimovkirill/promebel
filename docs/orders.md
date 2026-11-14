@@ -10,12 +10,39 @@ The API returns order lists and mutation results; `GET /api/v1/orders/:id`
 has been removed. Unused response fields were removed: order `servicesCost`,
 `createdAt`, `updatedAt` and `installmentFirstPaymentDate`; contract `sequence`,
 `contractDate`, `balance` and `serviceLines`; nested installment-plan `period`,
-`financedAmount` and `monthlyPayment`; order-showroom `address`; and latest-PDF
-`revision`, `templateVersion` and `generatedAt`. Order-level installment terms,
+`financedAmount` and `monthlyPayment`; and order-showroom `address`. Latest-PDF
+`revision`, `templateVersion` and `generatedAt` are exposed again for document
+identification, alongside its ID. Order-level installment terms,
 calendar schedules, document identity/readiness and optimistic `version` remain.
 Persistence still retains contract dates, versions, audit timestamps and document
 revision metadata. Both document-generation POST endpoints return `204` with no
 body; downloading the latest PDF uses the existing GET endpoints.
+
+The order's document list distinguishes «Сформировать PDF», «Скачать PDF» and
+«Создать новую редакцию». Generation shows a review of the contract number,
+customer, amount and prepayment before creating/downloading the PDF. A stored
+document shows its revision, generation date in Moscow time and expandable
+template identifier. When a material order edit clears readiness but preserves
+the previous PDF, the list warns that data changed and offers a separate
+«Скачать сохранённый PDF» action without generating another revision. Generation
+permissions and existing document endpoints are unchanged.
+
+Before generation, read-only `GET /api/v1/contracts/:id/documents/check` (or
+`documents/mandatory/check`) returns the customer name saved in the contract,
+amounts, order version and warnings for missing fields used by the selected
+template. Warnings preserve zero values and do not make optional passports,
+email or delivery fields mandatory. The review links to order fields and the
+customer list, explaining that customer-card edits require saving the order to
+refresh its contractual snapshot. Only admins see template/shared-value links.
+
+Both generation POST bodies accept optional integer `expectedOrderVersion`
+from 0 to 2147483647. The UI submits the preflight version. A mismatch before
+conversion or under a short order-row lock in the existing persistence
+transaction returns 409 without a new revision; a PDF prepared before the
+conflict is deleted. The lock is not held during conversion, order versions are
+not incremented by this check, and saved PDFs are unchanged. Old empty-body
+clients remain compatible. Conflict recovery refreshes data and requires a new
+review/confirmation; it never automatically repeats generation.
 
 Order comments are optional (`orders.comment`, nullable `TEXT`). Create/update APIs
 accept `comment` as text up to 5,000 characters or `null`; surrounding whitespace

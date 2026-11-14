@@ -581,6 +581,9 @@ export class InstallmentScheduleItemDto {
 
 export class LatestContractDocumentDto {
   @ApiProperty({ type: String, format: 'uuid' }) id!: string;
+  @ApiProperty({ type: Number }) revision!: number;
+  @ApiProperty({ type: String, format: 'date-time' }) generatedAt!: string;
+  @ApiProperty({ type: String }) templateVersion!: string;
 }
 
 export class ContractDto {

@@ -40,6 +40,8 @@ test_env.update({
     'SESSION_SECRET': secrets.token_hex(32),
     'NODE_ENV': 'test',
     'APP_ORIGIN': 'http://localhost:5173',
+    'DOCUMENT_TEMPLATE_OVERRIDE_DIR': str(temporary / 'templates'),
+    'DOCUMENT_STORAGE_DIR': str(temporary / 'documents'),
     'ADMIN_EMAIL': 'initial-admin@example.test',
     'ADMIN_FIRST_NAME': 'Тестовый',
     'ADMIN_LAST_NAME': 'Администратор',
@@ -91,7 +93,8 @@ try:
         run(['pnpm', '--filter', '@promebel/backend', 'exec', 'node', '--test', '--test-concurrency=1',
              'test/attachments.test.cjs', 'test/auth-users.test.cjs', 'test/blacklist.test.cjs',
              'test/orders.test.cjs',
-             'test/settings.test.cjs', 'test/showrooms.test.cjs', 'test/mattresses.test.cjs'])
+             'test/settings.test.cjs', 'test/showrooms.test.cjs', 'test/mattresses.test.cjs',
+             'test/contract-template-variables.test.cjs'])
         demo_reset_environment = {
             'DEMO_ADMIN_EMAIL': 'verification-admin@example.test',
             'DEMO_PASSWORD': 'Verification-demo-password-42',

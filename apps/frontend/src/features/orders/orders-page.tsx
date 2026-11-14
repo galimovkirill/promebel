@@ -38,6 +38,7 @@ export function OrdersPage() {
   const [deleteError, setDeleteError] = useState<string>();
   const [paymentOrder, setPaymentOrder] = useState<Order>();
   const [generatingContractId, setGeneratingContractId] = useState<string>();
+  const [documentError, setDocumentError] = useState<string>();
   const [open, setOpen] = useState(false);
   const openEdit = (order: Order) => {
     setEditing(order);
@@ -95,20 +96,35 @@ export function OrdersPage() {
       );
     }
   };
-  const downloadOrGenerateContract = async (contract: Contract) => {
-    if (contract.issuedAt && contract.latestDocument) {
+  const downloadOrGenerateContract = async (
+    contract: Contract,
+    savedOnly = false,
+    expectedOrderVersion?: number,
+  ) => {
+    if (
+      (savedOnly ||
+        (expectedOrderVersion === undefined && contract.issuedAt)) &&
+      contract.latestDocument
+    ) {
       await downloadContract(contract);
       return;
     }
     setGeneratingContractId(contract.id);
+    setDocumentError(undefined);
     try {
       await api<void>(`/contracts/${contract.id}/documents`, {
         method: 'POST',
+        body: JSON.stringify({ expectedOrderVersion }),
       });
       await tableQuery.refetch();
       void message.success('Договор сформирован.');
       await downloadContract(contract);
     } catch (requestError) {
+      setDocumentError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Не удалось сформировать договор.',
+      );
       void message.error(
         requestError instanceof Error
           ? requestError.message
@@ -134,20 +150,35 @@ export function OrdersPage() {
       return false;
     }
   };
-  const downloadOrGenerateMandatoryContract = async (contract: Contract) => {
-    if (contract.mandatoryIssuedAt && contract.latestMandatoryDocument) {
+  const downloadOrGenerateMandatoryContract = async (
+    contract: Contract,
+    savedOnly = false,
+    expectedOrderVersion?: number,
+  ) => {
+    if (
+      (savedOnly ||
+        (expectedOrderVersion === undefined && contract.mandatoryIssuedAt)) &&
+      contract.latestMandatoryDocument
+    ) {
       await downloadMandatoryContract(contract);
       return;
     }
     setGeneratingContractId(`mandatory:${contract.id}`);
+    setDocumentError(undefined);
     try {
       await api<void>(`/contracts/${contract.id}/documents/mandatory`, {
         method: 'POST',
+        body: JSON.stringify({ expectedOrderVersion }),
       });
       await tableQuery.refetch();
       void message.success('Обязательный договор сформирован.');
       await downloadMandatoryContract(contract);
     } catch (requestError) {
+      setDocumentError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Не удалось сформировать обязательный договор.',
+      );
       void message.error(
         requestError instanceof Error
           ? requestError.message
@@ -215,18 +246,32 @@ export function OrdersPage() {
           loadFailed={tableQuery.isError}
           canCreate={canCreate}
           canDelete={canDeleteOrder(user?.role)}
+          canManageTemplates={user?.role === 'admin'}
           generatingContractId={generatingContractId}
+          documentError={documentError}
+          onRefreshDocuments={async () => {
+            const refreshed = await tableQuery.refetch();
+            setDocumentError(
+              refreshed.isError
+                ? 'Не удалось обновить заказы. Повторите загрузку.'
+                : undefined,
+            );
+          }}
           onPageChange={(page, size) => {
             setCurrentPage(size === pageSize ? page : 1);
             setPageSize(size);
           }}
           onEdit={openEdit}
           onOpenPayments={setPaymentOrder}
-          onDownloadContract={(contract) =>
-            void downloadOrGenerateContract(contract)
+          onDownloadContract={(contract, savedOnly, version) =>
+            void downloadOrGenerateContract(contract, savedOnly, version)
           }
-          onDownloadMandatoryContract={(contract) =>
-            void downloadOrGenerateMandatoryContract(contract)
+          onDownloadMandatoryContract={(contract, savedOnly, version) =>
+            void downloadOrGenerateMandatoryContract(
+              contract,
+              savedOnly,
+              version,
+            )
           }
           onDelete={(order) => {
             setDeleteError(undefined);

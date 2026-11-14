@@ -276,6 +276,38 @@ export interface paths {
         patch: operations["CustomersController_update"];
         trace?: never;
     };
+    "/api/v1/contracts/{contractId}/documents/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DocumentsController_check"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{contractId}/documents/mandatory/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DocumentsController_checkMandatory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/contracts/{contractId}/documents": {
         parameters: {
             query?: never;
@@ -356,6 +388,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/contract-templates/{id}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ContractTemplatesController_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contract-templates/{id}/revisions/{version}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ContractTemplatesController_downloadRevision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contract-templates/{id}/revisions/{version}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ContractTemplatesController_restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/contract-templates/{id}/content": {
         parameters: {
             query?: never;
@@ -364,8 +444,72 @@ export interface paths {
             cookie?: never;
         };
         get: operations["ContractTemplatesController_download"];
-        put: operations["ContractTemplatesController_replace"];
+        put: operations["ContractTemplatesController_prepare"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contract-templates/variables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ContractTemplatesController_catalog"];
+        put?: never;
+        post: operations["ContractTemplatesController_createVariable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contract-templates/variables/{variableId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["ContractTemplatesController_deleteVariable"];
+        options?: never;
+        head?: never;
+        patch: operations["ContractTemplatesController_editVariable"];
+        trace?: never;
+    };
+    "/api/v1/contract-templates/{id}/candidates/{candidateId}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ContractTemplatesController_downloadPreview"];
+        put?: never;
+        post: operations["ContractTemplatesController_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contract-templates/{id}/candidates/{candidateId}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ContractTemplatesController_activate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -562,6 +706,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/factory-settings/seller": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["SettingsController_updateSeller"];
         trace?: never;
     };
     "/api/v1/showrooms": {
@@ -1105,10 +1265,83 @@ export interface components {
             directorName?: string | null;
             version: number;
         };
+        DocumentCheckWarningDto: {
+            key: string;
+            label: string;
+            /** @enum {string} */
+            source: "customer" | "order" | "shared" | "template";
+        };
+        DocumentCheckDto: {
+            orderVersion: number;
+            contractNumber: string;
+            customerName: string;
+            totalAmount: string;
+            prepayment: string;
+            warnings: components["schemas"]["DocumentCheckWarningDto"][];
+        };
+        GenerateDocumentDto: {
+            expectedOrderVersion?: number;
+        };
         ContractTemplateDto: {
             id: string;
             name: string;
             filename: string;
+            version: number;
+        };
+        TemplateRevisionDto: {
+            version: number;
+            /** Format: date-time */
+            publishedAt: string | null;
+            /** Format: date-time */
+            recordedAt: string;
+            publisherName: string | null;
+            originalFilename: string | null;
+            changeNote: string | null;
+            restoredFromVersion: number | null;
+        };
+        TemplateHistoryDto: {
+            currentVersion: number;
+            items: components["schemas"]["TemplateRevisionDto"][];
+            nextBeforeVersion: number | null;
+        };
+        TemplateCandidateDto: {
+            id: string;
+            templateId: string;
+            previewReady: boolean;
+            /** Format: date-time */
+            expiresAt: string;
+            variables: string[];
+            referenceVariables?: string[];
+            originalFilename?: string | null;
+            restoredFromVersion?: number | null;
+        };
+        ContractVariableDto: {
+            id: string;
+            key: string;
+            label: string;
+            /** @enum {string} */
+            source: "builtin" | "factory" | "custom";
+            /** @enum {string} */
+            type: "text" | "multiline" | "number";
+            value: string | null;
+            version: number | null;
+            availableIn: string[];
+            usedBy: string[];
+        };
+        CreateContractVariableDto: {
+            key: string;
+            label: string;
+            /** @enum {string} */
+            type: "text" | "multiline" | "number";
+            value: string;
+        };
+        EditContractVariableDto: {
+            version: number;
+            label: string;
+            value: string;
+        };
+        PublishTemplateDto: {
+            changeNote?: string;
         };
         OrderShowroomDto: {
             /** Format: uuid */
@@ -1126,6 +1359,10 @@ export interface components {
         LatestContractDocumentDto: {
             /** Format: uuid */
             id: string;
+            revision: number;
+            /** Format: date-time */
+            generatedAt: string;
+            templateVersion: string;
         };
         MattressDetailsDto: {
             /** Format: uuid */
@@ -1436,9 +1673,9 @@ export interface components {
         };
         UpdateFactorySettingsDto: {
             /** @example ООО «Мебельная фабрика» */
-            sellerLegalName: string;
+            sellerLegalName?: string;
             /** @example Иванов Иван Иванович */
-            sellerDirectorName: string;
+            sellerDirectorName?: string;
             /**
              * @description Процент от 0 до 100 включительно.
              * @example 70.00
@@ -1464,6 +1701,13 @@ export interface components {
              * @example 300000.00
              */
             installmentMaxValue: string;
+            version: number;
+        };
+        UpdateSellerSettingsDto: {
+            /** @example ООО «Мебельная фабрика» */
+            sellerLegalName: string;
+            /** @example Иванов Иван Иванович */
+            sellerDirectorName: string;
             version: number;
         };
         ShowroomDto: {
@@ -2304,7 +2548,7 @@ export interface operations {
             };
         };
     };
-    DocumentsController_generate: {
+    DocumentsController_check: {
         parameters: {
             query?: never;
             header?: never;
@@ -2314,6 +2558,52 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentCheckDto"];
+                };
+            };
+        };
+    };
+    DocumentsController_checkMandatory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentCheckDto"];
+                };
+            };
+        };
+    };
+    DocumentsController_generate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["GenerateDocumentDto"];
+            };
+        };
         responses: {
             204: {
                 headers: {
@@ -2354,7 +2644,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["GenerateDocumentDto"];
+            };
+        };
         responses: {
             204: {
                 headers: {
@@ -2405,6 +2699,73 @@ export interface operations {
             };
         };
     };
+    ContractTemplatesController_history: {
+        parameters: {
+            query?: {
+                beforeVersion?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateHistoryDto"];
+                };
+            };
+        };
+    };
+    ContractTemplatesController_downloadRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": string;
+                };
+            };
+        };
+    };
+    ContractTemplatesController_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateCandidateDto"];
+                };
+            };
+        };
+    };
     ContractTemplatesController_download: {
         parameters: {
             query?: never;
@@ -2426,7 +2787,7 @@ export interface operations {
             };
         };
     };
-    ContractTemplatesController_replace: {
+    ContractTemplatesController_prepare: {
         parameters: {
             query?: never;
             header?: never;
@@ -2441,6 +2802,164 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                 };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateCandidateDto"];
+                };
+            };
+        };
+    };
+    ContractTemplatesController_catalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractVariableDto"][];
+                };
+            };
+        };
+    };
+    ContractTemplatesController_createVariable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateContractVariableDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractVariableDto"];
+                };
+            };
+        };
+    };
+    ContractTemplatesController_deleteVariable: {
+        parameters: {
+            query: {
+                version: number;
+            };
+            header?: never;
+            path: {
+                variableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ContractTemplatesController_editVariable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                variableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditContractVariableDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractVariableDto"];
+                };
+            };
+        };
+    };
+    ContractTemplatesController_downloadPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                candidateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    ContractTemplatesController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                candidateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateCandidateDto"];
+                };
+            };
+        };
+    };
+    ContractTemplatesController_activate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                candidateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PublishTemplateDto"];
             };
         };
         responses: {
@@ -2841,6 +3360,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiftingSettingsDto"];
+                };
+            };
+        };
+    };
+    SettingsController_updateSeller: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSellerSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FactorySettingsDto"];
                 };
             };
         };

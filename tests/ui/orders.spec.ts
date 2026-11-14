@@ -1182,9 +1182,12 @@ test('admin generates and downloads a standard furniture contract from the downl
   const download = page.waitForEvent('download');
   await contractsDialog
     .getByRole('button', {
-      name: `Скачать договор ${api.orders[0].number}`,
+      name: `Сформировать договор ${api.orders[0].number}`,
       exact: true,
     })
+    .click();
+  await page
+    .getByRole('button', { name: 'Сформировать и скачать', exact: true })
     .click();
   await download;
   await expect(
@@ -1361,18 +1364,23 @@ test('admin can generate every supported unissued contract from the download lis
   await expect(
     dialog.getByText('Обязательно к любому договору', { exact: true }),
   ).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Скачать' })).toHaveCount(4);
   await expect(
-    dialog.getByRole('button', { name: /Скачать договор/ }),
+    dialog.getByRole('button', { name: /^Сформировать / }),
+  ).toHaveCount(4);
+  await expect(
+    dialog.getByRole('button', { name: /Сформировать договор/ }),
   ).toHaveCount(3);
 
   for (const contract of api.orders[0].contracts) {
     const download = page.waitForEvent('download');
     await dialog
       .getByRole('button', {
-        name: `Скачать договор ${contract.number}`,
+        name: `Сформировать договор ${contract.number}`,
         exact: true,
       })
+      .click();
+    await page
+      .getByRole('button', { name: 'Сформировать и скачать', exact: true })
       .click();
     await download;
   }
@@ -1392,8 +1400,11 @@ test('admin can generate every supported unissued contract from the download lis
   const mandatoryDownload = page.waitForEvent('download');
   await dialog
     .getByRole('button', {
-      name: `Скачать обязательный договор к договору ${api.orders[0].contracts[0].number}`,
+      name: `Сформировать обязательный договор к договору ${api.orders[0].contracts[0].number}`,
     })
+    .click();
+  await page
+    .getByRole('button', { name: 'Сформировать и скачать', exact: true })
     .click();
   await mandatoryGeneration;
   await mandatoryRequest;
@@ -1403,12 +1414,12 @@ test('admin can generate every supported unissued contract from the download lis
     ...api.orders[0].contracts.map((contract) => ({
       method: 'POST',
       path: `/api/v1/contracts/${contract.id}/documents`,
-      body: null,
+      body: { expectedOrderVersion: api.orders[0].version },
     })),
     {
       method: 'POST',
       path: `/api/v1/contracts/${api.orders[0].contracts[0].id}/documents/mandatory`,
-      body: null,
+      body: { expectedOrderVersion: api.orders[0].version },
     },
   ]);
 });
@@ -1461,8 +1472,11 @@ test('service-only order downloads the mandatory contract separately', async ({
   const download = page.waitForEvent('download');
   await dialog
     .getByRole('button', {
-      name: `Скачать обязательный договор к договору ${serviceContract.number}`,
+      name: `Сформировать обязательный договор к договору ${serviceContract.number}`,
     })
+    .click();
+  await page
+    .getByRole('button', { name: 'Сформировать и скачать', exact: true })
     .click();
   await generation;
   await request;
@@ -1509,6 +1523,18 @@ test('admin regenerates an edited furniture contract from the download list', as
     name: `Договоры заказа ${api.orders[0].number}`,
   });
   await expect(
+    contractsDialog.getByText('Данные изменились после формирования PDF'),
+  ).toBeVisible();
+  const existingPdf = page.waitForEvent('download');
+  await contractsDialog
+    .getByRole('button', {
+      name: `Скачать сохранённый: договор ${api.orders[0].number}`,
+      exact: true,
+    })
+    .click();
+  await existingPdf;
+  expect(api.mutations).toHaveLength(0);
+  await expect(
     page.getByRole('dialog', {
       name: 'Сформировать новую версию договора?',
     }),
@@ -1516,9 +1542,12 @@ test('admin regenerates an edited furniture contract from the download list', as
   const download = page.waitForEvent('download');
   await contractsDialog
     .getByRole('button', {
-      name: `Скачать договор ${api.orders[0].number}`,
+      name: `Создать новую редакцию: договор ${api.orders[0].number}`,
       exact: true,
     })
+    .click();
+  await page
+    .getByRole('button', { name: 'Создать редакцию и скачать', exact: true })
     .click();
   await download;
   await expect(
@@ -2691,5 +2720,203 @@ test('orders display preserved historical overpayments separately from informati
   ).toContainText('30,25 ₽');
   await costs.screenshot({
     path: info.outputPath('order-informational-lifting-overpayment.png'),
+  });
+});
+
+test('document preflight reviews stored customer data, retries failures and opens missing order fields for a designer', async ({
+  page,
+  api,
+}, info) => {
+  api.role = 'designer';
+  const contract = api.orders[0].contracts[0];
+  let failed = true;
+  await page.route('**/api/v1/contracts/*/documents/check', (route) =>
+    route.fulfill(
+      failed
+        ? { status: 500, json: { message: 'Internal error.' } }
+        : {
+            json: {
+              orderVersion: api.orders[0].version,
+              contractNumber: contract.number,
+              customerName: 'Сохранённый Покупатель',
+              totalAmount: contract.totalAmount,
+              prepayment: contract.requiredPrepayment,
+              warnings: [
+                {
+                  key: 'customer_passport_number',
+                  label: 'Паспорт покупателя',
+                  source: 'customer',
+                },
+                {
+                  key: 'customer_address',
+                  label: 'Адрес доставки',
+                  source: 'order',
+                },
+                {
+                  key: 'seller_bank_name',
+                  label: 'Банк продавца',
+                  source: 'template',
+                },
+              ],
+            },
+          },
+    ),
+  );
+  await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Открыть список договоров заказа ${api.orders[0].number}`,
+    })
+    .click();
+  await page
+    .getByRole('button', {
+      name: `Сформировать договор ${contract.number}`,
+      exact: true,
+    })
+    .click();
+  const review = page.getByRole('dialog', {
+    name: 'Сформировать PDF договора?',
+    exact: true,
+  });
+  await expect(
+    review.getByRole('button', { name: 'Сформировать и скачать', exact: true }),
+  ).toBeDisabled();
+  await expect(review.getByRole('alert')).toContainText(
+    'Не удалось выполнить запрос.',
+  );
+  failed = false;
+  await review
+    .getByRole('button', { name: 'Повторить проверку договора', exact: true })
+    .click();
+  await expect(
+    review.getByText('Покупатель в договоре: Сохранённый Покупатель'),
+  ).toBeVisible();
+  await expect(
+    review.getByText('Паспорт покупателя', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    review.getByText('Адрес доставки', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    review.getByRole('link', { name: 'Проверить общие значения и шаблон' }),
+  ).toHaveCount(0);
+  await expect(
+    review.getByText('Обратитесь к администратору', { exact: false }),
+  ).toBeVisible();
+  await expect(
+    review.getByRole('button', { name: 'Сформировать и скачать', exact: true }),
+  ).toBeEnabled();
+  await expect(
+    review.getByRole('button', { name: 'Сформировать и скачать', exact: true }),
+  ).toBeInViewport();
+  await page.screenshot({
+    path: info.outputPath('document-preflight-warnings.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+  await review
+    .getByRole('button', { name: 'Проверить поля заказа', exact: true })
+    .click();
+  await expect(review).toHaveCount(0);
+  const editor = page.getByRole('dialog', {
+    name: 'Редактировать заказ',
+    exact: true,
+  });
+  await expect(editor.getByLabel('Адрес', { exact: true })).toBeVisible();
+  expect(api.mutations).toHaveLength(0);
+});
+
+test('document preflight rejects a stale reviewed version and requires refresh and another confirmation', async ({
+  page,
+  api,
+}, info) => {
+  api.allowMutations = true;
+  const contract = api.orders[0].contracts[0];
+  const version = api.orders[0].version;
+  await page.goto('/orders');
+  await page
+    .getByRole('button', {
+      name: `Открыть список договоров заказа ${api.orders[0].number}`,
+    })
+    .click();
+  const documents = page.getByRole('dialog', {
+    name: `Договоры заказа ${api.orders[0].number}`,
+    exact: true,
+  });
+  await documents
+    .getByRole('button', {
+      name: `Сформировать договор ${contract.number}`,
+      exact: true,
+    })
+    .click();
+  const review = page.getByRole('dialog', {
+    name: 'Сформировать PDF договора?',
+    exact: true,
+  });
+  await expect(
+    review.getByRole('button', { name: 'Сформировать и скачать', exact: true }),
+  ).toBeEnabled();
+  api.orders[0] = { ...api.orders[0], version: version + 1 };
+  const request = page.waitForRequest(
+    (req) =>
+      req.method() === 'POST' &&
+      req.url().endsWith(`/contracts/${contract.id}/documents`),
+  );
+  await review
+    .getByRole('button', { name: 'Сформировать и скачать', exact: true })
+    .click();
+  expect((await request).postDataJSON()).toEqual({
+    expectedOrderVersion: version,
+  });
+  await expect(documents.getByRole('alert')).toContainText(
+    'Данные заказа изменились.',
+  );
+  const conflictText = documents.getByText(
+    'Данные заказа изменились. Обновите список и проверьте договор заново.',
+    { exact: true },
+  );
+  const conflictBounds = await conflictText.boundingBox();
+  expect(conflictBounds?.width).toBeGreaterThan(160);
+  await expect(
+    documents.getByRole('button', {
+      name: 'Обновить данные договоров',
+      exact: true,
+    }),
+  ).toBeInViewport();
+  expect(api.mutations).toHaveLength(0);
+  await expect(
+    page
+      .locator('.ant-message')
+      .getByText(
+        'Данные заказа изменились. Обновите список и проверьте договор заново.',
+        { exact: true },
+      ),
+  ).toBeHidden();
+  await page.screenshot({
+    path: info.outputPath('document-stale-review.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+  await documents
+    .getByRole('button', { name: 'Обновить данные договоров', exact: true })
+    .click();
+  await expect(documents.getByRole('alert')).toHaveCount(0);
+  expect(api.mutations).toHaveLength(0);
+  await documents
+    .getByRole('button', {
+      name: `Сформировать договор ${contract.number}`,
+      exact: true,
+    })
+    .click();
+  await expect(
+    review.getByRole('button', { name: 'Сформировать и скачать', exact: true }),
+  ).toBeEnabled();
+  const download = page.waitForEvent('download');
+  await review
+    .getByRole('button', { name: 'Сформировать и скачать', exact: true })
+    .click();
+  await download;
+  expect(api.mutations.at(-1)?.body).toEqual({
+    expectedOrderVersion: version + 1,
   });
 });

@@ -14,6 +14,7 @@ import {
   FactorySettingsDto,
   LiftingSettingsDto,
   UpdateFactorySettingsDto,
+  UpdateSellerSettingsDto,
 } from './settings.dto';
 import { SettingsService } from './settings.service';
 
@@ -49,5 +50,11 @@ export class SettingsController {
   @ApiOkResponse({ type: FactorySettingsDto })
   update(@Body() input: UpdateFactorySettingsDto) {
     return this.settings.update(input);
+  }
+  @Patch('seller')
+  @Roles('admin')
+  @ApiOkResponse({ type: FactorySettingsDto })
+  updateSeller(@Body() input: UpdateSellerSettingsDto) {
+    return this.settings.updateSeller(input);
   }
 }

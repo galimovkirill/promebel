@@ -28,6 +28,30 @@ test('reset demo data supports both roles and representative application reads',
       'designer',
       'designer',
     ]);
+    const variables = await prisma.contractTemplateVariable.findMany({
+      orderBy: { type: 'asc' },
+    });
+    assert.deepEqual(
+      variables.map(({ type }) => type),
+      ['multiline', 'number', 'text'],
+    );
+    assert.equal(variables.find(({ type }) => type === 'number').value, '24');
+    assert.equal(await prisma.contractTemplateState.count(), 1);
+    const templateHistory = await prisma.contractTemplateRevision.findMany({
+      orderBy: { version: 'asc' },
+    });
+    assert.deepEqual(
+      templateHistory.map((row) => row.version),
+      [0, 1, 2],
+    );
+    assert.equal(templateHistory[0].publishedAt, null);
+    assert.equal(templateHistory[0].publisherName, null);
+    assert.equal(templateHistory[2].restoredFromVersion, 0);
+    assert.equal(
+      templateHistory[2].publishedById,
+      users.find((user) => user.role === 'admin').id,
+    );
+    assert.equal(await prisma.contractTemplateVariableUsage.count(), 0);
     assert.equal(await prisma.mattressSeries.count(), 4);
     assert.equal(await prisma.mattressModel.count(), 15);
     assert.equal(await prisma.mattressCover.count(), 2);

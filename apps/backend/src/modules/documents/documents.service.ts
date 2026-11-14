@@ -1,3 +1,14 @@
+import { ContractTemplatesService } from './contract-templates.service';
+import {
+  BUILTIN_LABELS,
+  FACTORY_VARIABLE_FIELDS,
+  FACTORY_VARIABLE_LABELS,
+  compileTemplate,
+} from './contract-template-values';
+import type {
+  DocumentCheckDto,
+  DocumentCheckWarningDto,
+} from './document-check.dto';
 import {
   BadRequestException,
   ConflictException,
@@ -40,6 +51,8 @@ const DEFAULT_SELLER: SellerSnapshot = {
   legalAddress: 'ЮРИДИЧЕСКИЙ АДРЕС ПРОДАВЦА',
   phoneNumbers: 'ТЕЛЕФОНЫ ПРОДАВЦА',
 };
+const STALE_ORDER =
+  'Данные заказа изменились. Обновите список и проверьте договор заново.';
 
 const CONTRACT_QUERY = {
   order: {
@@ -73,6 +86,26 @@ function persistedCustomerSnapshot(contract: StoredContract) {
     ...objectValue(contract.customerSnapshot),
     address: contract.order.address?.trim() || null,
   } as Prisma.InputJsonValue;
+}
+
+function documentTemplateId(
+  contract: StoredContract,
+  kind: 'main' | 'mandatory',
+) {
+  const legal = objectValue(contract.customerSnapshot).type === 'legalEntity';
+  return kind === 'mandatory'
+    ? 'mandatory'
+    : contract.kind === 'services'
+      ? legal
+        ? 'legal-services'
+        : 'services'
+      : contract.kind === 'mattress'
+        ? 'mattress'
+        : contract.paymentScheme === 'installment'
+          ? 'installment-furniture'
+          : legal
+            ? 'legal-furniture'
+            : 'furniture';
 }
 
 function customerForRendering(
@@ -149,6 +182,8 @@ function installmentSchedule(
 export class DocumentsService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(ContractTemplatesService)
+    private readonly templates: ContractTemplatesService,
     @Inject(DocumentStorageService)
     private readonly storage: DocumentStorageService,
   ) {}
@@ -162,25 +197,170 @@ export class DocumentsService {
     return contract;
   }
 
-  async generate(contractId: string, generatedById: string) {
-    return this.generateDocument(contractId, generatedById, 'main');
+  async generate(
+    contractId: string,
+    generatedById: string,
+    expectedOrderVersion?: number,
+  ) {
+    return this.generateDocument(
+      contractId,
+      generatedById,
+      'main',
+      expectedOrderVersion,
+    );
   }
 
-  async generateMandatory(contractId: string, generatedById: string) {
-    return this.generateDocument(contractId, generatedById, 'mandatory');
+  async generateMandatory(
+    contractId: string,
+    generatedById: string,
+    expectedOrderVersion?: number,
+  ) {
+    return this.generateDocument(
+      contractId,
+      generatedById,
+      'mandatory',
+      expectedOrderVersion,
+    );
+  }
+
+  async check(
+    contractId: string,
+    kind: 'main' | 'mandatory' = 'main',
+  ): Promise<DocumentCheckDto> {
+    const contract = await this.getSupportedContract(contractId);
+    const { settings, options } = await this.templates.forRendering(
+      documentTemplateId(contract, kind),
+    );
+    const customer = objectValue(persistedCustomerSnapshot(contract));
+    const legal = customer.type === 'legalEntity';
+    const name = legal
+      ? legalCustomerForRendering(customer as Prisma.InputJsonValue).legalName
+      : customerForRendering(customer as Prisma.InputJsonValue).fullName;
+    const fields: Record<
+      string,
+      { value: unknown; source: DocumentCheckWarningDto['source'] }
+    > = {
+      customer_full_name: {
+        value: [customer.lastName, customer.firstName, customer.middleName]
+          .filter(Boolean)
+          .join(' '),
+        source: 'customer',
+      },
+      customer_display_name: {
+        value: legal
+          ? customer.legalName
+          : [customer.lastName, customer.firstName, customer.middleName]
+              .filter(Boolean)
+              .join(' '),
+        source: 'customer',
+      },
+      customer_address: { value: contract.order.address, source: 'order' },
+      floor: { value: contract.order.floor, source: 'order' },
+      seller_legal_name: {
+        value:
+          settings.sellerLegalName === DEFAULT_SELLER.legalName
+            ? null
+            : settings.sellerLegalName,
+        source: 'shared',
+      },
+      seller_director_name: {
+        value:
+          settings.sellerDirectorName === DEFAULT_SELLER.directorName
+            ? null
+            : settings.sellerDirectorName,
+        source: 'shared',
+      },
+    };
+    const customerFields: Record<string, string> = {
+      customer_phone_number: 'phoneNumber',
+      customer_email: 'email',
+      customer_passport_number: 'passportNumber',
+      customer_passport_issued_by: 'passportIssuedBy',
+      customer_legal_name: 'legalName',
+      customer_inn: 'inn',
+      customer_kpp: 'kpp',
+      customer_ogrn: 'ogrn',
+      customer_bik: 'bik',
+      customer_settlement_account: 'settlementAccount',
+      customer_bank_name: 'bankName',
+      customer_director_name: 'directorName',
+    };
+    for (const [key, field] of Object.entries(customerFields))
+      fields[key] = { value: customer[field], source: 'customer' };
+    const seller = sellerSnapshot(contract);
+    const sellerFields: Record<string, keyof SellerSnapshot> = {
+      seller_inn_kpp: 'innKpp',
+      seller_ogrn: 'ogrn',
+      seller_bik: 'bik',
+      seller_correspondent_account: 'correspondentAccount',
+      seller_settlement_account: 'settlementAccount',
+      seller_bank_name: 'bankName',
+      seller_legal_address: 'legalAddress',
+      seller_phone_numbers: 'phoneNumbers',
+    };
+    for (const [key, field] of Object.entries(sellerFields))
+      fields[key] = {
+        value: seller[field] === DEFAULT_SELLER[field] ? null : seller[field],
+        source: 'template',
+      };
+    const warnings: DocumentCheckWarningDto[] = [];
+    for (const key of compileTemplate(options.template).tags) {
+      if (
+        key.startsWith('custom_') ||
+        Object.hasOwn(FACTORY_VARIABLE_FIELDS, key)
+      )
+        fields[key] ??= { value: options.customValues[key], source: 'shared' };
+      const field = fields[key];
+      if (
+        field &&
+        (field.value == null ||
+          (typeof field.value === 'string' && !field.value.trim()))
+      )
+        warnings.push({
+          key,
+          label: BUILTIN_LABELS[key] ?? FACTORY_VARIABLE_LABELS[key] ?? key,
+          source: field.source,
+        });
+    }
+    return {
+      orderVersion: contract.order.version,
+      contractNumber: contract.number,
+      customerName: name,
+      totalAmount: contract.totalAmount.toFixed(2),
+      prepayment: contract.requiredPrepayment.toFixed(2),
+      warnings,
+    };
   }
 
   private async generateDocument(
     contractId: string,
     generatedById: string,
     documentKind: 'main' | 'mandatory',
+    expectedOrderVersion?: number,
   ) {
     const contract = await this.getSupportedContract(contractId);
-    const settings = await this.prisma.factorySettings.findUnique({
-      where: { id: 1 },
-      select: { sellerLegalName: true, sellerDirectorName: true },
-    });
-    if (!settings) throw new NotFoundException('Настройки фабрики не найдены.');
+    if (
+      expectedOrderVersion !== undefined &&
+      contract.order.version !== expectedOrderVersion
+    )
+      throw new ConflictException(STALE_ORDER);
+    const legalCustomer =
+      objectValue(contract.customerSnapshot).type === 'legalEntity';
+    const templateId =
+      documentKind === 'mandatory'
+        ? 'mandatory'
+        : contract.kind === 'services'
+          ? legalCustomer
+            ? 'legal-services'
+            : 'services'
+          : contract.kind === 'mattress'
+            ? 'mattress'
+            : contract.paymentScheme === 'installment'
+              ? 'installment-furniture'
+              : legalCustomer
+                ? 'legal-furniture'
+                : 'furniture';
+    const { settings, options } = await this.templates.forRendering(templateId);
     const storedCustomer = persistedCustomerSnapshot(contract);
     const seller = {
       ...sellerSnapshot(contract),
@@ -193,12 +373,15 @@ export class DocumentsService {
       const customerDisplayName = legal
         ? legalCustomerForRendering(storedCustomer).legalName
         : customerForRendering(storedCustomer).fullName;
-      rendered = await renderMandatoryContract({
-        number: contract.number,
-        contractDate: contract.contractDate,
-        totalAmount: contract.totalAmount.toFixed(2),
-        customerDisplayName,
-      });
+      rendered = await renderMandatoryContract(
+        {
+          number: contract.number,
+          contractDate: contract.contractDate,
+          totalAmount: contract.totalAmount.toFixed(2),
+          customerDisplayName,
+        },
+        options,
+      );
     } else if (contract.kind === 'services') {
       const amounts = new Map(
         contract.serviceLines.map((line) => [
@@ -219,40 +402,49 @@ export class DocumentsService {
         seller,
       };
       rendered = legal
-        ? await renderLegalServicesContract({
-            ...serviceData,
-            customer: legalCustomerForRendering(storedCustomer),
-          })
-        : await renderServicesContract({
-            ...serviceData,
-            floor: contract.order.floor,
-            customer: customerForRendering(storedCustomer),
-          });
+        ? await renderLegalServicesContract(
+            {
+              ...serviceData,
+              customer: legalCustomerForRendering(storedCustomer),
+            },
+            options,
+          )
+        : await renderServicesContract(
+            {
+              ...serviceData,
+              floor: contract.order.floor,
+              customer: customerForRendering(storedCustomer),
+            },
+            options,
+          );
     } else if (contract.kind === 'mattress') {
       if (!contract.mattressDetails) {
         throw new BadRequestException(
           'Не заполнены данные договора на матрас.',
         );
       }
-      rendered = await renderMattressContract({
-        number: contract.number,
-        contractDate: contract.contractDate,
-        productionDays: contract.order.productionDays,
-        totalAmount: contract.totalAmount.toFixed(2),
-        prepayment: contract.requiredPrepayment.toFixed(2),
-        balance: contract.totalAmount
-          .minus(contract.requiredPrepayment)
-          .toFixed(2),
-        series: contract.mattressDetails.series,
-        modelName: contract.mattressDetails.modelName,
-        widthMm: contract.mattressDetails.widthMm,
-        lengthMm: contract.mattressDetails.lengthMm,
-        cover: contract.mattressDetails.cover,
-        quantity: contract.mattressDetails.quantity,
-        unitPrice: contract.mattressDetails.unitPrice.toFixed(2),
-        customer: customerForRendering(storedCustomer),
-        seller,
-      });
+      rendered = await renderMattressContract(
+        {
+          number: contract.number,
+          contractDate: contract.contractDate,
+          productionDays: contract.order.productionDays,
+          totalAmount: contract.totalAmount.toFixed(2),
+          prepayment: contract.requiredPrepayment.toFixed(2),
+          balance: contract.totalAmount
+            .minus(contract.requiredPrepayment)
+            .toFixed(2),
+          series: contract.mattressDetails.series,
+          modelName: contract.mattressDetails.modelName,
+          widthMm: contract.mattressDetails.widthMm,
+          lengthMm: contract.mattressDetails.lengthMm,
+          cover: contract.mattressDetails.cover,
+          quantity: contract.mattressDetails.quantity,
+          unitPrice: contract.mattressDetails.unitPrice.toFixed(2),
+          customer: customerForRendering(storedCustomer),
+          seller,
+        },
+        options,
+      );
     } else {
       const base = {
         number: contract.number,
@@ -269,44 +461,61 @@ export class DocumentsService {
         if (!contract.installmentPlan) {
           throw new BadRequestException('Не заполнен график рассрочки.');
         }
-        rendered = await renderInstallmentFurnitureContract({
-          ...base,
-          baseNumber: contractBaseFromNumber(contract),
-          customer: customerForRendering(storedCustomer),
-          installmentPeriod: contract.installmentPlan.period,
-          installmentAmount: contract.installmentPlan.financedAmount.toFixed(2),
-          installmentMonthlyPayment:
-            contract.installmentPlan.monthlyPayment.toFixed(2),
-          installmentSchedule: installmentSchedule(
-            contract.contractDate,
-            contract.installmentPlan.period,
-            contract.installmentPlan.financedAmount,
-            contract.installmentPlan.monthlyPayment,
-          ),
-        });
+        rendered = await renderInstallmentFurnitureContract(
+          {
+            ...base,
+            baseNumber: contractBaseFromNumber(contract),
+            customer: customerForRendering(storedCustomer),
+            installmentPeriod: contract.installmentPlan.period,
+            installmentAmount:
+              contract.installmentPlan.financedAmount.toFixed(2),
+            installmentMonthlyPayment:
+              contract.installmentPlan.monthlyPayment.toFixed(2),
+            installmentSchedule: installmentSchedule(
+              contract.contractDate,
+              contract.installmentPlan.period,
+              contract.installmentPlan.financedAmount,
+              contract.installmentPlan.monthlyPayment,
+            ),
+          },
+          options,
+        );
       } else {
         rendered = legal
-          ? await renderLegalFurnitureContract({
-              ...base,
-              customer: legalCustomerForRendering(storedCustomer),
-              prepaymentPercent: contract.requiredPrepayment.equals(
-                contract.totalAmount,
-              )
-                ? '100'
-                : '50',
-            })
-          : await renderFurnitureContract({
-              ...base,
-              customer: customerForRendering(storedCustomer),
-            } satisfies FurnitureContractRenderData);
+          ? await renderLegalFurnitureContract(
+              {
+                ...base,
+                customer: legalCustomerForRendering(storedCustomer),
+                prepaymentPercent: contract.requiredPrepayment.equals(
+                  contract.totalAmount,
+                )
+                  ? '100'
+                  : '50',
+              },
+              options,
+            )
+          : await renderFurnitureContract(
+              {
+                ...base,
+                customer: customerForRendering(storedCustomer),
+              } satisfies FurnitureContractRenderData,
+              options,
+            );
       }
     }
-    const { pdf, templateVersion } = rendered;
+    const { pdf, templateVersion, variablesSnapshot } = rendered;
     const contentHash = createHash('sha256').update(pdf).digest('hex');
     const storageReference = await this.storage.write(contract.id, pdf);
 
     try {
       await runSerializableTransaction(this.prisma, async (transaction) => {
+        if (expectedOrderVersion !== undefined) {
+          const rows = await transaction.$queryRaw<
+            { version: number }[]
+          >`SELECT version FROM orders WHERE id = ${contract.orderId}::uuid FOR UPDATE`;
+          if (rows[0]?.version !== expectedOrderVersion)
+            throw new ConflictException(STALE_ORDER);
+        }
         const latest = await transaction.contractDocument.findFirst({
           where: { contractId, kind: documentKind },
           orderBy: { revision: 'desc' },
@@ -337,6 +546,7 @@ export class DocumentsService {
             kind: documentKind,
             revision: (latest?.revision ?? 0) + 1,
             templateVersion,
+            variablesSnapshot,
             storageReference,
             contentHash,
             generatedById: BigInt(generatedById),

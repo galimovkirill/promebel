@@ -23,6 +23,10 @@ export const applicationTables = {
   MattressCover: 'mattress_covers',
   MattressModel: 'mattress_models',
   MattressVariant: 'mattress_variants',
+  ContractTemplateVariable: 'contract_template_variables',
+  ContractTemplateState: 'contract_template_states',
+  ContractTemplateRevision: 'contract_template_revisions',
+  ContractTemplateVariableUsage: 'contract_template_variable_usages',
 } satisfies Record<Prisma.ModelName, string>;
 
 const tables = Object.values(applicationTables).map((name) =>

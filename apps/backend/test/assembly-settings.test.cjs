@@ -73,18 +73,30 @@ test('all employees read factory settings; only admins edit them', async () => {
         return settings;
       },
       update: async ({ where, data }) => {
-        assert.deepEqual(where, { id: 1, version: settings.version });
+        assert.equal(where.id, 1);
+        if (where.version !== settings.version)
+          throw new Prisma.PrismaClientKnownRequestError('Stale settings.', {
+            code: 'P2025',
+            clientVersion: 'test',
+          });
         writes++;
+        const decimals = [
+          'prepaymentPercent',
+          'installmentPrepaymentPercent',
+          'assemblyPercent',
+          'liftingPercent',
+          'installmentMaxValue',
+        ];
         settings = {
-          sellerLegalName: data.sellerLegalName,
-          sellerDirectorName: data.sellerDirectorName,
-          prepaymentPercent: new Prisma.Decimal(data.prepaymentPercent),
-          installmentPrepaymentPercent: new Prisma.Decimal(
-            data.installmentPrepaymentPercent,
+          ...settings,
+          ...Object.fromEntries(
+            Object.entries(data)
+              .filter(([key]) => key !== 'version')
+              .map(([key, value]) => [
+                key,
+                decimals.includes(key) ? new Prisma.Decimal(value) : value,
+              ]),
           ),
-          assemblyPercent: new Prisma.Decimal(data.assemblyPercent),
-          liftingPercent: new Prisma.Decimal(data.liftingPercent),
-          installmentMaxValue: new Prisma.Decimal(data.installmentMaxValue),
           version: settings.version + data.version.increment,
           updatedAt: new Date('2026-10-10T01:00:00.000Z'),
         };
@@ -219,11 +231,86 @@ test('all employees read factory settings; only admins edit them', async () => {
         .body,
       publicSettings(),
     );
+    const sellerPath = '/api/v1/factory-settings/seller';
+    const sellerInput = {
+      sellerLegalName: 'ООО «Реквизиты договора»',
+      sellerDirectorName: 'Сидоров Сидор Сидорович',
+      version: settings.version,
+    };
+    await request(server).patch(sellerPath).send(sellerInput).expect(401);
+    await request(server)
+      .patch(sellerPath)
+      .set('x-test-user', '999')
+      .send(sellerInput)
+      .expect(401);
+    await request(server)
+      .patch(sellerPath)
+      .set('x-test-user', '2')
+      .send(sellerInput)
+      .expect(403);
+    for (const field of ['sellerLegalName', 'sellerDirectorName']) {
+      for (const invalid of [undefined, null, '', ' ', 'x'.repeat(256)]) {
+        await request(server)
+          .patch(sellerPath)
+          .set('x-test-user', '1')
+          .send({ ...sellerInput, [field]: invalid })
+          .expect(400);
+      }
+    }
+    await request(server)
+      .patch(sellerPath)
+      .set('x-test-user', '1')
+      .send({ ...sellerInput, assemblyPercent: '10' })
+      .expect(400);
+    const beforeSeller = publicSettings();
+    const sellerResult = (
+      await request(server)
+        .patch(sellerPath)
+        .set('x-test-user', '1')
+        .send(sellerInput)
+        .expect(200)
+    ).body;
+    assert.equal(sellerResult.prepaymentPercent, null);
+    assert.equal(sellerResult.installmentPrepaymentPercent, null);
+    assert.equal(sellerResult.assemblyPercent, null);
+    assert.equal(sellerResult.liftingPercent, beforeSeller.liftingPercent);
+    assert.equal(
+      sellerResult.installmentMaxValue,
+      beforeSeller.installmentMaxValue,
+    );
+    assert.equal(sellerResult.sellerLegalName, sellerInput.sellerLegalName);
+    assert.equal(sellerResult.version, beforeSeller.version + 1);
+    await request(server)
+      .patch(sellerPath)
+      .set('x-test-user', '1')
+      .send(sellerInput)
+      .expect(409);
+    const calculationInput = {
+      prepaymentPercent: input.prepaymentPercent,
+      installmentPrepaymentPercent: input.installmentPrepaymentPercent,
+      assemblyPercent: input.assemblyPercent,
+      liftingPercent: input.liftingPercent,
+      installmentMaxValue: input.installmentMaxValue,
+    };
+    await request(server)
+      .patch(fullPath)
+      .set('x-test-user', '1')
+      .send({ ...calculationInput, version: settings.version })
+      .expect(200);
+    assert.equal(settings.sellerLegalName, sellerInput.sellerLegalName);
+    assert.equal(settings.sellerDirectorName, sellerInput.sellerDirectorName);
+    for (const field of ['sellerLegalName', 'sellerDirectorName']) {
+      await request(server)
+        .patch(fullPath)
+        .set('x-test-user', '1')
+        .send({ ...calculationInput, [field]: null, version: settings.version })
+        .expect(400);
+    }
     settings = null;
     await request(server).get(path).set('x-test-user', '1').expect(404);
     await request(server).get(liftingPath).set('x-test-user', '1').expect(404);
     await request(server).get(fullPath).set('x-test-user', '2').expect(404);
-    assert.equal(writes, 1);
+    assert.equal(writes, 3);
   } finally {
     await app.close();
   }

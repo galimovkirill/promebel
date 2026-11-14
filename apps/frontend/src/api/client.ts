@@ -247,7 +247,25 @@ async function executeRequest<T>(
       catalogueMessages.includes(body.message)
         ? body.message
         : undefined;
+    const templateMessage =
+      path.startsWith('/contract-templates') &&
+      [400, 404, 409].includes(response.status) &&
+      typeof body.message === 'string' &&
+      /^(Версия шаблона не найдена\.|Файл версии шаблона недоступен\.|Неизвестные переменные: |Не заполнены переменные: |Некорректный шаблон DOCX\.|Выберите файл DOCX |Настройки или шаблон изменились\.|Переменная уже изменена\.|Переменная с таким плейсхолдером |Переменная используется |Сначала сформируйте |Срок действия черновика |Не удалось сформировать тестовый PDF\.|Файл шаблона повреждён\.|Укажите значение переменной |Введите число: |Для нескольких строк |Черновик шаблона не найден\.|Переменная не найдена\.)/.test(
+        body.message,
+      )
+        ? body.message
+        : undefined;
+    const documentMessage =
+      path.startsWith('/contracts/') &&
+      response.status === 409 &&
+      body.message ===
+        'Данные заказа изменились. Обновите список и проверьте договор заново.'
+        ? body.message
+        : undefined;
     const message =
+      documentMessage ??
+      templateMessage ??
       catalogueMessage ??
       messages[response.status] ??
       'Не удалось выполнить запрос. Попробуйте ещё раз позже.';
